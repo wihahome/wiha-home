@@ -14,6 +14,7 @@ Các quyền:
     don-hang   — xem & xử lý đơn hàng
     blog       — viết & đăng bài blog
     khach-hang — xem danh sách khách đăng ký thành viên
+    danh-gia   — duyệt / ẩn / xoá đánh giá sản phẩm của khách
     cai-dat    — cài mã theo dõi (pixel) & chèn mã vào head/body
                  ⚠ Quyền này cho phép chèn mã chạy trên toàn web — chỉ giao cho
                  người thật sự tin tưởng.
@@ -36,7 +37,9 @@ import storage
 
 ROOT = Path(__file__).parent
 
-ALL_PERMS = ["quan-tri", "san-pham", "don-hang", "blog", "khach-hang", "cai-dat"]
+ALL_PERMS = [
+    "quan-tri", "san-pham", "don-hang", "blog", "khach-hang", "danh-gia", "cai-dat",
+]
 SESSION_DAYS = 7
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s.]+\.[^@\s]+$")
@@ -198,6 +201,19 @@ def migrate():
         if changed:
             storage.write("users", users)
         meta["v_cai_dat"] = 1
+        storage.write("meta", meta)
+
+    # Thêm quyền duyệt đánh giá cho tài khoản quản trị
+    if meta.get("v_danh_gia") != 1:
+        users = storage.read("users", [])
+        changed = False
+        for u in users:
+            if "quan-tri" in u["perms"] and "danh-gia" not in u["perms"]:
+                u["perms"].append("danh-gia")
+                changed = True
+        if changed:
+            storage.write("users", users)
+        meta["v_danh_gia"] = 1
         storage.write("meta", meta)
 
 
@@ -429,7 +445,9 @@ def create_product(body: dict = Body(...), x_auth_token: str | None = Header(Non
         "tag": body.get("tag") or "",
         "featured": bool(body.get("featured")),
         "images": clean_images(body.get("images")),
+        "shortDesc": (body.get("shortDesc") or "").strip()[:300],
         "desc": (body.get("desc") or "").strip(),
+        "contentImages": clean_images(body.get("contentImages")),
         "usp": clean_usp(body.get("usp")),
         "video": clean_youtube(body.get("video")),
     }
@@ -457,7 +475,9 @@ def update_product(pid: str, body: dict = Body(...), x_auth_token: str | None = 
             p["tag"] = body.get("tag") or ""
             p["featured"] = bool(body.get("featured"))
             p["images"] = clean_images(body.get("images"))
+            p["shortDesc"] = (body.get("shortDesc") or "").strip()[:300]
             p["desc"] = (body.get("desc") or "").strip()
+            p["contentImages"] = clean_images(body.get("contentImages"))
             p["usp"] = clean_usp(body.get("usp"))
             p["video"] = clean_youtube(body.get("video"))
             storage.write("products", products)
@@ -611,6 +631,86 @@ def delete_customer(cid: str, x_auth_token: str | None = Header(None)):
     if len(remaining) == len(customers):
         raise HTTPException(404, "Không tìm thấy khách hàng")
     storage.write("customers", remaining)
+    return {"ok": True}
+
+
+# ---------------- Đánh giá sản phẩm (gửi: công khai, duyệt: danh-gia) ----------------
+
+@app.get("/api/reviews")
+def list_reviews(product: str = "", all: int = 0, x_auth_token: str | None = Header(None)):
+    reviews = storage.read("reviews", [])
+
+    if all:
+        require_perm(x_auth_token, "danh-gia")
+        items = list(reversed(reviews))
+    else:
+        # Khách chỉ thấy đánh giá đã được duyệt hiện
+        items = [r for r in reversed(reviews) if not r.get("hidden")]
+
+    if product:
+        items = [r for r in items if r["productId"] == product]
+    return items
+
+
+@app.post("/api/reviews")
+def create_review(body: dict = Body(...)):
+    product_id = (body.get("productId") or "").strip()
+    name = (body.get("name") or "").strip()
+    content = (body.get("content") or "").strip()
+
+    if not any(p["id"] == product_id for p in storage.read("products", [])):
+        raise HTTPException(404, "Không tìm thấy sản phẩm")
+    if not name:
+        raise HTTPException(400, "Mẹ cho tụi mình xin tên với nhé")
+    if len(content) < 10:
+        raise HTTPException(400, "Mẹ viết thêm vài chữ nữa nhé (ít nhất 10 ký tự)")
+    if len(content) > 2000:
+        raise HTTPException(400, "Đánh giá dài quá, mẹ rút gọn giúp nhé")
+
+    try:
+        rating = int(body.get("rating") or 5)
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Số sao không hợp lệ")
+    if not 1 <= rating <= 5:
+        raise HTTPException(400, "Số sao phải từ 1 đến 5")
+
+    reviews = storage.read("reviews", [])
+    review = {
+        "id": f"DG{len(reviews) + 1:04d}",
+        "productId": product_id,
+        "name": name[:60],
+        "rating": rating,
+        "content": content,
+        "ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        # Ẩn sẵn, chờ quản trị duyệt — tránh spam hiện thẳng lên web
+        "hidden": True,
+    }
+    reviews.append(review)
+    storage.write("reviews", reviews)
+    return {"ok": True, "id": review["id"]}
+
+
+@app.patch("/api/reviews/{rid}")
+def update_review(rid: str, body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "danh-gia")
+    reviews = storage.read("reviews", [])
+    for r in reviews:
+        if r["id"] == rid:
+            if "hidden" in body:
+                r["hidden"] = bool(body["hidden"])
+            storage.write("reviews", reviews)
+            return r
+    raise HTTPException(404, "Không tìm thấy đánh giá")
+
+
+@app.delete("/api/reviews/{rid}")
+def delete_review(rid: str, x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "danh-gia")
+    reviews = storage.read("reviews", [])
+    remaining = [r for r in reviews if r["id"] != rid]
+    if len(remaining) == len(reviews):
+        raise HTTPException(404, "Không tìm thấy đánh giá")
+    storage.write("reviews", remaining)
     return {"ok": True}
 
 

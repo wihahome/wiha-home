@@ -138,6 +138,13 @@
         ? p.desc.split(/\n\s*\n/).map((t) => `<p>${escHtml(t).replace(/\n/g, "<br>")}</p>`).join("")
         : "";
 
+      // Ảnh minh hoạ trong phần "Thông tin sản phẩm"
+      const contentImgs = (p.contentImages || []).length
+        ? `<div class="content-images">${p.contentImages
+            .map((src) => `<img src="${escAttr(src)}" alt="${escAttr(p.name)}" loading="lazy" />`)
+            .join("")}</div>`
+        : "";
+
       const ytId = youtubeId(p.video);
       const videoHtml = ytId
         ? `<div class="detail-block">
@@ -164,6 +171,8 @@
               ${p.oldPrice ? `<small>${formatVnd(p.oldPrice)}</small>` : ""}
               ${p.oldPrice ? `<span class="save-badge">Tiết kiệm ${formatVnd(p.oldPrice - p.price)}</span>` : ""}
             </div>
+            ${p.shortDesc ? `<p class="short-desc">${escHtml(p.shortDesc)}</p>` : ""}
+            <div id="rating-summary"></div>
             ${uspHtml}
             <button class="btn btn-primary add-cart-detail" style="width:100%; margin-top:8px">Thêm vào giỏ 🛒</button>
             <div class="detail-trust">
@@ -174,8 +183,37 @@
           </div>
         </div>
 
-        ${descHtml ? `<div class="detail-block"><h3>Mô tả sản phẩm</h3>${descHtml}</div>` : ""}
+        ${descHtml || contentImgs
+          ? `<div class="detail-block"><h3>Thông tin sản phẩm</h3>${descHtml}${contentImgs}</div>`
+          : ""}
         ${videoHtml}
+
+        <div class="detail-block" id="review-block">
+          <h3>Đánh giá từ các mẹ ⭐</h3>
+          <div id="review-list"><p style="color:var(--ink-soft)">Đang tải đánh giá…</p></div>
+
+          <div class="review-form-wrap">
+            <h4>Viết đánh giá của mẹ</h4>
+            <form id="review-form">
+              <label>Tên của mẹ <span class="req">*</span>
+                <input name="name" required maxlength="60" placeholder="VD: Mẹ Bống" />
+              </label>
+
+              <label>Mẹ chấm mấy sao? <span class="req">*</span></label>
+              <div class="star-picker" id="star-picker">
+                ${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-star="${n}" title="${n} sao">★</button>`).join("")}
+              </div>
+
+              <label>Cảm nhận của mẹ <span class="req">*</span>
+                <textarea name="content" rows="4" required minlength="10"
+                          placeholder="Mẹ dùng thấy sao? Có gì mẹ khác nên biết không?"></textarea>
+              </label>
+
+              <button type="submit" class="btn btn-primary">Gửi đánh giá 🧡</button>
+              <p class="form-msg hidden" id="review-msg"></p>
+            </form>
+          </div>
+        </div>
       `;
 
       // Đổi ảnh lớn khi bấm ảnh nhỏ
@@ -193,6 +231,108 @@
         e.target.textContent = "Đã thêm vào giỏ ✓";
         setTimeout(() => (e.target.textContent = "Thêm vào giỏ 🛒"), 1500);
         showToast("Đã thêm vào giỏ 🧡");
+      });
+
+      /* ---------- Đánh giá ---------- */
+      let chosenStars = 5;
+
+      const starPicker = document.getElementById("star-picker");
+      function paintStars() {
+        starPicker.querySelectorAll("button").forEach((b) => {
+          b.classList.toggle("on", Number(b.dataset.star) <= chosenStars);
+        });
+      }
+      starPicker.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-star]");
+        if (!b) return;
+        chosenStars = Number(b.dataset.star);
+        paintStars();
+      });
+      paintStars();
+
+      async function loadReviews() {
+        const listEl = document.getElementById("review-list");
+        let reviews = [];
+        try {
+          reviews = await (await fetch(`/api/reviews?product=${encodeURIComponent(p.id)}`)).json();
+        } catch {
+          listEl.innerHTML = '<p style="color:var(--ink-soft)">Không tải được đánh giá.</p>';
+          return;
+        }
+
+        if (!reviews.length) {
+          listEl.innerHTML =
+            '<p style="color:var(--ink-soft)">Chưa có đánh giá nào — mẹ là người đầu tiên nhé! 🧡</p>';
+          document.getElementById("rating-summary").innerHTML = "";
+          return;
+        }
+
+        const avg = reviews.reduce((s, r) => s + r.rating, 0) / reviews.length;
+        document.getElementById("rating-summary").innerHTML = `
+          <a href="#review-block" class="rating-summary">
+            <span class="stars">${"★".repeat(Math.round(avg))}${"☆".repeat(5 - Math.round(avg))}</span>
+            <b>${avg.toFixed(1)}</b>
+            <span>· ${reviews.length} đánh giá</span>
+          </a>`;
+
+        listEl.innerHTML = reviews
+          .map(
+            (r) => `
+            <div class="review-item">
+              <div class="review-item-head">
+                <span class="review-avatar-sm">👩</span>
+                <div>
+                  <b>${escHtml(r.name)}</b>
+                  <div class="stars">${"★".repeat(r.rating)}${"☆".repeat(5 - r.rating)}
+                    <small style="color:var(--ink-soft); margin-left:6px">${escHtml(r.ts.slice(0, 10))}</small>
+                  </div>
+                </div>
+              </div>
+              <p>${escHtml(r.content).replace(/\n/g, "<br>")}</p>
+            </div>`
+          )
+          .join("");
+      }
+
+      await loadReviews();
+
+      const reviewForm = document.getElementById("review-form");
+      const reviewMsg = document.getElementById("review-msg");
+
+      reviewForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const btn = reviewForm.querySelector('button[type="submit"]');
+        reviewMsg.classList.add("hidden");
+        btn.disabled = true;
+        btn.textContent = "Đang gửi…";
+        try {
+          const res = await fetch("/api/reviews", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              productId: p.id,
+              name: reviewForm.elements.name.value,
+              rating: chosenStars,
+              content: reviewForm.elements.content.value,
+            }),
+          });
+          const result = await res.json();
+          if (!res.ok) {
+            reviewMsg.textContent = result.detail || "Gửi chưa được, mẹ thử lại nhé";
+            reviewMsg.classList.remove("hidden");
+            return;
+          }
+          reviewForm.reset();
+          chosenStars = 5;
+          paintStars();
+          showToast("Cảm ơn mẹ! Đánh giá sẽ hiện sau khi shop duyệt 🧡");
+        } catch {
+          reviewMsg.textContent = "Không kết nối được, mẹ thử lại nhé";
+          reviewMsg.classList.remove("hidden");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Gửi đánh giá 🧡";
+        }
       });
 
       // Sản phẩm liên quan

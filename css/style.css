@@ -910,6 +910,125 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   border-radius: 999px;
 }
 
+/* Mô tả ngắn ngay dưới giá */
+.short-desc {
+  font-size: 1rem;
+  color: var(--ink-soft);
+  line-height: 1.65;
+  padding: 14px 18px;
+  background: var(--cream);
+  border-radius: 14px;
+  border-left: 4px solid var(--accent);
+  margin-bottom: 18px;
+}
+
+/* Tóm tắt sao dưới giá */
+.rating-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+  font-size: 0.95rem;
+  color: var(--ink-soft);
+}
+
+.rating-summary b { color: var(--ink); font-size: 1.05rem; }
+.rating-summary:hover { color: var(--accent-dark); }
+
+.stars { color: #e8a13c; letter-spacing: 1px; }
+
+/* Ảnh minh hoạ trong phần thông tin sản phẩm */
+.content-images {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.content-images img {
+  width: 100%;
+  border-radius: 16px;
+  box-shadow: var(--shadow-soft);
+}
+
+/* Danh sách đánh giá */
+.review-item {
+  border-bottom: 1px solid rgba(138, 98, 56, 0.12);
+  padding: 18px 0;
+}
+
+.review-item:last-child { border-bottom: none; }
+
+.review-item-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.review-avatar-sm {
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--blush-soft);
+  display: grid;
+  place-items: center;
+  font-size: 1.2rem;
+}
+
+.review-item p { margin: 0; font-size: 0.97rem; }
+
+/* Form viết đánh giá */
+.review-form-wrap {
+  margin-top: 26px;
+  padding-top: 24px;
+  border-top: 2px dashed var(--blush);
+}
+
+.review-form-wrap h4 { font-family: var(--font-head); font-size: 1.1rem; margin-bottom: 14px; }
+
+#review-form label {
+  display: block;
+  font-weight: 700;
+  font-size: 0.92rem;
+  margin-bottom: 12px;
+}
+
+#review-form .req { color: var(--accent-dark); }
+
+#review-form input,
+#review-form textarea {
+  width: 100%;
+  margin-top: 5px;
+  padding: 11px 14px;
+  border-radius: 13px;
+  border: 2px solid var(--blush);
+  background: #fff;
+  font-family: var(--font-body);
+  font-size: 0.96rem;
+  color: var(--ink);
+}
+
+#review-form input:focus,
+#review-form textarea:focus { outline: none; border-color: var(--accent); }
+
+.star-picker { display: flex; gap: 4px; margin: 0 0 14px; }
+
+.star-picker button {
+  background: none;
+  border: none;
+  font-size: 1.9rem;
+  line-height: 1;
+  color: #dcd2c4;
+  cursor: pointer;
+  padding: 0 2px;
+  transition: transform 0.12s, color 0.12s;
+}
+
+.star-picker button:hover { transform: scale(1.15); }
+.star-picker button.on { color: #e8a13c; }
+
 .detail-usp { list-style: none; margin-bottom: 22px; }
 
 .detail-usp li {

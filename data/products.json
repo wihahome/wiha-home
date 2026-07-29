@@ -21,7 +21,17 @@
     "bag": "#e2a493",
     "thumb": "blush",
     "tag": "Yêu thích",
-    "featured": true
+    "featured": true,
+    "images": [],
+    "shortDesc": "",
+    "desc": "",
+    "contentImages": [],
+    "usp": [
+      "Ngăn giữ nhiệt 2 bình sữa",
+      "Khoang riêng đồ ướt",
+      "Vải chống thấm"
+    ],
+    "video": ""
   },
   {
     "id": "bag-olive",

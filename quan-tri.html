@@ -57,6 +57,7 @@
       <div class="stat-card hidden" data-perm="don-hang"><b id="stat-revenue">–</b><small>Doanh thu (đơn chưa huỷ)</small></div>
       <div class="stat-card hidden" data-perm="blog"><b id="stat-posts">–</b><small>Bài blog đã đăng</small></div>
       <div class="stat-card hidden" data-perm="khach-hang"><b id="stat-customers">–</b><small>Khách đăng ký thành viên</small></div>
+      <div class="stat-card hidden" data-perm="danh-gia"><b id="stat-reviews">–</b><small>Đánh giá chờ duyệt</small></div>
     </div>
 
     <div class="admin-tabs" id="admin-tabs">
@@ -64,6 +65,7 @@
       <button class="chip hidden" data-tab="orders" data-perm="don-hang">🧾 Đơn hàng</button>
       <button class="chip hidden" data-tab="blog" data-perm="blog">📝 Blog</button>
       <button class="chip hidden" data-tab="customers" data-perm="khach-hang">🧡 Khách hàng</button>
+      <button class="chip hidden" data-tab="reviews" data-perm="danh-gia">⭐ Đánh giá</button>
       <button class="chip hidden" data-tab="users" data-perm="quan-tri">👥 Tài khoản</button>
       <button class="chip hidden" data-tab="tracking" data-perm="cai-dat">⚙️ Cài đặt &amp; Pixel</button>
     </div>
@@ -124,6 +126,22 @@
           <tbody id="customer-rows"></tbody>
         </table>
       </div>
+    </div>
+
+    <!-- Tab đánh giá -->
+    <div class="admin-panel hidden" id="tab-reviews">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:8px">
+        <h3>Đánh giá sản phẩm</h3>
+        <div class="filter-bar" style="margin:0">
+          <button class="chip active" data-rfilter="all">Tất cả</button>
+          <button class="chip" data-rfilter="pending">⏳ Chờ duyệt</button>
+          <button class="chip" data-rfilter="shown">✅ Đang hiện</button>
+        </div>
+      </div>
+      <p style="color:var(--ink-soft); font-size:0.92rem; margin-bottom:18px">
+        Đánh giá mới của khách <b>mặc định bị ẩn</b> để tránh spam. Bấm <b>Hiện</b> thì mới lên web.
+      </p>
+      <div id="review-admin-list"></div>
     </div>
 
     <!-- Tab tài khoản -->
@@ -250,9 +268,20 @@
           <div class="upload-preview" id="product-images-preview"></div>
         </div>
 
-        <label class="span2">Mô tả sản phẩm
+        <label class="span2">✏️ Mô tả ngắn <small style="font-weight:600; color:var(--ink-soft)">(hiện ngay dưới giá — tối đa 300 ký tự)</small>
+          <textarea name="shortDesc" rows="2" maxlength="300" placeholder="Một hai câu gọn gàng: sản phẩm này giải quyết gì cho mẹ?"></textarea>
+        </label>
+
+        <label class="span2">Mô tả chi tiết
           <textarea name="desc" rows="4" placeholder="Kể cho mẹ nghe về sản phẩm — chất liệu, kích thước, dùng thế nào. Cách đoạn bằng một dòng trống."></textarea>
         </label>
+
+        <div class="span2 upload-box">
+          <b>🖼️ Ảnh trong phần thông tin <small style="font-weight:600; color:var(--ink-soft)">(tối đa 6 ảnh — hiện dưới phần mô tả)</small></b>
+          <p class="upload-hint">Ảnh chi tiết từng ngăn, ảnh mẹ dùng thực tế, bảng kích thước… Cũng tự nén như ảnh sản phẩm.</p>
+          <input type="file" id="content-images-input" accept="image/*" multiple />
+          <div class="upload-preview" id="content-images-preview"></div>
+        </div>
 
         <label class="span2">Điểm nổi bật <small style="font-weight:600; color:var(--ink-soft)">(mỗi dòng một ý, tối đa 8)</small>
           <textarea name="usp" rows="3" placeholder="Ngăn giữ nhiệt 2 bình sữa&#10;Khoang riêng cho đồ ướt&#10;Vải chống thấm, lau là sạch"></textarea>
@@ -320,6 +349,7 @@
           <label style="display:flex; align-items:center; gap:8px; margin:6px 0"><input type="checkbox" name="perm" value="don-hang" style="width:auto; margin:0" /> 🧾 Đơn hàng — xem &amp; xử lý đơn</label>
           <label style="display:flex; align-items:center; gap:8px; margin:6px 0"><input type="checkbox" name="perm" value="blog" style="width:auto; margin:0" /> 📝 Blog — viết &amp; đăng bài cẩm nang</label>
           <label style="display:flex; align-items:center; gap:8px; margin:6px 0"><input type="checkbox" name="perm" value="khach-hang" style="width:auto; margin:0" /> 🧡 Khách hàng — xem danh sách khách đăng ký</label>
+          <label style="display:flex; align-items:center; gap:8px; margin:6px 0"><input type="checkbox" name="perm" value="danh-gia" style="width:auto; margin:0" /> ⭐ Đánh giá — duyệt / ẩn / xoá đánh giá của khách</label>
           <label style="display:flex; align-items:center; gap:8px; margin:6px 0"><input type="checkbox" name="perm" value="cai-dat" style="width:auto; margin:0" /> ⚙️ Cài đặt — mã pixel &amp; chèn mã <b style="color:var(--accent-dark)">(quyền mạnh)</b></label>
         </fieldset>
         <button type="submit" class="btn btn-primary span2">Lưu tài khoản</button>
