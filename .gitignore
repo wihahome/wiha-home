@@ -4,6 +4,8 @@ data/orders.json
 data/users.json
 data/sessions.json
 data/customers.json
+data/img_*.json
+data/meta.json
 
 __pycache__/
 *.pyc
