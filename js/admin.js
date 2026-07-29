@@ -24,6 +24,7 @@ const PERM_LABELS = {
   "san-pham": "📦 Sản phẩm",
   "don-hang": "🧾 Đơn hàng",
   blog: "📝 Blog",
+  "khach-hang": "🧡 Khách hàng",
 };
 
 let me = null; // { username, name, perms }
@@ -31,6 +32,7 @@ let products = [];
 let orders = [];
 let posts = [];
 let users = [];
+let customers = [];
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({
@@ -155,6 +157,7 @@ async function boot() {
   if (hasPerm("san-pham")) jobs.push(refreshProducts());
   if (hasPerm("don-hang")) jobs.push(refreshOrders());
   if (hasPerm("blog")) jobs.push(refreshPosts());
+  if (hasPerm("khach-hang")) jobs.push(refreshCustomers());
   if (hasPerm("quan-tri")) jobs.push(refreshUsers());
   await Promise.allSettled(jobs);
 
@@ -168,7 +171,7 @@ function activateTab(tab) {
   document.querySelectorAll("#admin-tabs .chip").forEach((c) =>
     c.classList.toggle("active", c.dataset.tab === tab)
   );
-  ["products", "orders", "blog", "users"].forEach((t) => {
+  ["products", "orders", "blog", "customers", "users"].forEach((t) => {
     document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
   });
 }
@@ -204,6 +207,8 @@ function renderStats() {
   if (hasPerm("blog"))
     document.getElementById("stat-posts").textContent =
       posts.filter((p) => p.status === "published").length;
+  if (hasPerm("khach-hang"))
+    document.getElementById("stat-customers").textContent = customers.length;
 }
 
 /* ================== SẢN PHẨM ================== */
@@ -439,6 +444,81 @@ document.getElementById("post-rows").addEventListener("click", async (e) => {
   }
 });
 
+/* ================== KHÁCH HÀNG ================== */
+function renderCustomers() {
+  const q = (document.getElementById("customer-search").value || "").trim().toLowerCase();
+  const list = q
+    ? customers.filter((c) =>
+        [c.name, c.phone, c.email].join(" ").toLowerCase().includes(q)
+      )
+    : customers;
+
+  const tbody = document.getElementById("customer-rows");
+
+  if (list.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--ink-soft); padding:30px 0">
+      ${customers.length === 0
+        ? "Chưa có khách nào đăng ký — chia sẻ trang Đăng ký ưu đãi cho các mẹ nhé! 🧡"
+        : "Không tìm thấy khách nào khớp từ khoá."}
+    </td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = list
+    .map(
+      (c) => `
+      <tr data-id="${esc(c.id)}">
+        <td><b>${esc(c.id)}</b></td>
+        <td><b>${esc(c.name)}</b></td>
+        <td><a href="tel:${esc(c.phone.replace(/\s/g, ""))}" style="color:var(--accent-dark); font-weight:700">${esc(c.phone)}</a></td>
+        <td><a href="mailto:${esc(c.email)}" style="color:var(--accent-dark)">${esc(c.email)}</a></td>
+        <td>${c.baby ? esc(c.baby) : '<small style="color:var(--ink-soft)">—</small>'}</td>
+        <td><small>${esc(c.ts)}</small></td>
+        <td><button class="btn-sm btn-del">Xoá</button></td>
+      </tr>`
+    )
+    .join("");
+}
+
+document.getElementById("customer-search").addEventListener("input", renderCustomers);
+
+document.getElementById("customer-rows").addEventListener("click", async (e) => {
+  if (!e.target.classList.contains("btn-del")) return;
+  const row = e.target.closest("tr");
+  const c = customers.find((x) => x.id === row.dataset.id);
+  if (!c) return;
+  if (!confirm(`Xoá khách "${c.name}" khỏi danh sách thành viên?`)) return;
+  try {
+    await api(`/api/customers/${encodeURIComponent(c.id)}`, { method: "DELETE" });
+    showToast("Đã xoá khách hàng");
+    await refreshCustomers();
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  }
+});
+
+/* Xuất CSV mở được bằng Excel */
+document.getElementById("export-customers").addEventListener("click", () => {
+  if (customers.length === 0) {
+    showToast("Chưa có khách nào để xuất 🧺");
+    return;
+  }
+  const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const rows = [
+    ["Ma", "Ho ten", "So dien thoai", "Email", "Giai doan be", "Ngay dang ky"],
+    ...customers.map((c) => [c.id, c.name, c.phone, c.email, c.baby, c.ts]),
+  ];
+  const csv = rows.map((r) => r.map(cell).join(",")).join("\r\n");
+  // BOM để Excel đọc đúng tiếng Việt
+  const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `khach-hang-wihahome-${customers.length}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast("Đã tải file danh sách khách 📄");
+});
+
 /* ================== TÀI KHOẢN ================== */
 function renderUsers() {
   document.getElementById("user-rows").innerHTML = users
@@ -576,6 +656,12 @@ async function refreshOrders() {
 async function refreshPosts() {
   posts = await api("/api/posts?all=1");
   renderPosts();
+  renderStats();
+}
+
+async function refreshCustomers() {
+  customers = await api("/api/customers");
+  renderCustomers();
   renderStats();
 }
 

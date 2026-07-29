@@ -56,12 +56,14 @@
       <div class="stat-card hidden" data-perm="don-hang"><b id="stat-orders-new">–</b><small>Đơn mới chờ xác nhận</small></div>
       <div class="stat-card hidden" data-perm="don-hang"><b id="stat-revenue">–</b><small>Doanh thu (đơn chưa huỷ)</small></div>
       <div class="stat-card hidden" data-perm="blog"><b id="stat-posts">–</b><small>Bài blog đã đăng</small></div>
+      <div class="stat-card hidden" data-perm="khach-hang"><b id="stat-customers">–</b><small>Khách đăng ký thành viên</small></div>
     </div>
 
     <div class="admin-tabs" id="admin-tabs">
       <button class="chip hidden" data-tab="products" data-perm="san-pham">📦 Sản phẩm</button>
       <button class="chip hidden" data-tab="orders" data-perm="don-hang">🧾 Đơn hàng</button>
       <button class="chip hidden" data-tab="blog" data-perm="blog">📝 Blog</button>
+      <button class="chip hidden" data-tab="customers" data-perm="khach-hang">🧡 Khách hàng</button>
       <button class="chip hidden" data-tab="users" data-perm="quan-tri">👥 Tài khoản</button>
     </div>
 
@@ -99,6 +101,26 @@
             <tr><th>Tiêu đề</th><th>Trạng thái</th><th>Người viết</th><th>Ngày</th><th></th></tr>
           </thead>
           <tbody id="post-rows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Tab khách hàng -->
+    <div class="admin-panel hidden" id="tab-customers">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px">
+        <h3>Khách đăng ký thành viên</h3>
+        <div style="display:flex; gap:10px; flex-wrap:wrap">
+          <input id="customer-search" placeholder="🔎 Tìm tên / SĐT / email"
+                 style="padding:9px 14px; border-radius:13px; border:2px solid var(--blush); font-family:var(--font-body)" />
+          <button class="btn btn-sage" id="export-customers">⬇ Tải Excel (CSV)</button>
+        </div>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="admin-table">
+          <thead>
+            <tr><th>Mã</th><th>Tên</th><th>Số điện thoại</th><th>Email</th><th>Giai đoạn bé</th><th>Ngày ĐK</th><th></th></tr>
+          </thead>
+          <tbody id="customer-rows"></tbody>
         </table>
       </div>
     </div>
@@ -210,6 +232,7 @@
           <label style="display:flex; align-items:center; gap:8px; margin:6px 0"><input type="checkbox" name="perm" value="san-pham" style="width:auto; margin:0" /> 📦 Sản phẩm — đăng &amp; sửa sản phẩm</label>
           <label style="display:flex; align-items:center; gap:8px; margin:6px 0"><input type="checkbox" name="perm" value="don-hang" style="width:auto; margin:0" /> 🧾 Đơn hàng — xem &amp; xử lý đơn</label>
           <label style="display:flex; align-items:center; gap:8px; margin:6px 0"><input type="checkbox" name="perm" value="blog" style="width:auto; margin:0" /> 📝 Blog — viết &amp; đăng bài cẩm nang</label>
+          <label style="display:flex; align-items:center; gap:8px; margin:6px 0"><input type="checkbox" name="perm" value="khach-hang" style="width:auto; margin:0" /> 🧡 Khách hàng — xem danh sách khách đăng ký</label>
         </fieldset>
         <button type="submit" class="btn btn-primary span2">Lưu tài khoản</button>
       </form>

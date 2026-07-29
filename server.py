@@ -9,10 +9,11 @@ Chạy trên mây:   đặt biến DATABASE_URL (Supabase) — xem HUONG-DAN-DEP
 Tài khoản khởi tạo lần đầu:  admin / wiha123  (đủ mọi quyền — nhớ đổi mật khẩu!)
 
 Các quyền:
-    quan-tri  — quản lý tài khoản & phân quyền
-    san-pham  — thêm/sửa/xoá sản phẩm
-    don-hang  — xem & xử lý đơn hàng
-    blog      — viết & đăng bài blog
+    quan-tri   — quản lý tài khoản & phân quyền
+    san-pham   — thêm/sửa/xoá sản phẩm
+    don-hang   — xem & xử lý đơn hàng
+    blog       — viết & đăng bài blog
+    khach-hang — xem danh sách khách đăng ký thành viên
 """
 
 import hashlib
@@ -31,8 +32,10 @@ import storage
 
 ROOT = Path(__file__).parent
 
-ALL_PERMS = ["quan-tri", "san-pham", "don-hang", "blog"]
+ALL_PERMS = ["quan-tri", "san-pham", "don-hang", "blog", "khach-hang"]
 SESSION_DAYS = 7
+
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s.]+\.[^@\s]+$")
 
 app = FastAPI(title="WIHA HOME API")
 
@@ -158,7 +161,26 @@ def ensure_seed():
         }]))
 
 
+def migrate():
+    """Nâng cấp dữ liệu cũ khi thêm tính năng mới."""
+    meta = storage.read("meta", {}) or {}
+
+    # Thêm quyền xem khách hàng cho những tài khoản đang có quyền quản trị
+    if meta.get("v_khach_hang") != 1:
+        users = storage.read("users", [])
+        changed = False
+        for u in users:
+            if "quan-tri" in u["perms"] and "khach-hang" not in u["perms"]:
+                u["perms"].append("khach-hang")
+                changed = True
+        if changed:
+            storage.write("users", users)
+        meta["v_khach_hang"] = 1
+        storage.write("meta", meta)
+
+
 ensure_seed()
+migrate()
 
 
 # ---------------- Đăng nhập ----------------
@@ -410,6 +432,80 @@ def update_order(oid: str, body: dict = Body(...), x_auth_token: str | None = He
             storage.write("orders", orders)
             return o
     raise HTTPException(404, "Không tìm thấy đơn")
+
+
+# ---------------- Khách hàng (đăng ký: công khai, xem: khach-hang) ----------------
+
+def digits_only(s: str) -> str:
+    return re.sub(r"\D", "", s)
+
+
+@app.post("/api/customers")
+def register_customer(body: dict = Body(...)):
+    name = (body.get("name") or "").strip()
+    phone = (body.get("phone") or "").strip()
+    email = (body.get("email") or "").strip().lower()
+
+    if not name:
+        raise HTTPException(400, "Mẹ cho tụi mình xin tên với nhé")
+
+    phone_digits = digits_only(phone)
+    if not (9 <= len(phone_digits) <= 15):
+        raise HTTPException(400, "Số điện thoại chưa đúng, mẹ kiểm tra lại giúp")
+
+    if not EMAIL_RE.match(email):
+        raise HTTPException(400, "Email chưa đúng định dạng, mẹ kiểm tra lại giúp")
+
+    customers = storage.read("customers", [])
+
+    # Không cho đăng ký trùng — coi số điện thoại và email là duy nhất
+    for c in customers:
+        if digits_only(c["phone"]) == phone_digits:
+            raise HTTPException(400, "Số điện thoại này đã đăng ký rồi — mẹ đã là thành viên của tụi mình 🧡")
+        if c["email"].lower() == email:
+            raise HTTPException(400, "Email này đã đăng ký rồi — mẹ đã là thành viên của tụi mình 🧡")
+
+    customer = {
+        "id": f"KH{len(customers) + 1:04d}",
+        "ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "name": name,
+        "phone": phone,
+        "email": email,
+        "baby": (body.get("baby") or "").strip(),
+        "note": "",
+    }
+    customers.append(customer)
+    storage.write("customers", customers)
+    return {"ok": True, "id": customer["id"], "name": customer["name"]}
+
+
+@app.get("/api/customers")
+def list_customers(x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "khach-hang")
+    return list(reversed(storage.read("customers", [])))
+
+
+@app.patch("/api/customers/{cid}")
+def update_customer(cid: str, body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "khach-hang")
+    customers = storage.read("customers", [])
+    for c in customers:
+        if c["id"] == cid:
+            c["note"] = (body.get("note") or "").strip()
+            storage.write("customers", customers)
+            return c
+    raise HTTPException(404, "Không tìm thấy khách hàng")
+
+
+@app.delete("/api/customers/{cid}")
+def delete_customer(cid: str, x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "khach-hang")
+    customers = storage.read("customers", [])
+    remaining = [c for c in customers if c["id"] != cid]
+    if len(remaining) == len(customers):
+        raise HTTPException(404, "Không tìm thấy khách hàng")
+    storage.write("customers", remaining)
+    return {"ok": True}
 
 
 # ---------------- Blog (đọc bài đã đăng: công khai, viết: blog) ----------------

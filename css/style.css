@@ -811,6 +811,85 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   text-align: right;
 }
 
+/* ---------- Trang đăng ký thành viên ---------- */
+.perk {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: var(--card);
+  border-radius: 16px;
+  box-shadow: var(--shadow-soft);
+  padding: 14px 18px;
+  margin-bottom: 12px;
+}
+
+.perk-icon {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  font-size: 1.3rem;
+  background: var(--blush-soft);
+}
+
+.perk:nth-child(odd) .perk-icon { background: var(--sage-soft); }
+
+.perk b { display: block; font-size: 0.98rem; }
+.perk small { color: var(--ink-soft); }
+
+.reg-form label {
+  display: block;
+  font-weight: 700;
+  font-size: 0.92rem;
+  margin-bottom: 14px;
+}
+
+.reg-form .req { color: var(--accent-dark); }
+
+.reg-form input,
+.reg-form select {
+  width: 100%;
+  margin-top: 5px;
+  padding: 12px 14px;
+  border-radius: 13px;
+  border: 2px solid var(--blush);
+  background: #fff;
+  font-family: var(--font-body);
+  font-size: 0.97rem;
+  color: var(--ink);
+  transition: border-color 0.15s;
+}
+
+.reg-form input:focus,
+.reg-form select:focus { outline: none; border-color: var(--accent); }
+
+.form-msg {
+  margin-top: 12px;
+  padding: 11px 14px;
+  border-radius: 13px;
+  background: #f7ddd7;
+  color: #8a3d2e;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.reg-success { text-align: center; padding: 20px 0; }
+
+/* Băng mời đăng ký ở trang chủ */
+.join-band {
+  background: linear-gradient(135deg, var(--blush-soft) 0%, var(--sage-soft) 100%);
+  border-radius: calc(var(--radius) + 8px);
+  padding: 44px 40px;
+  text-align: center;
+  box-shadow: var(--shadow-soft);
+}
+
+.join-band h2 { font-size: 1.7rem; margin-bottom: 10px; }
+
+.join-band p { max-width: 560px; margin: 0 auto 22px; color: var(--ink); }
+
 /* ---------- Trang quản trị ---------- */
 .admin-body { background: var(--cream); min-height: 100vh; }
 
