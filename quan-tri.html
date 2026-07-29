@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quản trị — WIHA HOME</title>
+  <meta name="robots" content="noindex" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
+</head>
+<body class="admin-body">
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="bag" viewBox="0 0 120 130">
+      <path d="M30 34 Q30 10 60 10 Q90 10 90 34" fill="none" stroke="var(--bag)" stroke-width="9" stroke-linecap="round"/>
+      <rect x="14" y="30" width="92" height="92" rx="26" fill="var(--bag)"/>
+      <rect x="14" y="30" width="92" height="92" rx="26" fill="rgba(255,255,255,0.08)"/>
+      <path d="M14 72 h92" stroke="rgba(0,0,0,0.12)" stroke-width="3"/>
+      <rect x="30" y="82" width="60" height="28" rx="12" fill="rgba(255,255,255,0.55)"/>
+      <rect x="44" y="44" width="32" height="12" rx="6" fill="rgba(0,0,0,0.18)"/>
+      <circle cx="60" cy="96" r="5" fill="var(--bag)"/>
+    </symbol>
+  </svg>
+
+  <!-- ====== Đăng nhập ====== -->
+  <div class="admin-login" id="login-box">
+    <div style="font-size:2.4rem">🗝️</div>
+    <h2 style="margin:8px 0 4px">WIHA HOME — Quản trị</h2>
+    <p style="color:var(--ink-soft); font-size:0.94rem">Đăng nhập bằng tài khoản được cấp</p>
+    <input type="text" id="login-username" placeholder="Tên đăng nhập" autocomplete="username" />
+    <input type="password" id="login-password" placeholder="Mật khẩu" autocomplete="current-password" />
+    <button class="btn btn-primary" id="login-btn" style="width:100%">Đăng nhập</button>
+    <p id="login-err" class="hidden" style="color:#a8402f; font-size:0.88rem; margin-top:10px"></p>
+  </div>
+
+  <!-- ====== Bảng điều khiển ====== -->
+  <div class="admin-shell hidden" id="admin-shell">
+    <div class="admin-top">
+      <a class="logo" href="index.html">
+        <span class="logo-badge">🧸</span>
+        <span>WIHA <em>HOME</em> — <span style="font-weight:600">Quản trị</span></span>
+      </a>
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap">
+        <span id="whoami" style="font-weight:700; color:var(--ink-soft)"></span>
+        <button class="btn btn-outline" id="change-pass-btn">Đổi mật khẩu</button>
+        <a class="btn btn-outline" href="index.html" target="_blank" rel="noopener">Xem web ↗</a>
+        <button class="btn btn-sage" id="logout-btn">Đăng xuất</button>
+      </div>
+    </div>
+
+    <div class="admin-stats" id="admin-stats">
+      <div class="stat-card hidden" data-perm="san-pham"><b id="stat-products">–</b><small>Sản phẩm đang bán</small></div>
+      <div class="stat-card hidden" data-perm="don-hang"><b id="stat-orders-new">–</b><small>Đơn mới chờ xác nhận</small></div>
+      <div class="stat-card hidden" data-perm="don-hang"><b id="stat-revenue">–</b><small>Doanh thu (đơn chưa huỷ)</small></div>
+      <div class="stat-card hidden" data-perm="blog"><b id="stat-posts">–</b><small>Bài blog đã đăng</small></div>
+    </div>
+
+    <div class="admin-tabs" id="admin-tabs">
+      <button class="chip hidden" data-tab="products" data-perm="san-pham">📦 Sản phẩm</button>
+      <button class="chip hidden" data-tab="orders" data-perm="don-hang">🧾 Đơn hàng</button>
+      <button class="chip hidden" data-tab="blog" data-perm="blog">📝 Blog</button>
+      <button class="chip hidden" data-tab="users" data-perm="quan-tri">👥 Tài khoản</button>
+    </div>
+
+    <!-- Tab sản phẩm -->
+    <div class="admin-panel hidden" id="tab-products">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px">
+        <h3>Danh sách sản phẩm</h3>
+        <button class="btn btn-primary" id="add-product-btn">+ Thêm sản phẩm</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="admin-table">
+          <thead>
+            <tr><th></th><th>Tên</th><th>Danh mục</th><th>Giá</th><th>Nổi bật</th><th></th></tr>
+          </thead>
+          <tbody id="product-rows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Tab đơn hàng -->
+    <div class="admin-panel hidden" id="tab-orders">
+      <h3 style="margin-bottom:14px">Đơn hàng</h3>
+      <div id="order-list"></div>
+    </div>
+
+    <!-- Tab blog -->
+    <div class="admin-panel hidden" id="tab-blog">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px">
+        <h3>Bài viết cẩm nang</h3>
+        <button class="btn btn-primary" id="add-post-btn">+ Viết bài mới</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="admin-table">
+          <thead>
+            <tr><th>Tiêu đề</th><th>Trạng thái</th><th>Người viết</th><th>Ngày</th><th></th></tr>
+          </thead>
+          <tbody id="post-rows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Tab tài khoản -->
+    <div class="admin-panel hidden" id="tab-users">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px">
+        <h3>Tài khoản &amp; phân quyền</h3>
+        <button class="btn btn-primary" id="add-user-btn">+ Thêm tài khoản</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="admin-table">
+          <thead>
+            <tr><th>Tên đăng nhập</th><th>Tên hiển thị</th><th>Quyền</th><th></th></tr>
+          </thead>
+          <tbody id="user-rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== Modal thêm/sửa sản phẩm ====== -->
+  <div class="modal-overlay" id="product-modal">
+    <div class="modal" style="width:min(560px,100%)">
+      <div class="modal-head">
+        <h3 id="product-modal-title">Thêm sản phẩm</h3>
+        <button class="cart-close modal-close-btn" data-modal="product-modal" aria-label="Đóng">✕</button>
+      </div>
+      <form class="admin-form" id="product-form">
+        <input type="hidden" name="editId" />
+        <label class="span2">Tên sản phẩm *<input name="name" required placeholder="VD: Balo bỉm sữa Mommy — Kem sữa" /></label>
+        <label>Giá bán (đ) *<input name="price" type="number" min="1000" step="1000" required placeholder="385000" /></label>
+        <label>Giá gạch (đ)<input name="oldPrice" type="number" min="0" step="1000" placeholder="Bỏ trống nếu không giảm" /></label>
+        <label>Danh mục *
+          <select name="cat" required>
+            <option value="tui">🎒 Túi bỉm sữa</option>
+            <option value="anbu">🍼 Ăn &amp; bú</option>
+            <option value="soSinh">👶 Sơ sinh</option>
+            <option value="raNgoai">🚼 Ra ngoài</option>
+            <option value="doChoi">🧸 Đồ chơi</option>
+            <option value="me">🤱 Cho mẹ</option>
+            <option value="combo">🎁 Combo</option>
+          </select>
+        </label>
+        <label>Nhãn nhỏ<input name="tag" placeholder="VD: Bán chạy nhất" /></label>
+        <label>Emoji đại diện<input name="emoji" placeholder="🎒" maxlength="4" /></label>
+        <label>Màu balo (nếu là balo)
+          <select name="bag">
+            <option value="">— Dùng emoji —</option>
+            <option value="#a9a49c">Xám khói</option>
+            <option value="#e2a493">Hồng phấn</option>
+            <option value="#7e8a5a">Xanh olive</option>
+            <option value="#5c6e8c">Xanh navy</option>
+            <option value="#d9b98a">Kem sữa</option>
+          </select>
+        </label>
+        <label>Nền ảnh
+          <select name="thumb">
+            <option value="cream">Kem</option>
+            <option value="blush">Hồng phấn</option>
+            <option value="sage">Xanh sage</option>
+          </select>
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; margin-top:22px">
+          <input type="checkbox" name="featured" style="width:auto; margin:0" /> Hiện ở trang chủ
+        </label>
+        <button type="submit" class="btn btn-primary span2">Lưu sản phẩm</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ====== Modal viết bài ====== -->
+  <div class="modal-overlay" id="post-modal">
+    <div class="modal" style="width:min(640px,100%)">
+      <div class="modal-head">
+        <h3 id="post-modal-title">Viết bài mới</h3>
+        <button class="cart-close modal-close-btn" data-modal="post-modal" aria-label="Đóng">✕</button>
+      </div>
+      <form class="admin-form" id="post-form">
+        <input type="hidden" name="editId" />
+        <label class="span2">Tiêu đề *<input name="title" required placeholder="VD: 5 mẹo xếp túi bỉm sữa gọn gàng" /></label>
+        <label class="span2">Nội dung *<textarea name="content" rows="10" required placeholder="Viết như đang kể chuyện cho một người mẹ bạn quý. Cách đoạn bằng một dòng trống."></textarea></label>
+        <label>Trạng thái
+          <select name="status">
+            <option value="draft">📄 Nháp — chưa hiện trên web</option>
+            <option value="published">✅ Đăng công khai</option>
+          </select>
+        </label>
+        <button type="submit" class="btn btn-primary" style="align-self:end">Lưu bài viết</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ====== Modal tài khoản ====== -->
+  <div class="modal-overlay" id="user-modal">
+    <div class="modal" style="width:min(520px,100%)">
+      <div class="modal-head">
+        <h3 id="user-modal-title">Thêm tài khoản</h3>
+        <button class="cart-close modal-close-btn" data-modal="user-modal" aria-label="Đóng">✕</button>
+      </div>
+      <form class="admin-form" id="user-form">
+        <input type="hidden" name="editUsername" />
+        <label>Tên đăng nhập *<input name="username" required placeholder="VD: banhang01" /></label>
+        <label>Tên hiển thị<input name="name" placeholder="VD: Bạn Hoa — CSKH" /></label>
+        <label class="span2">Mật khẩu<input name="password" type="password" placeholder="Ít nhất 6 ký tự" autocomplete="new-password" /></label>
+        <fieldset class="span2" style="border:2px solid var(--blush-soft); border-radius:14px; padding:12px 16px">
+          <legend style="font-weight:800; padding:0 6px">Phân quyền</legend>
+          <label style="display:flex; align-items:center; gap:8px; margin:6px 0"><input type="checkbox" name="perm" value="quan-tri" style="width:auto; margin:0" /> 👑 Quản trị — quản lý tài khoản &amp; phân quyền</label>
+          <label style="display:flex; align-items:center; gap:8px; margin:6px 0"><input type="checkbox" name="perm" value="san-pham" style="width:auto; margin:0" /> 📦 Sản phẩm — đăng &amp; sửa sản phẩm</label>
+          <label style="display:flex; align-items:center; gap:8px; margin:6px 0"><input type="checkbox" name="perm" value="don-hang" style="width:auto; margin:0" /> 🧾 Đơn hàng — xem &amp; xử lý đơn</label>
+          <label style="display:flex; align-items:center; gap:8px; margin:6px 0"><input type="checkbox" name="perm" value="blog" style="width:auto; margin:0" /> 📝 Blog — viết &amp; đăng bài cẩm nang</label>
+        </fieldset>
+        <button type="submit" class="btn btn-primary span2">Lưu tài khoản</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ====== Modal đổi mật khẩu ====== -->
+  <div class="modal-overlay" id="pass-modal">
+    <div class="modal" style="width:min(420px,100%)">
+      <div class="modal-head">
+        <h3>Đổi mật khẩu</h3>
+        <button class="cart-close modal-close-btn" data-modal="pass-modal" aria-label="Đóng">✕</button>
+      </div>
+      <form class="admin-form" id="pass-form" style="grid-template-columns:1fr">
+        <label>Mật khẩu hiện tại *<input name="current" type="password" required autocomplete="current-password" /></label>
+        <label>Mật khẩu mới *<input name="new" type="password" required minlength="6" placeholder="Ít nhất 6 ký tự" autocomplete="new-password" /></label>
+        <button type="submit" class="btn btn-primary">Đổi mật khẩu</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">…</div>
+
+  <script src="js/admin.js"></script>
+</body>
+</html>

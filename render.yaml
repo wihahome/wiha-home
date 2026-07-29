@@ -1,0 +1,11 @@
+# Cấu hình Render — tự nhận khi bạn tạo Web Service từ repo này
+services:
+  - type: web
+    name: wiha-home
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn server:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: DATABASE_URL
+        sync: false # dán chuỗi kết nối Supabase vào dashboard Render, không ghi vào file này

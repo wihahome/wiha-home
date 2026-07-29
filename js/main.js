@@ -1,0 +1,306 @@
+/* WIHA HOME — render sản phẩm từ API + giỏ hàng + đặt hàng + menu mobile */
+
+const CART_KEY = "bm_cart";
+
+function readCart() {
+  try {
+    return JSON.parse(localStorage.getItem(CART_KEY)) || [];
+  } catch {
+    return [];
+  }
+}
+
+function saveCart(cart) {
+  localStorage.setItem(CART_KEY, JSON.stringify(cart));
+}
+
+function formatVnd(n) {
+  return n.toLocaleString("vi-VN") + "đ";
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[c]));
+}
+
+/* ---------- Render thẻ sản phẩm ---------- */
+function productCardHtml(p) {
+  const thumb = p.bag
+    ? `<svg style="--bag:${esc(p.bag)}"><use href="#bag"/></svg>`
+    : esc(p.emoji || "🛍️");
+  const oldPrice = p.oldPrice ? ` <small>${formatVnd(p.oldPrice)}</small>` : "";
+  const tag = p.tag ? `<div class="product-tag">${esc(p.tag)}</div>` : "";
+  return `
+    <div class="product-card" data-cat="${esc(p.cat)}" data-id="${esc(p.id)}"
+         data-name="${esc(p.name)}" data-price="${p.price}" data-emoji="${esc(p.emoji || "🛍️")}">
+      <div class="product-thumb thumb-${esc(p.thumb || "cream")}">${thumb}</div>
+      <div class="product-info">
+        ${tag}
+        <h3>${esc(p.name)}</h3>
+        <div class="product-price">${formatVnd(p.price)}${oldPrice}</div>
+        <button class="add-cart">Thêm vào giỏ</button>
+      </div>
+    </div>`;
+}
+
+async function loadProducts() {
+  let products = [];
+  try {
+    const res = await fetch("/api/products");
+    products = await res.json();
+  } catch {
+    console.error("Không tải được danh sách sản phẩm");
+  }
+
+  // Trang chủ: túi nổi bật + combo
+  const featuredGrid = document.getElementById("featured-grid");
+  if (featuredGrid) {
+    featuredGrid.innerHTML = products
+      .filter((p) => p.featured)
+      .slice(0, 4)
+      .map(productCardHtml)
+      .join("");
+  }
+
+  const comboGrid = document.getElementById("combo-grid");
+  if (comboGrid) {
+    comboGrid.innerHTML = products
+      .filter((p) => p.cat === "combo")
+      .slice(0, 3)
+      .map(productCardHtml)
+      .join("");
+  }
+
+  // Trang sản phẩm: toàn bộ + lọc
+  const productGrid = document.getElementById("product-grid");
+  if (productGrid) {
+    productGrid.innerHTML = products.map(productCardHtml).join("");
+    initFilter();
+  }
+}
+
+/* ---------- Giỏ hàng ---------- */
+const cartItemsEl = document.getElementById("cart-items");
+const cartTotalEl = document.getElementById("cart-total");
+const cartCountEl = document.getElementById("cart-count");
+
+function cartTotal() {
+  return readCart().reduce((s, it) => s + it.price * it.qty, 0);
+}
+
+function renderCart() {
+  const cart = readCart();
+
+  cartCountEl.textContent = cart.reduce((s, it) => s + it.qty, 0);
+
+  if (cart.length === 0) {
+    cartItemsEl.innerHTML =
+      '<div class="cart-empty"><div class="big">🧺</div>Giỏ còn trống —<br>mẹ chọn món đầu tiên cho bé nhé!</div>';
+    cartTotalEl.textContent = "0đ";
+    return;
+  }
+
+  cartItemsEl.innerHTML = cart
+    .map(
+      (it) => `
+      <div class="cart-item" data-id="${esc(it.id)}">
+        <span class="cart-item-thumb">${esc(it.emoji)}</span>
+        <div class="cart-item-info">
+          <b>${esc(it.name)}</b>
+          <small>${formatVnd(it.price)}</small>
+        </div>
+        <div class="qty-controls">
+          <button class="qty-minus" aria-label="Giảm">−</button>
+          <span>${it.qty}</span>
+          <button class="qty-plus" aria-label="Tăng">+</button>
+        </div>
+      </div>`
+    )
+    .join("");
+
+  cartTotalEl.textContent = formatVnd(cartTotal());
+}
+
+function addToCart(item) {
+  const cart = readCart();
+  const found = cart.find((it) => it.id === item.id);
+  if (found) found.qty += 1;
+  else cart.push({ ...item, qty: 1 });
+  saveCart(cart);
+  renderCart();
+}
+
+function changeQty(id, delta) {
+  let cart = readCart();
+  const found = cart.find((it) => it.id === id);
+  if (!found) return;
+  found.qty += delta;
+  if (found.qty <= 0) cart = cart.filter((it) => it.id !== id);
+  saveCart(cart);
+  renderCart();
+}
+
+/* ---------- Toast ---------- */
+const toastEl = document.getElementById("toast");
+let toastTimer;
+
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
+}
+
+/* ---------- Drawer ---------- */
+const drawer = document.getElementById("cart-drawer");
+const overlay = document.getElementById("cart-overlay");
+
+function openCart() {
+  drawer.classList.add("open");
+  overlay.classList.add("open");
+}
+
+function closeCart() {
+  drawer.classList.remove("open");
+  overlay.classList.remove("open");
+}
+
+document.getElementById("cart-open").addEventListener("click", openCart);
+document.getElementById("cart-close").addEventListener("click", closeCart);
+overlay.addEventListener("click", closeCart);
+
+/* ---------- Thêm vào giỏ (uỷ quyền sự kiện vì thẻ render động) ---------- */
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest(".add-cart");
+  if (!btn) return;
+  const card = btn.closest(".product-card");
+  addToCart({
+    id: card.dataset.id,
+    name: card.dataset.name,
+    price: parseInt(card.dataset.price, 10),
+    emoji: card.dataset.emoji || "🛍️",
+  });
+  btn.textContent = "Đã thêm ✓";
+  btn.classList.add("added");
+  setTimeout(() => {
+    btn.textContent = "Thêm vào giỏ";
+    btn.classList.remove("added");
+  }, 1400);
+  showToast("Đã thêm vào giỏ 🧡");
+});
+
+/* ---------- Nút +/− trong giỏ ---------- */
+cartItemsEl.addEventListener("click", (e) => {
+  const row = e.target.closest(".cart-item");
+  if (!row) return;
+  if (e.target.classList.contains("qty-plus")) changeQty(row.dataset.id, 1);
+  if (e.target.classList.contains("qty-minus")) changeQty(row.dataset.id, -1);
+});
+
+/* ---------- Form đặt hàng ---------- */
+function buildCheckoutModal() {
+  const wrap = document.createElement("div");
+  wrap.className = "modal-overlay";
+  wrap.id = "checkout-modal";
+  wrap.innerHTML = `
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Đặt hàng 🧡</h3>
+        <button class="cart-close" id="modal-close" aria-label="Đóng">✕</button>
+      </div>
+      <form id="order-form">
+        <label>Tên của mẹ/bố *<input name="name" required placeholder="VD: Mẹ Bống" /></label>
+        <label>Số điện thoại *<input name="phone" required placeholder="09xx xxx xxx" pattern="[0-9 +().-]{8,15}" /></label>
+        <label>Địa chỉ nhận hàng *<input name="address" required placeholder="Số nhà, đường, phường, tỉnh/thành" /></label>
+        <label>Ghi chú<textarea name="note" rows="2" placeholder="VD: Giao giờ hành chính"></textarea></label>
+        <div class="modal-total">Tạm tính: <b id="modal-total"></b></div>
+        <button type="submit" class="btn btn-primary" style="width:100%">Xác nhận đặt hàng</button>
+        <div class="cart-note">Nhận hàng kiểm tra rồi mới thanh toán (COD).</div>
+      </form>
+    </div>`;
+  document.body.appendChild(wrap);
+
+  wrap.addEventListener("click", (e) => {
+    if (e.target === wrap) wrap.classList.remove("open");
+  });
+  wrap.querySelector("#modal-close").addEventListener("click", () => wrap.classList.remove("open"));
+
+  wrap.querySelector("#order-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const data = Object.fromEntries(new FormData(form));
+    const items = readCart().map((it) => ({ id: it.id, qty: it.qty }));
+
+    const submitBtn = form.querySelector('button[type="submit"]');
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Đang gửi đơn…";
+
+    try {
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...data, items }),
+      });
+      if (!res.ok) throw new Error();
+      const result = await res.json();
+      localStorage.removeItem(CART_KEY);
+      renderCart();
+      closeCart();
+      wrap.classList.remove("open");
+      form.reset();
+      showToast(`Đã nhận đơn ${result.id} 🎉 Tụi mình sẽ gọi xác nhận sớm!`);
+    } catch {
+      showToast("Gửi đơn chưa được, mẹ thử lại giúp mình nhé 🙏");
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Xác nhận đặt hàng";
+    }
+  });
+
+  return wrap;
+}
+
+const checkoutModal = buildCheckoutModal();
+
+document.getElementById("checkout-btn").addEventListener("click", () => {
+  if (readCart().length === 0) {
+    showToast("Giỏ đang trống, mẹ chọn món trước nhé 🧺");
+    return;
+  }
+  document.getElementById("modal-total").textContent = formatVnd(cartTotal());
+  checkoutModal.classList.add("open");
+});
+
+/* ---------- Lọc danh mục (trang sản phẩm) ---------- */
+function initFilter() {
+  const filterBar = document.getElementById("filter-bar");
+  if (!filterBar) return;
+
+  const chips = filterBar.querySelectorAll(".chip");
+
+  function applyFilter(cat) {
+    chips.forEach((c) => c.classList.toggle("active", c.dataset.cat === cat));
+    document.querySelectorAll("#product-grid .product-card").forEach((card) => {
+      card.style.display = cat === "all" || card.dataset.cat === cat ? "" : "none";
+    });
+  }
+
+  chips.forEach((chip) =>
+    chip.addEventListener("click", () => applyFilter(chip.dataset.cat))
+  );
+
+  const urlCat = new URLSearchParams(location.search).get("cat");
+  if (urlCat && filterBar.querySelector(`.chip[data-cat="${urlCat}"]`)) {
+    applyFilter(urlCat);
+  }
+}
+
+/* ---------- Menu mobile ---------- */
+document.getElementById("menu-toggle").addEventListener("click", () => {
+  document.getElementById("nav").classList.toggle("open");
+});
+
+/* ---------- Khởi tạo ---------- */
+renderCart();
+loadProducts();

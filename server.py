@@ -1,0 +1,489 @@
+"""WIHA HOME — backend cho web bán hàng + quản trị phân quyền.
+
+Chạy trên máy:   uvicorn server:app --app-dir D:\\website --port 8899
+Chạy trên mây:   đặt biến DATABASE_URL (Supabase) — xem HUONG-DAN-DEPLOY.md
+
+- Trang bán hàng:  /
+- Trang quản trị:  /quan-tri.html
+
+Tài khoản khởi tạo lần đầu:  admin / wiha123  (đủ mọi quyền — nhớ đổi mật khẩu!)
+
+Các quyền:
+    quan-tri  — quản lý tài khoản & phân quyền
+    san-pham  — thêm/sửa/xoá sản phẩm
+    don-hang  — xem & xử lý đơn hàng
+    blog      — viết & đăng bài blog
+"""
+
+import hashlib
+import hmac
+import json
+import re
+import secrets
+import unicodedata
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from fastapi import Body, FastAPI, Header, HTTPException
+from fastapi.staticfiles import StaticFiles
+
+import storage
+
+ROOT = Path(__file__).parent
+
+ALL_PERMS = ["quan-tri", "san-pham", "don-hang", "blog"]
+SESSION_DAYS = 7
+
+app = FastAPI(title="WIHA HOME API")
+
+
+def slugify(text: str) -> str:
+    text = unicodedata.normalize("NFD", text)
+    text = "".join(c for c in text if unicodedata.category(c) != "Mn")
+    text = text.replace("đ", "d").replace("Đ", "d").lower()
+    text = re.sub(r"[^a-z0-9]+", "-", text).strip("-")
+    return text or "muc"
+
+
+# ---------------- Mật khẩu & phiên ----------------
+
+def hash_password(pw: str, salt: str | None = None) -> str:
+    salt = salt or secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac("sha256", pw.encode(), bytes.fromhex(salt), 100_000).hex()
+    return f"{salt}${digest}"
+
+
+def verify_password(pw: str, stored: str) -> bool:
+    try:
+        salt, digest = stored.split("$")
+    except ValueError:
+        return False
+    calc = hashlib.pbkdf2_hmac("sha256", pw.encode(), bytes.fromhex(salt), 100_000).hex()
+    return hmac.compare_digest(calc, digest)
+
+
+def load_sessions() -> dict:
+    sessions = storage.read("sessions", {}) or {}
+    now = datetime.now().isoformat()
+    alive = {t: s for t, s in sessions.items() if s.get("exp", "") > now}
+    if len(alive) != len(sessions):
+        storage.write("sessions", alive)
+    return alive
+
+
+def create_session(username: str) -> str:
+    sessions = load_sessions()
+    token = secrets.token_hex(32)
+    sessions[token] = {
+        "username": username,
+        "exp": (datetime.now() + timedelta(days=SESSION_DAYS)).isoformat(),
+    }
+    storage.write("sessions", sessions)
+    return token
+
+
+def drop_session(token: str):
+    sessions = load_sessions()
+    if token in sessions:
+        del sessions[token]
+        storage.write("sessions", sessions)
+
+
+def get_user(username: str) -> dict | None:
+    return next((u for u in storage.read("users", []) if u["username"] == username), None)
+
+
+def public_user(u: dict) -> dict:
+    return {"username": u["username"], "name": u["name"], "perms": u["perms"]}
+
+
+def current_user(token: str | None) -> dict:
+    if not token:
+        raise HTTPException(401, "Chưa đăng nhập")
+    session = load_sessions().get(token)
+    if not session:
+        raise HTTPException(401, "Phiên hết hạn, đăng nhập lại nhé")
+    user = get_user(session["username"])
+    if not user:
+        raise HTTPException(401, "Tài khoản không còn tồn tại")
+    return user
+
+
+def require_perm(token: str | None, perm: str) -> dict:
+    user = current_user(token)
+    if perm not in user["perms"]:
+        raise HTTPException(403, "Tài khoản của bạn không có quyền này")
+    return user
+
+
+# ---------------- Khởi tạo dữ liệu lần đầu ----------------
+
+def bundled(name: str, default):
+    """Dữ liệu mẫu đóng gói kèm code — dùng làm hạt giống khi database còn trống."""
+    path = ROOT / "data" / f"{name}.json"
+    if path.exists():
+        return json.loads(path.read_text(encoding="utf-8"))
+    return default
+
+
+def ensure_seed():
+    if storage.read("users", None) is None:
+        storage.write("users", [{
+            "username": "admin",
+            "name": "Chủ shop",
+            "password": hash_password("wiha123"),
+            "perms": ALL_PERMS,
+        }])
+    if storage.read("products", None) is None:
+        storage.write("products", bundled("products", []))
+    if storage.read("posts", None) is None:
+        storage.write("posts", bundled("posts", [{
+            "id": "checklist-di-sinh",
+            "title": "Checklist đi sinh — trong túi bỉm sữa cần có gì?",
+            "content": (
+                "Lần đầu đi sinh, mẹ nào cũng sợ thiếu đồ. Đây là danh sách tụi mình "
+                "tổng hợp từ kinh nghiệm của hàng trăm mẹ đã mua túi ở WIHA HOME.\n\n"
+                "1. Giấy tờ: sổ khám thai, CCCD, thẻ BHYT — để ngăn khoá kéo trên cùng "
+                "cho dễ lấy.\n\n"
+                "2. Đồ cho bé: 5 bộ quần áo sơ sinh, mũ, bao tay bao chân, khăn quấn, "
+                "1 bịch bỉm sơ sinh và 10 khăn sữa.\n\n"
+                "3. Đồ cho mẹ: 2 bộ đồ sau sinh, bỉm mẹ, tất chân, đồ vệ sinh cá nhân.\n\n"
+                "4. Đồ ăn nhẹ + sạc dự phòng — cho cả mẹ lẫn bố.\n\n"
+                "Mẹo nhỏ: xếp đồ theo từng ngăn của balo bỉm sữa, dán nhãn nếu cần — "
+                "lúc vào viện chỉ việc xách đi, không phải soạn lại."
+            ),
+            "status": "published",
+            "author": "Chủ shop",
+            "ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        }]))
+
+
+ensure_seed()
+
+
+# ---------------- Đăng nhập ----------------
+
+@app.post("/api/auth/login")
+def login(body: dict = Body(...)):
+    username = (body.get("username") or "").strip().lower()
+    password = body.get("password") or ""
+    user = get_user(username)
+    if not user or not verify_password(password, user["password"]):
+        raise HTTPException(401, "Sai tên đăng nhập hoặc mật khẩu")
+    return {"token": create_session(username), "user": public_user(user)}
+
+
+@app.post("/api/auth/logout")
+def logout(x_auth_token: str | None = Header(None)):
+    if x_auth_token:
+        drop_session(x_auth_token)
+    return {"ok": True}
+
+
+@app.get("/api/auth/me")
+def me(x_auth_token: str | None = Header(None)):
+    return public_user(current_user(x_auth_token))
+
+
+@app.post("/api/auth/change-password")
+def change_password(body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    user = current_user(x_auth_token)
+    if not verify_password(body.get("current") or "", user["password"]):
+        raise HTTPException(400, "Mật khẩu hiện tại chưa đúng")
+    new = body.get("new") or ""
+    if len(new) < 6:
+        raise HTTPException(400, "Mật khẩu mới cần ít nhất 6 ký tự")
+    users = storage.read("users", [])
+    for u in users:
+        if u["username"] == user["username"]:
+            u["password"] = hash_password(new)
+    storage.write("users", users)
+    return {"ok": True}
+
+
+# ---------------- Tài khoản (quyền: quan-tri) ----------------
+
+def count_admins(users: list, skip: str | None = None) -> int:
+    return sum(1 for u in users if "quan-tri" in u["perms"] and u["username"] != skip)
+
+
+def clean_perms(raw) -> list:
+    return [p for p in (raw or []) if p in ALL_PERMS]
+
+
+@app.get("/api/users")
+def list_users(x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "quan-tri")
+    return [public_user(u) for u in storage.read("users", [])]
+
+
+@app.post("/api/users")
+def create_user(body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "quan-tri")
+    users = storage.read("users", [])
+
+    username = slugify(body.get("username") or "")
+    if not username:
+        raise HTTPException(400, "Cần tên đăng nhập")
+    if any(u["username"] == username for u in users):
+        raise HTTPException(400, "Tên đăng nhập đã tồn tại")
+    password = body.get("password") or ""
+    if len(password) < 6:
+        raise HTTPException(400, "Mật khẩu cần ít nhất 6 ký tự")
+
+    user = {
+        "username": username,
+        "name": (body.get("name") or username).strip(),
+        "password": hash_password(password),
+        "perms": clean_perms(body.get("perms")),
+    }
+    users.append(user)
+    storage.write("users", users)
+    return public_user(user)
+
+
+@app.put("/api/users/{username}")
+def update_user(username: str, body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "quan-tri")
+    users = storage.read("users", [])
+    for u in users:
+        if u["username"] == username:
+            new_perms = clean_perms(body.get("perms"))
+            # Không để hệ thống mất người quản trị cuối cùng
+            if "quan-tri" in u["perms"] and "quan-tri" not in new_perms:
+                if count_admins(users, skip=username) == 0:
+                    raise HTTPException(400, "Đây là tài khoản quản trị cuối cùng — không thể bỏ quyền quản trị")
+            u["name"] = (body.get("name") or u["name"]).strip()
+            u["perms"] = new_perms
+            if body.get("password"):
+                if len(body["password"]) < 6:
+                    raise HTTPException(400, "Mật khẩu cần ít nhất 6 ký tự")
+                u["password"] = hash_password(body["password"])
+            storage.write("users", users)
+            return public_user(u)
+    raise HTTPException(404, "Không tìm thấy tài khoản")
+
+
+@app.delete("/api/users/{username}")
+def delete_user(username: str, x_auth_token: str | None = Header(None)):
+    actor = require_perm(x_auth_token, "quan-tri")
+    if actor["username"] == username:
+        raise HTTPException(400, "Không thể tự xoá tài khoản đang đăng nhập")
+    users = storage.read("users", [])
+    target = next((u for u in users if u["username"] == username), None)
+    if not target:
+        raise HTTPException(404, "Không tìm thấy tài khoản")
+    if "quan-tri" in target["perms"] and count_admins(users, skip=username) == 0:
+        raise HTTPException(400, "Đây là tài khoản quản trị cuối cùng — không thể xoá")
+    storage.write("users", [u for u in users if u["username"] != username])
+    return {"ok": True}
+
+
+# ---------------- Sản phẩm (đọc: công khai, ghi: san-pham) ----------------
+
+@app.get("/api/products")
+def list_products():
+    return storage.read("products", [])
+
+
+@app.post("/api/products")
+def create_product(body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "san-pham")
+    products = storage.read("products", [])
+
+    pid = body.get("id") or slugify(body.get("name", ""))
+    base, n = pid, 2
+    while any(p["id"] == pid for p in products):
+        pid = f"{base}-{n}"
+        n += 1
+
+    product = {
+        "id": pid,
+        "name": body.get("name", "").strip(),
+        "price": int(body.get("price") or 0),
+        "oldPrice": int(body["oldPrice"]) if body.get("oldPrice") else None,
+        "cat": body.get("cat", "tui"),
+        "emoji": body.get("emoji") or "🛍️",
+        "bag": body.get("bag") or None,
+        "thumb": body.get("thumb") or "cream",
+        "tag": body.get("tag") or "",
+        "featured": bool(body.get("featured")),
+    }
+    if not product["name"] or product["price"] <= 0:
+        raise HTTPException(400, "Cần tên sản phẩm và giá > 0")
+
+    products.append(product)
+    storage.write("products", products)
+    return product
+
+
+@app.put("/api/products/{pid}")
+def update_product(pid: str, body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "san-pham")
+    products = storage.read("products", [])
+    for p in products:
+        if p["id"] == pid:
+            p["name"] = (body.get("name") or p["name"]).strip()
+            p["price"] = int(body.get("price") or p["price"])
+            p["oldPrice"] = int(body["oldPrice"]) if body.get("oldPrice") else None
+            p["cat"] = body.get("cat", p["cat"])
+            p["emoji"] = body.get("emoji") or p["emoji"]
+            p["bag"] = body.get("bag") or None
+            p["thumb"] = body.get("thumb") or p["thumb"]
+            p["tag"] = body.get("tag") or ""
+            p["featured"] = bool(body.get("featured"))
+            storage.write("products", products)
+            return p
+    raise HTTPException(404, "Không tìm thấy sản phẩm")
+
+
+@app.delete("/api/products/{pid}")
+def delete_product(pid: str, x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "san-pham")
+    products = storage.read("products", [])
+    remaining = [p for p in products if p["id"] != pid]
+    if len(remaining) == len(products):
+        raise HTTPException(404, "Không tìm thấy sản phẩm")
+    storage.write("products", remaining)
+    return {"ok": True}
+
+
+# ---------------- Đơn hàng (tạo: công khai, xem/sửa: don-hang) ----------------
+
+@app.post("/api/orders")
+def create_order(body: dict = Body(...)):
+    name = (body.get("name") or "").strip()
+    phone = (body.get("phone") or "").strip()
+    address = (body.get("address") or "").strip()
+    items = body.get("items") or []
+    if not name or not phone or not address:
+        raise HTTPException(400, "Cần tên, số điện thoại và địa chỉ")
+    if not items:
+        raise HTTPException(400, "Giỏ hàng trống")
+
+    # Tính lại tiền theo giá trên server, không tin giá client gửi lên
+    products = {p["id"]: p for p in storage.read("products", [])}
+    clean_items, total = [], 0
+    for it in items:
+        p = products.get(it.get("id"))
+        qty = max(1, int(it.get("qty") or 1))
+        if not p:
+            continue
+        clean_items.append({"id": p["id"], "name": p["name"], "price": p["price"], "qty": qty})
+        total += p["price"] * qty
+    if not clean_items:
+        raise HTTPException(400, "Không có sản phẩm hợp lệ trong giỏ")
+
+    orders = storage.read("orders", [])
+    order = {
+        "id": f"DH{len(orders) + 1:04d}",
+        "ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "name": name,
+        "phone": phone,
+        "address": address,
+        "note": (body.get("note") or "").strip(),
+        "items": clean_items,
+        "total": total,
+        "status": "moi",
+    }
+    orders.append(order)
+    storage.write("orders", orders)
+    return {"ok": True, "id": order["id"], "total": total}
+
+
+@app.get("/api/orders")
+def list_orders(x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "don-hang")
+    return list(reversed(storage.read("orders", [])))
+
+
+@app.patch("/api/orders/{oid}")
+def update_order(oid: str, body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "don-hang")
+    status = body.get("status")
+    if status not in ("moi", "xac-nhan", "da-gui", "huy"):
+        raise HTTPException(400, "Trạng thái không hợp lệ")
+    orders = storage.read("orders", [])
+    for o in orders:
+        if o["id"] == oid:
+            o["status"] = status
+            storage.write("orders", orders)
+            return o
+    raise HTTPException(404, "Không tìm thấy đơn")
+
+
+# ---------------- Blog (đọc bài đã đăng: công khai, viết: blog) ----------------
+
+@app.get("/api/posts")
+def list_posts(all: int = 0, x_auth_token: str | None = Header(None)):
+    posts = storage.read("posts", [])
+    if all:
+        require_perm(x_auth_token, "blog")
+        return list(reversed(posts))
+    return [p for p in reversed(posts) if p["status"] == "published"]
+
+
+@app.get("/api/posts/{pid}")
+def get_post(pid: str):
+    for p in storage.read("posts", []):
+        if p["id"] == pid and p["status"] == "published":
+            return p
+    raise HTTPException(404, "Không tìm thấy bài viết")
+
+
+@app.post("/api/posts")
+def create_post(body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    user = require_perm(x_auth_token, "blog")
+    title = (body.get("title") or "").strip()
+    content = (body.get("content") or "").strip()
+    if not title or not content:
+        raise HTTPException(400, "Cần tiêu đề và nội dung")
+
+    posts = storage.read("posts", [])
+    pid = slugify(title)
+    base, n = pid, 2
+    while any(p["id"] == pid for p in posts):
+        pid = f"{base}-{n}"
+        n += 1
+
+    post = {
+        "id": pid,
+        "title": title,
+        "content": content,
+        "status": "published" if body.get("status") == "published" else "draft",
+        "author": user["name"],
+        "ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
+    }
+    posts.append(post)
+    storage.write("posts", posts)
+    return post
+
+
+@app.put("/api/posts/{pid}")
+def update_post(pid: str, body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "blog")
+    posts = storage.read("posts", [])
+    for p in posts:
+        if p["id"] == pid:
+            p["title"] = (body.get("title") or p["title"]).strip()
+            p["content"] = (body.get("content") or p["content"]).strip()
+            if body.get("status") in ("draft", "published"):
+                p["status"] = body["status"]
+            storage.write("posts", posts)
+            return p
+    raise HTTPException(404, "Không tìm thấy bài viết")
+
+
+@app.delete("/api/posts/{pid}")
+def delete_post(pid: str, x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "blog")
+    posts = storage.read("posts", [])
+    remaining = [p for p in posts if p["id"] != pid]
+    if len(remaining) == len(posts):
+        raise HTTPException(404, "Không tìm thấy bài viết")
+    storage.write("posts", remaining)
+    return {"ok": True}
+
+
+# Phục vụ file tĩnh (đặt cuối để không che các route /api)
+app.mount("/", StaticFiles(directory=ROOT, html=True), name="static")

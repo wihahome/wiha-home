@@ -1,0 +1,592 @@
+/* WIHA HOME — trang quản trị: đăng nhập tài khoản, phân quyền, sản phẩm, đơn hàng, blog, người dùng */
+
+const TOKEN_KEY = "wh_token";
+
+const CAT_LABELS = {
+  tui: "🎒 Túi bỉm sữa",
+  anbu: "🍼 Ăn & bú",
+  soSinh: "👶 Sơ sinh",
+  raNgoai: "🚼 Ra ngoài",
+  doChoi: "🧸 Đồ chơi",
+  me: "🤱 Cho mẹ",
+  combo: "🎁 Combo",
+};
+
+const STATUS_LABELS = {
+  moi: "Mới",
+  "xac-nhan": "Đã xác nhận",
+  "da-gui": "Đã gửi hàng",
+  huy: "Đã huỷ",
+};
+
+const PERM_LABELS = {
+  "quan-tri": "👑 Quản trị",
+  "san-pham": "📦 Sản phẩm",
+  "don-hang": "🧾 Đơn hàng",
+  blog: "📝 Blog",
+};
+
+let me = null; // { username, name, perms }
+let products = [];
+let orders = [];
+let posts = [];
+let users = [];
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[c]));
+}
+
+function formatVnd(n) {
+  return n.toLocaleString("vi-VN") + "đ";
+}
+
+function token() {
+  return localStorage.getItem(TOKEN_KEY) || "";
+}
+
+function hasPerm(p) {
+  return me && me.perms.includes(p);
+}
+
+async function api(path, options = {}) {
+  const res = await fetch(path, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      "X-Auth-Token": token(),
+      ...(options.headers || {}),
+    },
+  });
+  if (res.status === 401) {
+    localStorage.removeItem(TOKEN_KEY);
+    showLogin();
+    throw new Error("unauthorized");
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.detail || "Lỗi máy chủ");
+  }
+  return res.json();
+}
+
+/* ---------- Toast ---------- */
+const toastEl = document.getElementById("toast");
+let toastTimer;
+
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2400);
+}
+
+/* ---------- Đăng nhập / đăng xuất ---------- */
+const loginBox = document.getElementById("login-box");
+const shell = document.getElementById("admin-shell");
+
+function showLogin(msg) {
+  loginBox.classList.remove("hidden");
+  shell.classList.add("hidden");
+  const err = document.getElementById("login-err");
+  if (msg) {
+    err.textContent = msg;
+    err.classList.remove("hidden");
+  } else {
+    err.classList.add("hidden");
+  }
+}
+
+async function doLogin() {
+  const username = document.getElementById("login-username").value.trim();
+  const password = document.getElementById("login-password").value;
+  try {
+    const res = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      showLogin(body.detail || "Đăng nhập chưa được, thử lại nhé");
+      return;
+    }
+    const data = await res.json();
+    localStorage.setItem(TOKEN_KEY, data.token);
+    document.getElementById("login-password").value = "";
+    await boot();
+  } catch {
+    showLogin("Không kết nối được máy chủ");
+  }
+}
+
+document.getElementById("login-btn").addEventListener("click", doLogin);
+["login-username", "login-password"].forEach((id) =>
+  document.getElementById(id).addEventListener("keydown", (e) => {
+    if (e.key === "Enter") doLogin();
+  })
+);
+
+document.getElementById("logout-btn").addEventListener("click", async () => {
+  try {
+    await api("/api/auth/logout", { method: "POST" });
+  } catch {}
+  localStorage.removeItem(TOKEN_KEY);
+  me = null;
+  showLogin();
+});
+
+/* ---------- Khởi động sau đăng nhập ---------- */
+async function boot() {
+  me = await api("/api/auth/me");
+  loginBox.classList.add("hidden");
+  shell.classList.remove("hidden");
+
+  document.getElementById("whoami").textContent = `👋 ${me.name}`;
+
+  // Hiện thống kê + tab theo quyền
+  document.querySelectorAll("[data-perm]").forEach((el) => {
+    el.classList.toggle("hidden", !hasPerm(el.dataset.perm));
+  });
+
+  // Nạp dữ liệu từng mảng theo quyền
+  const jobs = [];
+  if (hasPerm("san-pham")) jobs.push(refreshProducts());
+  if (hasPerm("don-hang")) jobs.push(refreshOrders());
+  if (hasPerm("blog")) jobs.push(refreshPosts());
+  if (hasPerm("quan-tri")) jobs.push(refreshUsers());
+  await Promise.allSettled(jobs);
+
+  // Mở tab đầu tiên được phép
+  const firstTab = document.querySelector("#admin-tabs .chip:not(.hidden)");
+  if (firstTab) activateTab(firstTab.dataset.tab);
+}
+
+/* ---------- Tabs ---------- */
+function activateTab(tab) {
+  document.querySelectorAll("#admin-tabs .chip").forEach((c) =>
+    c.classList.toggle("active", c.dataset.tab === tab)
+  );
+  ["products", "orders", "blog", "users"].forEach((t) => {
+    document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
+  });
+}
+
+document.querySelectorAll("#admin-tabs .chip").forEach((chip) => {
+  chip.addEventListener("click", () => activateTab(chip.dataset.tab));
+});
+
+/* ---------- Đóng modal dùng chung ---------- */
+document.querySelectorAll(".modal-close-btn").forEach((btn) =>
+  btn.addEventListener("click", () =>
+    document.getElementById(btn.dataset.modal).classList.remove("open")
+  )
+);
+document.querySelectorAll(".modal-overlay").forEach((ov) =>
+  ov.addEventListener("click", (e) => {
+    if (e.target === ov) ov.classList.remove("open");
+  })
+);
+
+/* ---------- Thống kê ---------- */
+function renderStats() {
+  if (hasPerm("san-pham"))
+    document.getElementById("stat-products").textContent = products.length;
+  if (hasPerm("don-hang")) {
+    document.getElementById("stat-orders-new").textContent =
+      orders.filter((o) => o.status === "moi").length;
+    const revenue = orders
+      .filter((o) => o.status !== "huy")
+      .reduce((s, o) => s + o.total, 0);
+    document.getElementById("stat-revenue").textContent = formatVnd(revenue);
+  }
+  if (hasPerm("blog"))
+    document.getElementById("stat-posts").textContent =
+      posts.filter((p) => p.status === "published").length;
+}
+
+/* ================== SẢN PHẨM ================== */
+function productThumb(p) {
+  return p.bag
+    ? `<svg style="--bag:${esc(p.bag)}"><use href="#bag"/></svg>`
+    : esc(p.emoji || "🛍️");
+}
+
+function renderProducts() {
+  document.getElementById("product-rows").innerHTML = products
+    .map(
+      (p) => `
+      <tr data-id="${esc(p.id)}">
+        <td><span class="thumb-cell">${productThumb(p)}</span></td>
+        <td><b>${esc(p.name)}</b><br><small style="color:var(--ink-soft)">${esc(p.tag || "")}</small></td>
+        <td>${CAT_LABELS[p.cat] || esc(p.cat)}</td>
+        <td><b>${formatVnd(p.price)}</b>${p.oldPrice ? `<br><small style="text-decoration:line-through;color:var(--ink-soft)">${formatVnd(p.oldPrice)}</small>` : ""}</td>
+        <td>${p.featured ? "⭐" : ""}</td>
+        <td style="white-space:nowrap">
+          <button class="btn-sm btn-edit">Sửa</button>
+          <button class="btn-sm btn-del">Xoá</button>
+        </td>
+      </tr>`
+    )
+    .join("");
+}
+
+const productModal = document.getElementById("product-modal");
+const productForm = document.getElementById("product-form");
+
+function openProductModal(p) {
+  document.getElementById("product-modal-title").textContent = p ? "Sửa sản phẩm" : "Thêm sản phẩm";
+  productForm.reset();
+  productForm.elements.editId.value = p ? p.id : "";
+  if (p) {
+    productForm.elements.name.value = p.name;
+    productForm.elements.price.value = p.price;
+    productForm.elements.oldPrice.value = p.oldPrice || "";
+    productForm.elements.cat.value = p.cat;
+    productForm.elements.tag.value = p.tag || "";
+    productForm.elements.emoji.value = p.emoji || "";
+    productForm.elements.bag.value = p.bag || "";
+    productForm.elements.thumb.value = p.thumb || "cream";
+    productForm.elements.featured.checked = !!p.featured;
+  }
+  productModal.classList.add("open");
+}
+
+document.getElementById("add-product-btn").addEventListener("click", () => openProductModal(null));
+
+productForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = productForm.elements;
+  const body = {
+    name: f.name.value,
+    price: parseInt(f.price.value, 10),
+    oldPrice: f.oldPrice.value ? parseInt(f.oldPrice.value, 10) : null,
+    cat: f.cat.value,
+    tag: f.tag.value,
+    emoji: f.emoji.value || "🛍️",
+    bag: f.bag.value || null,
+    thumb: f.thumb.value,
+    featured: f.featured.checked,
+  };
+  try {
+    if (f.editId.value) {
+      await api(`/api/products/${encodeURIComponent(f.editId.value)}`, {
+        method: "PUT",
+        body: JSON.stringify(body),
+      });
+      showToast("Đã lưu thay đổi ✓");
+    } else {
+      await api("/api/products", { method: "POST", body: JSON.stringify(body) });
+      showToast("Đã thêm sản phẩm mới 🎉");
+    }
+    productModal.classList.remove("open");
+    await refreshProducts();
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  }
+});
+
+document.getElementById("product-rows").addEventListener("click", async (e) => {
+  const row = e.target.closest("tr");
+  if (!row) return;
+  const p = products.find((x) => x.id === row.dataset.id);
+  if (!p) return;
+
+  if (e.target.classList.contains("btn-edit")) openProductModal(p);
+
+  if (e.target.classList.contains("btn-del")) {
+    if (!confirm(`Xoá "${p.name}"?\nSản phẩm sẽ biến mất khỏi web ngay.`)) return;
+    try {
+      await api(`/api/products/${encodeURIComponent(p.id)}`, { method: "DELETE" });
+      showToast("Đã xoá sản phẩm");
+      await refreshProducts();
+    } catch (err) {
+      if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+    }
+  }
+});
+
+/* ================== ĐƠN HÀNG ================== */
+function renderOrders() {
+  const list = document.getElementById("order-list");
+  if (orders.length === 0) {
+    list.innerHTML =
+      '<p style="color:var(--ink-soft); text-align:center; padding:30px 0">Chưa có đơn nào — chia sẻ web cho các mẹ thôi! 🧡</p>';
+    return;
+  }
+  list.innerHTML = orders
+    .map(
+      (o) => `
+      <div class="order-card" data-id="${esc(o.id)}">
+        <div class="order-head">
+          <div><b>${esc(o.id)}</b> · ${esc(o.ts)}</div>
+          <span class="order-status status-${esc(o.status)}">${STATUS_LABELS[o.status] || o.status}</span>
+        </div>
+        <div><b>${esc(o.name)}</b> — ${esc(o.phone)}</div>
+        <div style="font-size:0.92rem; color:var(--ink-soft)">📍 ${esc(o.address)}${o.note ? ` · 📝 ${esc(o.note)}` : ""}</div>
+        <div class="order-items">
+          ${o.items.map((it) => `${esc(it.name)} ×${it.qty}`).join(" · ")}
+          — <b style="color:var(--ink)">${formatVnd(o.total)}</b>
+        </div>
+        <div class="order-actions">
+          <button class="btn-sm btn-edit" data-status="xac-nhan">Xác nhận</button>
+          <button class="btn-sm btn-edit" data-status="da-gui">Đã gửi hàng</button>
+          <button class="btn-sm btn-del" data-status="huy">Huỷ đơn</button>
+        </div>
+      </div>`
+    )
+    .join("");
+}
+
+document.getElementById("order-list").addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-status]");
+  if (!btn) return;
+  const card = btn.closest(".order-card");
+  try {
+    await api(`/api/orders/${encodeURIComponent(card.dataset.id)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status: btn.dataset.status }),
+    });
+    showToast("Đã cập nhật đơn ✓");
+    await refreshOrders();
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  }
+});
+
+/* ================== BLOG ================== */
+function renderPosts() {
+  document.getElementById("post-rows").innerHTML = posts
+    .map(
+      (p) => `
+      <tr data-id="${esc(p.id)}">
+        <td><b>${esc(p.title)}</b></td>
+        <td>${p.status === "published"
+          ? '<span class="order-status status-xac-nhan">Đã đăng</span>'
+          : '<span class="order-status status-moi">Nháp</span>'}</td>
+        <td>${esc(p.author)}</td>
+        <td><small>${esc(p.ts)}</small></td>
+        <td style="white-space:nowrap">
+          <button class="btn-sm btn-edit">Sửa</button>
+          <button class="btn-sm btn-del">Xoá</button>
+        </td>
+      </tr>`
+    )
+    .join("");
+}
+
+const postModal = document.getElementById("post-modal");
+const postForm = document.getElementById("post-form");
+
+function openPostModal(p) {
+  document.getElementById("post-modal-title").textContent = p ? "Sửa bài viết" : "Viết bài mới";
+  postForm.reset();
+  postForm.elements.editId.value = p ? p.id : "";
+  if (p) {
+    postForm.elements.title.value = p.title;
+    postForm.elements.content.value = p.content;
+    postForm.elements.status.value = p.status;
+  }
+  postModal.classList.add("open");
+}
+
+document.getElementById("add-post-btn").addEventListener("click", () => openPostModal(null));
+
+postForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = postForm.elements;
+  const body = {
+    title: f.title.value,
+    content: f.content.value,
+    status: f.status.value,
+  };
+  try {
+    if (f.editId.value) {
+      await api(`/api/posts/${encodeURIComponent(f.editId.value)}`, {
+        method: "PUT",
+        body: JSON.stringify(body),
+      });
+      showToast("Đã lưu bài viết ✓");
+    } else {
+      await api("/api/posts", { method: "POST", body: JSON.stringify(body) });
+      showToast(body.status === "published" ? "Bài đã lên web 🎉" : "Đã lưu nháp ✓");
+    }
+    postModal.classList.remove("open");
+    await refreshPosts();
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  }
+});
+
+document.getElementById("post-rows").addEventListener("click", async (e) => {
+  const row = e.target.closest("tr");
+  if (!row) return;
+  const p = posts.find((x) => x.id === row.dataset.id);
+  if (!p) return;
+
+  if (e.target.classList.contains("btn-edit")) openPostModal(p);
+
+  if (e.target.classList.contains("btn-del")) {
+    if (!confirm(`Xoá bài "${p.title}"?`)) return;
+    try {
+      await api(`/api/posts/${encodeURIComponent(p.id)}`, { method: "DELETE" });
+      showToast("Đã xoá bài viết");
+      await refreshPosts();
+    } catch (err) {
+      if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+    }
+  }
+});
+
+/* ================== TÀI KHOẢN ================== */
+function renderUsers() {
+  document.getElementById("user-rows").innerHTML = users
+    .map(
+      (u) => `
+      <tr data-username="${esc(u.username)}">
+        <td><b>${esc(u.username)}</b>${u.username === me.username ? ' <small style="color:var(--accent-dark)">(bạn)</small>' : ""}</td>
+        <td>${esc(u.name)}</td>
+        <td>${u.perms.length
+          ? u.perms.map((p) => `<span class="order-status status-da-gui" style="margin:2px 4px 2px 0; display:inline-block">${PERM_LABELS[p] || p}</span>`).join("")
+          : '<small style="color:var(--ink-soft)">Chưa có quyền nào</small>'}</td>
+        <td style="white-space:nowrap">
+          <button class="btn-sm btn-edit">Sửa</button>
+          ${u.username === me.username ? "" : '<button class="btn-sm btn-del">Xoá</button>'}
+        </td>
+      </tr>`
+    )
+    .join("");
+}
+
+const userModal = document.getElementById("user-modal");
+const userForm = document.getElementById("user-form");
+
+function openUserModal(u) {
+  document.getElementById("user-modal-title").textContent = u ? `Sửa tài khoản — ${u.username}` : "Thêm tài khoản";
+  userForm.reset();
+  userForm.elements.editUsername.value = u ? u.username : "";
+  userForm.elements.username.disabled = !!u;
+  userForm.elements.password.placeholder = u ? "Để trống nếu không đổi" : "Ít nhất 6 ký tự";
+  userForm.elements.password.required = !u;
+  if (u) {
+    userForm.elements.username.value = u.username;
+    userForm.elements.name.value = u.name;
+    userForm.querySelectorAll('input[name="perm"]').forEach((cb) => {
+      cb.checked = u.perms.includes(cb.value);
+    });
+  }
+  userModal.classList.add("open");
+}
+
+document.getElementById("add-user-btn").addEventListener("click", () => openUserModal(null));
+
+userForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = userForm.elements;
+  const perms = [...userForm.querySelectorAll('input[name="perm"]:checked')].map((cb) => cb.value);
+  try {
+    if (f.editUsername.value) {
+      await api(`/api/users/${encodeURIComponent(f.editUsername.value)}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          name: f.name.value,
+          perms,
+          password: f.password.value || null,
+        }),
+      });
+      showToast("Đã lưu tài khoản ✓");
+      // Tự sửa quyền của chính mình thì nạp lại giao diện
+      if (f.editUsername.value === me.username) await boot();
+    } else {
+      await api("/api/users", {
+        method: "POST",
+        body: JSON.stringify({
+          username: f.username.value,
+          name: f.name.value,
+          password: f.password.value,
+          perms,
+        }),
+      });
+      showToast("Đã tạo tài khoản mới 🎉");
+    }
+    userModal.classList.remove("open");
+    await refreshUsers();
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  }
+});
+
+document.getElementById("user-rows").addEventListener("click", async (e) => {
+  const row = e.target.closest("tr");
+  if (!row) return;
+  const u = users.find((x) => x.username === row.dataset.username);
+  if (!u) return;
+
+  if (e.target.classList.contains("btn-edit")) openUserModal(u);
+
+  if (e.target.classList.contains("btn-del")) {
+    if (!confirm(`Xoá tài khoản "${u.username}"?\nNgười này sẽ không đăng nhập được nữa.`)) return;
+    try {
+      await api(`/api/users/${encodeURIComponent(u.username)}`, { method: "DELETE" });
+      showToast("Đã xoá tài khoản");
+      await refreshUsers();
+    } catch (err) {
+      if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+    }
+  }
+});
+
+/* ---------- Đổi mật khẩu ---------- */
+const passModal = document.getElementById("pass-modal");
+
+document.getElementById("change-pass-btn").addEventListener("click", () => {
+  document.getElementById("pass-form").reset();
+  passModal.classList.add("open");
+});
+
+document.getElementById("pass-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target.elements;
+  try {
+    await api("/api/auth/change-password", {
+      method: "POST",
+      body: JSON.stringify({ current: f.current.value, new: f.new.value }),
+    });
+    passModal.classList.remove("open");
+    showToast("Đã đổi mật khẩu ✓");
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  }
+});
+
+/* ---------- Nạp dữ liệu ---------- */
+async function refreshProducts() {
+  products = await api("/api/products");
+  renderProducts();
+  renderStats();
+}
+
+async function refreshOrders() {
+  orders = await api("/api/orders");
+  renderOrders();
+  renderStats();
+}
+
+async function refreshPosts() {
+  posts = await api("/api/posts?all=1");
+  renderPosts();
+  renderStats();
+}
+
+async function refreshUsers() {
+  users = await api("/api/users");
+  renderUsers();
+}
+
+/* ---------- Khởi tạo: còn phiên thì vào thẳng ---------- */
+if (token()) {
+  boot().catch(() => showLogin());
+} else {
+  showLogin();
+}

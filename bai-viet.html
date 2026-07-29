@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bài viết — WIHA HOME</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧸</text></svg>" />
+</head>
+<body>
+
+  <!-- ======================= HEADER ======================= -->
+  <header class="header">
+    <div class="header-inner">
+      <a class="logo" href="index.html">
+        <span class="logo-badge">🧸</span>
+        <span>WIHA <em>HOME</em></span>
+      </a>
+
+      <nav class="nav" id="nav">
+        <a href="index.html">Trang chủ</a>
+        <a href="san-pham.html">Sản phẩm</a>
+        <a href="san-pham.html?cat=tui">Túi bỉm sữa</a>
+        <a href="index.html#combo">Combo quà tặng</a>
+        <a href="cam-nang.html" class="active">Cẩm nang mẹ</a>
+      </nav>
+
+      <div class="header-actions">
+        <button class="cart-btn" id="cart-open" aria-label="Giỏ hàng">
+          🛒
+          <span class="cart-count" id="cart-count">0</span>
+        </button>
+        <button class="menu-toggle" id="menu-toggle" aria-label="Menu">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ======================= BÀI VIẾT ======================= -->
+  <section class="section">
+    <div class="container" style="max-width:760px">
+      <a href="cam-nang.html" style="font-weight:800; color:var(--accent-dark)">← Về cẩm nang</a>
+      <article id="post-body" style="margin-top:20px">
+        <p style="color:var(--ink-soft)">Đang tải bài viết…</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ======================= FOOTER ======================= -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-bottom" style="border-top:none; padding-top:0">
+        © 2026 WIHA HOME — Túi bỉm sữa &amp; đồ cho bé. Made with 🤎 cho các mẹ Việt.
+      </div>
+    </div>
+  </footer>
+
+  <!-- ======================= GIỎ HÀNG ======================= -->
+  <div class="cart-overlay" id="cart-overlay"></div>
+  <aside class="cart-drawer" id="cart-drawer" aria-label="Giỏ hàng">
+    <div class="cart-head">
+      <h3>Giỏ hàng 🛒</h3>
+      <button class="cart-close" id="cart-close" aria-label="Đóng">✕</button>
+    </div>
+    <div class="cart-items" id="cart-items"></div>
+    <div class="cart-foot">
+      <div class="cart-total"><span>Tạm tính</span><span id="cart-total">0đ</span></div>
+      <button class="btn btn-primary" id="checkout-btn">Đặt hàng 🧡</button>
+      <div class="cart-note">Tụi mình sẽ gọi xác nhận đơn &amp; phí ship trước khi gửi hàng.</div>
+    </div>
+  </aside>
+
+  <div class="toast" id="toast">…</div>
+
+  <script src="js/main.js"></script>
+  <script>
+    (async () => {
+      const body = document.getElementById("post-body");
+      const id = new URLSearchParams(location.search).get("id");
+      const escText = (s) => String(s).replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+      }[c]));
+      try {
+        const res = await fetch(`/api/posts/${encodeURIComponent(id)}`);
+        if (!res.ok) throw new Error();
+        const p = await res.json();
+        document.title = `${p.title} — WIHA HOME`;
+        const paragraphs = p.content
+          .split(/\n\s*\n/)
+          .map((para) => `<p style="margin-bottom:16px">${escText(para).replace(/\n/g, "<br>")}</p>`)
+          .join("");
+        body.innerHTML = `
+          <h1 style="font-size:1.9rem; margin-bottom:10px">${escText(p.title)}</h1>
+          <div style="color:var(--ink-soft); margin-bottom:24px">✍️ ${escText(p.author)} · ${escText(p.ts.slice(0, 10))}</div>
+          ${paragraphs}
+          <div style="margin-top:32px; padding:20px; background:var(--blush-soft); border-radius:16px">
+            🎒 Mẹ đang chuẩn bị đồ đi sinh? Xem <a href="san-pham.html?cat=tui" style="font-weight:800; color:var(--accent-dark)">túi bỉm sữa của WIHA HOME</a> nhé!
+          </div>`;
+      } catch {
+        body.innerHTML = '<p style="color:var(--ink-soft)">Không tìm thấy bài viết. <a href="cam-nang.html" style="font-weight:800; color:var(--accent-dark)">Về trang cẩm nang</a></p>';
+      }
+    })();
+  </script>
+</body>
+</html>

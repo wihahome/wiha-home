@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sản phẩm — WIHA HOME</title>
+  <meta name="description" content="Tất cả sản phẩm WIHA HOME: túi bỉm sữa, đồ sơ sinh, ăn dặm, đồ chơi, đồ cho mẹ và combo quà tặng." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧸</text></svg>" />
+</head>
+<body>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="bag" viewBox="0 0 120 130">
+      <path d="M30 34 Q30 10 60 10 Q90 10 90 34" fill="none" stroke="var(--bag)" stroke-width="9" stroke-linecap="round"/>
+      <rect x="14" y="30" width="92" height="92" rx="26" fill="var(--bag)"/>
+      <rect x="14" y="30" width="92" height="92" rx="26" fill="rgba(255,255,255,0.08)"/>
+      <path d="M14 72 h92" stroke="rgba(0,0,0,0.12)" stroke-width="3"/>
+      <rect x="30" y="82" width="60" height="28" rx="12" fill="rgba(255,255,255,0.55)"/>
+      <rect x="44" y="44" width="32" height="12" rx="6" fill="rgba(0,0,0,0.18)"/>
+      <circle cx="60" cy="96" r="5" fill="var(--bag)"/>
+    </symbol>
+  </svg>
+
+  <!-- ======================= HEADER ======================= -->
+  <header class="header">
+    <div class="header-inner">
+      <a class="logo" href="index.html">
+        <span class="logo-badge">🧸</span>
+        <span>WIHA <em>HOME</em></span>
+      </a>
+
+      <nav class="nav" id="nav">
+        <a href="index.html">Trang chủ</a>
+        <a href="san-pham.html" class="active">Sản phẩm</a>
+        <a href="san-pham.html?cat=tui">Túi bỉm sữa</a>
+        <a href="index.html#combo">Combo quà tặng</a>
+        <a href="cam-nang.html">Cẩm nang mẹ</a>
+      </nav>
+
+      <div class="header-actions">
+        <button class="cart-btn" id="cart-open" aria-label="Giỏ hàng">
+          🛒
+          <span class="cart-count" id="cart-count">0</span>
+        </button>
+        <button class="menu-toggle" id="menu-toggle" aria-label="Menu">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ======================= PAGE HERO ======================= -->
+  <section class="page-hero" id="tui-bim-sua">
+    <h1>Tất cả sản phẩm 🛍️</h1>
+    <p>Chọn danh mục bên dưới để lọc — mỗi món đều được tụi mình dùng thử trước khi lên kệ.</p>
+  </section>
+
+  <!-- ======================= FILTER + GRID ======================= -->
+  <section class="section">
+    <div class="container">
+      <div class="filter-bar" id="filter-bar">
+        <button class="chip active" data-cat="all">Tất cả</button>
+        <button class="chip" data-cat="tui">🎒 Túi bỉm sữa</button>
+        <button class="chip" data-cat="anbu">🍼 Ăn &amp; bú</button>
+        <button class="chip" data-cat="soSinh">👶 Sơ sinh</button>
+        <button class="chip" data-cat="raNgoai">🚼 Ra ngoài</button>
+        <button class="chip" data-cat="doChoi">🧸 Đồ chơi</button>
+        <button class="chip" data-cat="me">🤱 Cho mẹ</button>
+        <button class="chip" data-cat="combo">🎁 Combo</button>
+      </div>
+
+      <div class="product-grid" id="product-grid"></div>
+    </div>
+  </section>
+
+  <!-- ======================= FOOTER ======================= -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <a class="logo" href="index.html">
+            <span class="logo-badge">🧸</span>
+            <span>WIHA <em>HOME</em></span>
+          </a>
+          <p>
+            Túi bỉm sữa &amp; đồ yêu cho bé — chọn lọc kỹ, chất liệu an toàn,
+            đồng hành cùng mẹ từ ngày đầu tiên.
+          </p>
+        </div>
+        <div>
+          <h4>Mua sắm</h4>
+          <a href="san-pham.html?cat=tui">Túi bỉm sữa</a>
+          <a href="san-pham.html?cat=soSinh">Đồ sơ sinh</a>
+          <a href="san-pham.html?cat=doChoi">Đồ chơi</a>
+          <a href="san-pham.html?cat=combo">Combo quà tặng</a>
+        </div>
+        <div>
+          <h4>Hỗ trợ</h4>
+          <a href="#">Chính sách đổi trả 30 ngày</a>
+          <a href="#">Hướng dẫn đặt hàng</a>
+          <a href="#">Vận chuyển &amp; thanh toán</a>
+          <a href="#">Câu hỏi thường gặp</a>
+        </div>
+        <div>
+          <h4>Kết nối với tụi mình</h4>
+          <a href="#">📘 Facebook — WIHA HOME</a>
+          <a href="#">🎵 TikTok — Live thứ 3·5·7, 20h</a>
+          <a href="#">📸 Instagram</a>
+          <a href="#">💬 Zalo: 09xx xxx xxx</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        © 2026 WIHA HOME — Túi bỉm sữa &amp; đồ cho bé. Made with 🤎 cho các mẹ Việt.
+      </div>
+    </div>
+  </footer>
+
+  <!-- ======================= GIỎ HÀNG ======================= -->
+  <div class="cart-overlay" id="cart-overlay"></div>
+  <aside class="cart-drawer" id="cart-drawer" aria-label="Giỏ hàng">
+    <div class="cart-head">
+      <h3>Giỏ hàng 🛒</h3>
+      <button class="cart-close" id="cart-close" aria-label="Đóng">✕</button>
+    </div>
+    <div class="cart-items" id="cart-items"></div>
+    <div class="cart-foot">
+      <div class="cart-total"><span>Tạm tính</span><span id="cart-total">0đ</span></div>
+      <button class="btn btn-primary" id="checkout-btn">Đặt hàng 🧡</button>
+      <div class="cart-note">Tụi mình sẽ gọi xác nhận đơn &amp; phí ship trước khi gửi hàng.</div>
+    </div>
+  </aside>
+
+  <div class="toast" id="toast">Đã thêm vào giỏ 🧡</div>
+
+  <script src="js/main.js"></script>
+</body>
+</html>

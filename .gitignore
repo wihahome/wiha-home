@@ -1,0 +1,9 @@
+# Dữ liệu nhạy cảm cục bộ — KHÔNG đưa lên git
+# (products.json và posts.json được giữ lại làm dữ liệu hạt giống cho lần deploy đầu)
+data/orders.json
+data/users.json
+data/sessions.json
+
+__pycache__/
+*.pyc
+.env

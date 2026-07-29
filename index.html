@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WIHA HOME — Túi bỉm sữa &amp; đồ cho bé</title>
+  <meta name="description" content="WIHA HOME — túi bỉm sữa, đồ sơ sinh, đồ chơi và combo quà tặng cho mẹ và bé. Chất liệu an toàn, đổi trả 30 ngày." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧸</text></svg>" />
+</head>
+<body>
+
+  <!-- SVG balo bỉm sữa dùng lại nhiều nơi, đổi màu bằng CSS var --bag -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="bag" viewBox="0 0 120 130">
+      <path d="M30 34 Q30 10 60 10 Q90 10 90 34" fill="none" stroke="var(--bag)" stroke-width="9" stroke-linecap="round"/>
+      <rect x="14" y="30" width="92" height="92" rx="26" fill="var(--bag)"/>
+      <rect x="14" y="30" width="92" height="92" rx="26" fill="rgba(255,255,255,0.08)"/>
+      <path d="M14 72 h92" stroke="rgba(0,0,0,0.12)" stroke-width="3"/>
+      <rect x="30" y="82" width="60" height="28" rx="12" fill="rgba(255,255,255,0.55)"/>
+      <rect x="44" y="44" width="32" height="12" rx="6" fill="rgba(0,0,0,0.18)"/>
+      <circle cx="60" cy="96" r="5" fill="var(--bag)"/>
+    </symbol>
+  </svg>
+
+  <!-- ======================= HEADER ======================= -->
+  <header class="header">
+    <div class="header-inner">
+      <a class="logo" href="index.html">
+        <span class="logo-badge">🧸</span>
+        <span>WIHA <em>HOME</em></span>
+      </a>
+
+      <nav class="nav" id="nav">
+        <a href="index.html" class="active">Trang chủ</a>
+        <a href="san-pham.html">Sản phẩm</a>
+        <a href="san-pham.html#tui-bim-sua">Túi bỉm sữa</a>
+        <a href="index.html#combo">Combo quà tặng</a>
+        <a href="cam-nang.html">Cẩm nang mẹ</a>
+      </nav>
+
+      <div class="header-actions">
+        <button class="cart-btn" id="cart-open" aria-label="Giỏ hàng">
+          🛒
+          <span class="cart-count" id="cart-count">0</span>
+        </button>
+        <button class="menu-toggle" id="menu-toggle" aria-label="Menu">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ======================= HERO ======================= -->
+  <section class="hero">
+    <div class="hero-walls"></div>
+    <div class="hero-inner">
+      <div>
+        <div class="hero-garland">☁️ ☁️ ☁️</div>
+        <h1 class="hero-neon">
+          WIHA <span class="amp">HOME</span>
+          <small>Túi bỉm sữa &amp; đồ yêu cho bé — đồng hành cùng mẹ trên mọi hành trình</small>
+        </h1>
+        <p class="lead">
+          Từ chiếc balo bỉm sữa gọn gàng cho ngày đầu ra ngoài, đến từng chiếc khăn sữa
+          mềm mại — tụi mình chọn từng món như chọn cho con của chính mình.
+        </p>
+        <div class="hero-ctas">
+          <a class="btn btn-primary" href="san-pham.html">Mua sắm ngay</a>
+          <a class="btn btn-outline" href="#live">Xem lịch LIVE 🔴</a>
+        </div>
+      </div>
+
+      <div class="hero-shelf" aria-hidden="true">
+        <div class="shelf-row">
+          <span class="toy">🐘</span>
+          <svg class="mini-bag" style="--bag:#a9a49c"><use href="#bag"/></svg>
+          <svg class="mini-bag" style="--bag:#e2a493"><use href="#bag"/></svg>
+          <span class="toy">🌈</span>
+        </div>
+        <div class="shelf-row">
+          <svg class="mini-bag" style="--bag:#7e8a5a"><use href="#bag"/></svg>
+          <span class="toy">🦊</span>
+          <span class="toy">🍼</span>
+          <svg class="mini-bag" style="--bag:#5c6e8c"><use href="#bag"/></svg>
+        </div>
+        <div class="shelf-row">
+          <span class="toy">🧺</span>
+          <span class="toy">🐰</span>
+          <svg class="mini-bag" style="--bag:#e2a493"><use href="#bag"/></svg>
+          <span class="toy">🧸</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= USP ======================= -->
+  <div class="container">
+    <div class="usp">
+      <div class="usp-item">
+        <span class="usp-icon">🚚</span>
+        <div><b>Freeship từ 399k</b><small>Giao nhanh toàn quốc</small></div>
+      </div>
+      <div class="usp-item">
+        <span class="usp-icon">🔄</span>
+        <div><b>Đổi trả 30 ngày</b><small>Lỗi là đổi, không hỏi nhiều</small></div>
+      </div>
+      <div class="usp-item">
+        <span class="usp-icon">🌿</span>
+        <div><b>Chất liệu an toàn</b><small>Chọn lọc kỹ cho làn da bé</small></div>
+      </div>
+      <div class="usp-item">
+        <span class="usp-icon">💬</span>
+        <div><b>Tư vấn mẹ bỉm</b><small>Nhắn là rep, kể cả nửa đêm</small></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================= DANH MỤC ======================= -->
+  <section class="section" id="danh-muc">
+    <div class="container">
+      <h2 class="section-title">Mẹ cần gì cho bé hôm nay?</h2>
+      <p class="section-sub">Chọn theo nhu cầu — tụi mình xếp sẵn từng góc như xếp kệ trong phòng bé.</p>
+
+      <div class="cat-grid">
+        <a class="cat-card" href="san-pham.html?cat=tui">
+          <div class="cat-icon">🎒</div>
+          <h3>Túi bỉm sữa</h3>
+          <small>Balo · đeo chéo · mini</small>
+        </a>
+        <a class="cat-card" href="san-pham.html?cat=anbu">
+          <div class="cat-icon">🍼</div>
+          <h3>Ăn &amp; bú</h3>
+          <small>Bình sữa · máy hâm · ăn dặm</small>
+        </a>
+        <a class="cat-card" href="san-pham.html?cat=soSinh">
+          <div class="cat-icon">👶</div>
+          <h3>Đồ sơ sinh</h3>
+          <small>Quần áo · khăn · quấn chũn</small>
+        </a>
+        <a class="cat-card" href="san-pham.html?cat=raNgoai">
+          <div class="cat-icon">🚼</div>
+          <h3>Bé ra ngoài</h3>
+          <small>Địu · phụ kiện xe đẩy</small>
+        </a>
+        <a class="cat-card" href="san-pham.html?cat=doChoi">
+          <div class="cat-icon">🧸</div>
+          <h3>Đồ chơi</h3>
+          <small>Theo tháng tuổi của bé</small>
+        </a>
+        <a class="cat-card" href="san-pham.html?cat=me">
+          <div class="cat-icon">🤱</div>
+          <h3>Dành cho mẹ</h3>
+          <small>Hút sữa · trữ sữa · bình giữ nhiệt</small>
+        </a>
+        <a class="cat-card" href="san-pham.html?cat=combo">
+          <div class="cat-icon">🎁</div>
+          <h3>Combo quà tặng</h3>
+          <small>Set đi sinh · quà đầy tháng</small>
+        </a>
+        <a class="cat-card" href="cam-nang.html">
+          <div class="cat-icon">📖</div>
+          <h3>Cẩm nang mẹ</h3>
+          <small>Checklist &amp; kinh nghiệm thật</small>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= TÚI BỈM SỮA NỔI BẬT ======================= -->
+  <section class="section" id="noi-bat" style="padding-top:0">
+    <div class="container">
+      <h2 class="section-title">Túi bỉm sữa bán chạy 🎒</h2>
+      <p class="section-sub">4 màu pastel đúng tông kệ nhà mình — ngăn giữ nhiệt bình sữa, khoang riêng đồ ướt, cổng USB.</p>
+
+      <div class="product-grid" id="featured-grid"></div>
+
+      <div style="text-align:center; margin-top:36px">
+        <a class="btn btn-outline" href="san-pham.html">Xem tất cả sản phẩm →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= LIVE ======================= -->
+  <section class="section" id="live" style="padding-top:0">
+    <div class="container">
+      <div class="live-band">
+        <div>
+          <span class="live-dot">WIHA HOME LIVE!</span>
+          <h2>Xem live — hỏi trực tiếp, chốt deal riêng 🔴</h2>
+          <p>
+            Tối <b>thứ 3 · 5 · 7 lúc 20h</b> trên TikTok, tụi mình mở túi cho xem từng ngăn,
+            test chống thấm tại chỗ và trả lời mọi câu hỏi của mẹ. Giá trong live luôn tốt hơn giá web.
+          </p>
+        </div>
+        <a class="btn btn-primary" href="https://www.tiktok.com/" target="_blank" rel="noopener">Theo dõi kênh TikTok</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= COMBO ======================= -->
+  <section class="section" id="combo" style="padding-top:0">
+    <div class="container">
+      <h2 class="section-title">Combo quà tặng 🎁</h2>
+      <p class="section-sub">Đi thăm em bé mới sinh mà chưa biết mua gì? Tụi mình gói sẵn — đẹp từ hộp đến từng món bên trong.</p>
+
+      <div class="product-grid" id="combo-grid" style="grid-template-columns: repeat(3, 1fr)"></div>
+    </div>
+  </section>
+
+  <!-- ======================= CHECKLIST / CẨM NANG ======================= -->
+  <section class="section" id="cam-nang" style="padding-top:0">
+    <div class="container">
+      <div class="checklist-wrap">
+        <div>
+          <h2 class="section-title" style="text-align:left">Cẩm nang mẹ bỉm 📖</h2>
+          <p style="color:var(--ink-soft); margin-bottom:20px">
+            Kinh nghiệm thật từ các mẹ đi trước — không lý thuyết suông. Mỗi bài đều gắn
+            checklist tải về được, tick từng món cho khỏi sót.
+          </p>
+          <a class="btn btn-sage" href="cam-nang.html">Đọc cẩm nang →</a>
+        </div>
+
+        <div class="checklist-card">
+          <h3>🧺 Checklist đi sinh — trong túi cần có:</h3>
+          <ul>
+            <li>Giấy tờ: sổ khám thai, CCCD, BHYT (ngăn khoá kéo trên cùng)</li>
+            <li>Đồ bé: 5 bộ sơ sinh, mũ, bao tay chân, khăn quấn</li>
+            <li>Bỉm sơ sinh 1 bịch + khăn sữa 10 cái</li>
+            <li>Bình sữa + hộp sữa công thức nhỏ (phòng khi sữa chưa về)</li>
+            <li>Đồ mẹ: 2 bộ sau sinh, bỉm mẹ, tất chân</li>
+            <li>Sạc dự phòng + ít đồ ăn vặt cho bố 😄</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= ĐÁNH GIÁ ======================= -->
+  <section class="section" style="padding-top:0">
+    <div class="container">
+      <h2 class="section-title">Các mẹ nói gì? 💬</h2>
+      <p class="section-sub">Hơn 4.800 mẹ đã tin tưởng — đây là những dòng tụi mình quý nhất.</p>
+
+      <div class="review-grid">
+        <div class="review-card">
+          <div class="review-stars">★★★★★</div>
+          <p>
+            "Balo hồng phấn xinh hơn ảnh luôn á. Ngăn giữ nhiệt để 2 bình sữa vẫn ấm sau
+            3 tiếng đi chơi. Khoá kéo trơn, một tay bế con một tay mở được."
+          </p>
+          <div class="review-author">
+            <span class="review-avatar">👩</span>
+            <div><b>Mẹ Bống — Hà Nội</b><small>Mua Balo Mommy hồng phấn</small></div>
+          </div>
+        </div>
+
+        <div class="review-card">
+          <div class="review-stars">★★★★★</div>
+          <p>
+            "Mua set đi sinh tặng em gái, mở hộp ra em khóc luôn vì xúc động. Từng món
+            đều có nhãn ghi công dụng, người lần đầu làm mẹ như em đỡ bỡ ngỡ hẳn."
+          </p>
+          <div class="review-author">
+            <span class="review-avatar">👩‍🦰</span>
+            <div><b>Chị Thu — Đà Nẵng</b><small>Mua Set đi sinh 12 món</small></div>
+          </div>
+        </div>
+
+        <div class="review-card">
+          <div class="review-stars">★★★★★</div>
+          <p>
+            "Chồng mình đeo balo olive đi làm luôn vì nhìn như balo laptop 😂 Nhà có
+            2 màu, ai đưa bé đi thì xách. Đáng tiền nhất trong mấy món đồ bé nhà mình."
+          </p>
+          <div class="review-author">
+            <span class="review-avatar">👱‍♀️</span>
+            <div><b>Mẹ Su — TP.HCM</b><small>Mua Balo Mommy xám + olive</small></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= FOOTER ======================= -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <a class="logo" href="index.html">
+            <span class="logo-badge">🧸</span>
+            <span>WIHA <em>HOME</em></span>
+          </a>
+          <p>
+            Túi bỉm sữa &amp; đồ yêu cho bé — chọn lọc kỹ, chất liệu an toàn,
+            đồng hành cùng mẹ từ ngày đầu tiên.
+          </p>
+        </div>
+        <div>
+          <h4>Mua sắm</h4>
+          <a href="san-pham.html?cat=tui">Túi bỉm sữa</a>
+          <a href="san-pham.html?cat=soSinh">Đồ sơ sinh</a>
+          <a href="san-pham.html?cat=doChoi">Đồ chơi</a>
+          <a href="san-pham.html?cat=combo">Combo quà tặng</a>
+        </div>
+        <div>
+          <h4>Hỗ trợ</h4>
+          <a href="#">Chính sách đổi trả 30 ngày</a>
+          <a href="#">Hướng dẫn đặt hàng</a>
+          <a href="#">Vận chuyển &amp; thanh toán</a>
+          <a href="#">Câu hỏi thường gặp</a>
+        </div>
+        <div>
+          <h4>Kết nối với tụi mình</h4>
+          <a href="#">📘 Facebook — WIHA HOME</a>
+          <a href="#">🎵 TikTok — Live thứ 3·5·7, 20h</a>
+          <a href="#">📸 Instagram</a>
+          <a href="#">💬 Zalo: 09xx xxx xxx</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        © 2026 WIHA HOME — Túi bỉm sữa &amp; đồ cho bé. Made with 🤎 cho các mẹ Việt.
+      </div>
+    </div>
+  </footer>
+
+  <!-- ======================= GIỎ HÀNG ======================= -->
+  <div class="cart-overlay" id="cart-overlay"></div>
+  <aside class="cart-drawer" id="cart-drawer" aria-label="Giỏ hàng">
+    <div class="cart-head">
+      <h3>Giỏ hàng 🛒</h3>
+      <button class="cart-close" id="cart-close" aria-label="Đóng">✕</button>
+    </div>
+    <div class="cart-items" id="cart-items"></div>
+    <div class="cart-foot">
+      <div class="cart-total"><span>Tạm tính</span><span id="cart-total">0đ</span></div>
+      <button class="btn btn-primary" id="checkout-btn">Đặt hàng 🧡</button>
+      <div class="cart-note">Tụi mình sẽ gọi xác nhận đơn &amp; phí ship trước khi gửi hàng.</div>
+    </div>
+  </aside>
+
+  <div class="toast" id="toast">Đã thêm vào giỏ 🧡</div>
+
+  <script src="js/main.js"></script>
+</body>
+</html>
