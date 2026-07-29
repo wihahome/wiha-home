@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=2" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧸</text></svg>" />
 </head>
 <body>
@@ -74,7 +74,7 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/main.js"></script>
+  <script src="js/main.js?v=2"></script>
   <script>
     (async () => {
       const body = document.getElementById("post-body");
@@ -91,9 +91,25 @@
           .split(/\n\s*\n/)
           .map((para) => `<p style="margin-bottom:16px">${escText(para).replace(/\n/g, "<br>")}</p>`)
           .join("");
+
+        const cover = p.cover
+          ? `<img class="post-cover" src="${escText(p.cover)}" alt="${escText(p.title)}" />`
+          : "";
+
+        const ytId = youtubeId(p.video);
+        const video = ytId
+          ? `<div class="video-frame" style="margin:24px 0">
+               <iframe src="https://www.youtube-nocookie.com/embed/${escText(ytId)}"
+                       title="Video bài viết" loading="lazy" allowfullscreen
+                       allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"></iframe>
+             </div>`
+          : "";
+
         body.innerHTML = `
+          ${cover}
           <h1 style="font-size:1.9rem; margin-bottom:10px">${escText(p.title)}</h1>
           <div style="color:var(--ink-soft); margin-bottom:24px">✍️ ${escText(p.author)} · ${escText(p.ts.slice(0, 10))}</div>
+          ${video}
           ${paragraphs}
           <div style="margin-top:32px; padding:20px; background:var(--blush-soft); border-radius:16px">
             🎒 Mẹ đang chuẩn bị đồ đi sinh? Xem <a href="san-pham.html?cat=tui" style="font-weight:800; color:var(--accent-dark)">túi bỉm sữa của WIHA HOME</a> nhé!

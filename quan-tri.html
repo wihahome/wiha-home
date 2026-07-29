@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=2" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -187,6 +187,26 @@
         <label style="display:flex; align-items:center; gap:8px; margin-top:22px">
           <input type="checkbox" name="featured" style="width:auto; margin:0" /> Hiện ở trang chủ
         </label>
+
+        <div class="span2 upload-box">
+          <b>📷 Ảnh sản phẩm <small style="font-weight:600; color:var(--ink-soft)">(tối đa 6 ảnh — ảnh đầu là ảnh bìa)</small></b>
+          <p class="upload-hint">Ảnh tự động thu nhỏ về 1400px &amp; nén nhẹ trước khi tải lên — vẫn nét, nhưng nhẹ hơn nhiều.</p>
+          <input type="file" id="product-images-input" accept="image/*" multiple />
+          <div class="upload-preview" id="product-images-preview"></div>
+        </div>
+
+        <label class="span2">Mô tả sản phẩm
+          <textarea name="desc" rows="4" placeholder="Kể cho mẹ nghe về sản phẩm — chất liệu, kích thước, dùng thế nào. Cách đoạn bằng một dòng trống."></textarea>
+        </label>
+
+        <label class="span2">Điểm nổi bật <small style="font-weight:600; color:var(--ink-soft)">(mỗi dòng một ý, tối đa 8)</small>
+          <textarea name="usp" rows="3" placeholder="Ngăn giữ nhiệt 2 bình sữa&#10;Khoang riêng cho đồ ướt&#10;Vải chống thấm, lau là sạch"></textarea>
+        </label>
+
+        <label class="span2">🎥 Video YouTube <small style="font-weight:600; color:var(--ink-soft)">(dán link — video không tốn dung lượng web)</small>
+          <input name="video" placeholder="https://www.youtube.com/watch?v=..." />
+        </label>
+
         <button type="submit" class="btn btn-primary span2">Lưu sản phẩm</button>
       </form>
     </div>
@@ -203,6 +223,18 @@
         <input type="hidden" name="editId" />
         <label class="span2">Tiêu đề *<input name="title" required placeholder="VD: 5 mẹo xếp túi bỉm sữa gọn gàng" /></label>
         <label class="span2">Nội dung *<textarea name="content" rows="10" required placeholder="Viết như đang kể chuyện cho một người mẹ bạn quý. Cách đoạn bằng một dòng trống."></textarea></label>
+
+        <div class="span2 upload-box">
+          <b>📷 Ảnh bìa bài viết</b>
+          <p class="upload-hint">Ảnh tự động thu nhỏ &amp; nén nhẹ trước khi tải lên.</p>
+          <input type="file" id="post-cover-input" accept="image/*" />
+          <div class="upload-preview" id="post-cover-preview"></div>
+        </div>
+
+        <label class="span2">🎥 Video YouTube <small style="font-weight:600; color:var(--ink-soft)">(dán link nếu bài có video)</small>
+          <input name="video" placeholder="https://www.youtube.com/watch?v=..." />
+        </label>
+
         <label>Trạng thái
           <select name="status">
             <option value="draft">📄 Nháp — chưa hiện trên web</option>
@@ -256,6 +288,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js"></script>
+  <script src="js/admin.js?v=2"></script>
 </body>
 </html>

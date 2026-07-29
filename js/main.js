@@ -24,20 +24,43 @@ function esc(s) {
   }[c]));
 }
 
+// Bí danh cho các trang khác dùng
+const escHtml = esc;
+const escAttr = esc;
+
+/* Lấy mã video từ mọi kiểu link YouTube (watch, youtu.be, shorts, embed) */
+function youtubeId(url) {
+  if (!url) return "";
+  const m = String(url).match(
+    /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/
+  );
+  return m ? m[1] : "";
+}
+
 /* ---------- Render thẻ sản phẩm ---------- */
 function productCardHtml(p) {
-  const thumb = p.bag
-    ? `<svg style="--bag:${esc(p.bag)}"><use href="#bag"/></svg>`
-    : esc(p.emoji || "🛍️");
+  const link = `san-pham-chi-tiet.html?id=${encodeURIComponent(p.id)}`;
+  const cover = (p.images || [])[0];
+
+  const thumbInner = cover
+    ? `<img src="${esc(cover)}" alt="${esc(p.name)}" loading="lazy" />`
+    : p.bag
+      ? `<svg style="--bag:${esc(p.bag)}"><use href="#bag"/></svg>`
+      : esc(p.emoji || "🛍️");
+
   const oldPrice = p.oldPrice ? ` <small>${formatVnd(p.oldPrice)}</small>` : "";
   const tag = p.tag ? `<div class="product-tag">${esc(p.tag)}</div>` : "";
+  const hasVideo = youtubeId(p.video) ? '<span class="card-video-badge">🎥</span>' : "";
+
   return `
     <div class="product-card" data-cat="${esc(p.cat)}" data-id="${esc(p.id)}"
          data-name="${esc(p.name)}" data-price="${p.price}" data-emoji="${esc(p.emoji || "🛍️")}">
-      <div class="product-thumb thumb-${esc(p.thumb || "cream")}">${thumb}</div>
+      <a class="product-thumb thumb-${esc(p.thumb || "cream")}${cover ? " has-photo" : ""}" href="${link}">
+        ${thumbInner}${hasVideo}
+      </a>
       <div class="product-info">
         ${tag}
-        <h3>${esc(p.name)}</h3>
+        <h3><a href="${link}">${esc(p.name)}</a></h3>
         <div class="product-price">${formatVnd(p.price)}${oldPrice}</div>
         <button class="add-cart">Thêm vào giỏ</button>
       </div>
@@ -45,6 +68,9 @@ function productCardHtml(p) {
 }
 
 async function loadProducts() {
+  // Trang không có lưới sản phẩm nào thì khỏi gọi API cho nhẹ
+  if (!document.querySelector("#featured-grid, #combo-grid, #product-grid")) return;
+
   let products = [];
   try {
     const res = await fetch("/api/products");

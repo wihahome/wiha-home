@@ -16,6 +16,7 @@ Các quyền:
     khach-hang — xem danh sách khách đăng ký thành viên
 """
 
+import base64
 import hashlib
 import hmac
 import json
@@ -25,7 +26,7 @@ import unicodedata
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from fastapi import Body, FastAPI, Header, HTTPException
+from fastapi import Body, FastAPI, Header, HTTPException, Response
 from fastapi.staticfiles import StaticFiles
 
 import storage
@@ -36,6 +37,11 @@ ALL_PERMS = ["quan-tri", "san-pham", "don-hang", "blog", "khach-hang"]
 SESSION_DAYS = 7
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s.]+\.[^@\s]+$")
+DATA_URL_RE = re.compile(r"^data:(image/(?:jpeg|png|webp));base64,(.+)$", re.S)
+IMAGE_ID_RE = re.compile(r"^[a-f0-9]{16}$")
+
+MAX_IMAGE_BYTES = 3_000_000  # ~3MB sau khi trình duyệt đã nén
+MAX_IMAGES_PER_PRODUCT = 6
 
 app = FastAPI(title="WIHA HOME API")
 
@@ -301,11 +307,87 @@ def delete_user(username: str, x_auth_token: str | None = Header(None)):
     return {"ok": True}
 
 
+# ---------------- Kho ảnh (tải lên: san-pham hoặc blog, xem: công khai) ----------------
+
+@app.post("/api/images")
+def upload_image(body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    user = current_user(x_auth_token)
+    if not ({"san-pham", "blog"} & set(user["perms"])):
+        raise HTTPException(403, "Tài khoản của bạn không có quyền tải ảnh")
+
+    m = DATA_URL_RE.match((body.get("data") or "").strip())
+    if not m:
+        raise HTTPException(400, "Ảnh không hợp lệ (chỉ nhận JPG, PNG, WEBP)")
+
+    mime, b64 = m.group(1), m.group(2)
+    try:
+        raw_size = len(base64.b64decode(b64, validate=True))
+    except Exception:
+        raise HTTPException(400, "Dữ liệu ảnh bị hỏng")
+    if raw_size > MAX_IMAGE_BYTES:
+        raise HTTPException(400, "Ảnh vẫn còn nặng quá — mẹ thử ảnh khác nhẹ hơn nhé")
+
+    iid = secrets.token_hex(8)
+    storage.write(f"img_{iid}", {"mime": mime, "b64": b64})
+    return {"ok": True, "url": f"/api/images/{iid}", "size": raw_size}
+
+
+@app.get("/api/images/{iid}")
+def get_image(iid: str):
+    if not IMAGE_ID_RE.match(iid):
+        raise HTTPException(404, "Không tìm thấy ảnh")
+    rec = storage.read(f"img_{iid}", None)
+    if not rec:
+        raise HTTPException(404, "Không tìm thấy ảnh")
+    return Response(
+        content=base64.b64decode(rec["b64"]),
+        media_type=rec["mime"],
+        # Ảnh có id ngẫu nhiên, không bao giờ đổi nội dung -> cache lâu cho web nhẹ
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
+    )
+
+
 # ---------------- Sản phẩm (đọc: công khai, ghi: san-pham) ----------------
+
+def clean_images(raw) -> list:
+    """Chỉ nhận đường dẫn ảnh nội bộ hoặc link https, tối đa 6 ảnh."""
+    out = []
+    for u in (raw or [])[:MAX_IMAGES_PER_PRODUCT]:
+        u = str(u).strip()
+        if u.startswith("/api/images/") or u.startswith("https://"):
+            out.append(u)
+    return out
+
+
+def clean_youtube(raw) -> str:
+    """Giữ nguyên link YouTube người dùng dán, chỉ chặn link lạ."""
+    u = (raw or "").strip()
+    if not u:
+        return ""
+    if re.match(r"^https?://(www\.|m\.)?(youtube\.com|youtu\.be)/", u):
+        return u
+    # Người dùng chỉ dán mã video
+    if re.fullmatch(r"[A-Za-z0-9_-]{11}", u):
+        return f"https://www.youtube.com/watch?v={u}"
+    raise HTTPException(400, "Link video phải là link YouTube")
+
+
+def clean_usp(raw) -> list:
+    if isinstance(raw, str):
+        raw = raw.split("\n")
+    return [str(x).strip() for x in (raw or []) if str(x).strip()][:8]
 
 @app.get("/api/products")
 def list_products():
     return storage.read("products", [])
+
+
+@app.get("/api/products/{pid}")
+def get_product(pid: str):
+    for p in storage.read("products", []):
+        if p["id"] == pid:
+            return p
+    raise HTTPException(404, "Không tìm thấy sản phẩm")
 
 
 @app.post("/api/products")
@@ -330,6 +412,10 @@ def create_product(body: dict = Body(...), x_auth_token: str | None = Header(Non
         "thumb": body.get("thumb") or "cream",
         "tag": body.get("tag") or "",
         "featured": bool(body.get("featured")),
+        "images": clean_images(body.get("images")),
+        "desc": (body.get("desc") or "").strip(),
+        "usp": clean_usp(body.get("usp")),
+        "video": clean_youtube(body.get("video")),
     }
     if not product["name"] or product["price"] <= 0:
         raise HTTPException(400, "Cần tên sản phẩm và giá > 0")
@@ -354,6 +440,10 @@ def update_product(pid: str, body: dict = Body(...), x_auth_token: str | None = 
             p["thumb"] = body.get("thumb") or p["thumb"]
             p["tag"] = body.get("tag") or ""
             p["featured"] = bool(body.get("featured"))
+            p["images"] = clean_images(body.get("images"))
+            p["desc"] = (body.get("desc") or "").strip()
+            p["usp"] = clean_usp(body.get("usp"))
+            p["video"] = clean_youtube(body.get("video"))
             storage.write("products", products)
             return p
     raise HTTPException(404, "Không tìm thấy sản phẩm")
@@ -549,6 +639,8 @@ def create_post(body: dict = Body(...), x_auth_token: str | None = Header(None))
         "status": "published" if body.get("status") == "published" else "draft",
         "author": user["name"],
         "ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "cover": (clean_images([body.get("cover")]) or [""])[0],
+        "video": clean_youtube(body.get("video")),
     }
     posts.append(post)
     storage.write("posts", posts)
@@ -565,6 +657,8 @@ def update_post(pid: str, body: dict = Body(...), x_auth_token: str | None = Hea
             p["content"] = (body.get("content") or p["content"]).strip()
             if body.get("status") in ("draft", "published"):
                 p["status"] = body["status"]
+            p["cover"] = (clean_images([body.get("cover")]) or [""])[0]
+            p["video"] = clean_youtube(body.get("video"))
             storage.write("posts", posts)
             return p
     raise HTTPException(404, "Không tìm thấy bài viết")

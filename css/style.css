@@ -398,6 +398,32 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 
 .product-thumb svg { width: 110px; height: auto; }
 
+/* Thẻ có ảnh chụp thật */
+.product-thumb.has-photo { padding: 0; position: relative; overflow: hidden; }
+
+.product-thumb.has-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.35s ease;
+}
+
+.product-card:hover .product-thumb.has-photo img { transform: scale(1.05); }
+
+.card-video-badge {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  background: rgba(74, 59, 46, 0.75);
+  color: #fff;
+  font-size: 0.85rem;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.product-info h3 a { color: inherit; }
+.product-info h3 a:hover { color: var(--accent-dark); }
+
 .thumb-cream { background: linear-gradient(160deg, var(--cream) 0%, #f3e6cd 100%); }
 .thumb-blush { background: linear-gradient(160deg, var(--blush-soft) 0%, var(--blush) 100%); }
 .thumb-sage  { background: linear-gradient(160deg, var(--sage-soft) 0%, var(--sage) 100%); }
@@ -811,6 +837,164 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   text-align: right;
 }
 
+/* ---------- Trang chi tiết sản phẩm ---------- */
+.detail-wrap {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 36px;
+  align-items: start;
+}
+
+.gallery-main {
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-soft);
+  aspect-ratio: 1 / 1;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.gallery-main img { width: 100%; height: 100%; object-fit: cover; }
+
+.gallery-thumbs {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.gallery-thumb {
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border-radius: 14px;
+  border: 3px solid transparent;
+  overflow: hidden;
+  cursor: pointer;
+  background: var(--cream);
+  transition: border-color 0.15s;
+}
+
+.gallery-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+.gallery-thumb:hover { border-color: var(--blush); }
+.gallery-thumb.active { border-color: var(--accent); }
+
+.detail-info h1 { font-size: 1.9rem; margin: 4px 0 12px; }
+
+.detail-price {
+  font-family: var(--font-head);
+  font-size: 1.7rem;
+  font-weight: 800;
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.detail-price small {
+  font-size: 1rem;
+  color: var(--ink-soft);
+  text-decoration: line-through;
+  font-weight: 600;
+}
+
+.save-badge {
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 800;
+  background: var(--sage-soft);
+  color: #4c6234;
+  padding: 5px 12px;
+  border-radius: 999px;
+}
+
+.detail-usp { list-style: none; margin-bottom: 22px; }
+
+.detail-usp li {
+  padding: 8px 0 8px 30px;
+  position: relative;
+  font-size: 0.97rem;
+}
+
+.detail-usp li::before {
+  content: "✓";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: var(--sage-soft);
+  display: grid;
+  place-items: center;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.detail-trust {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.detail-trust span {
+  background: var(--cream);
+  padding: 7px 14px;
+  border-radius: 999px;
+}
+
+.detail-block {
+  margin-top: 44px;
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-soft);
+  padding: 28px;
+}
+
+.detail-block h3 { font-size: 1.25rem; margin-bottom: 14px; }
+
+.detail-block p { margin-bottom: 14px; }
+
+/* Khung video YouTube — nhúng nên không tốn dung lượng web */
+.video-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #000;
+}
+
+.video-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* Ảnh bìa bài blog */
+.post-cover {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-soft);
+  margin-bottom: 22px;
+}
+
+.review-card .post-thumb {
+  width: calc(100% + 52px);
+  margin: -26px -26px 16px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
 /* ---------- Trang đăng ký thành viên ---------- */
 .perk {
   display: flex;
@@ -983,6 +1167,82 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 
 .admin-form .span2 { grid-column: span 2; }
 
+/* Khung tải ảnh trong quản trị */
+.upload-box {
+  border: 2px dashed var(--blush);
+  border-radius: 16px;
+  padding: 16px 18px;
+  background: var(--cream-soft);
+}
+
+.upload-hint {
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  margin: 4px 0 10px;
+}
+
+.upload-box input[type="file"] {
+  width: 100%;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+}
+
+.upload-preview {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.upload-item {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: var(--shadow-soft);
+  background: var(--cream);
+}
+
+.upload-item img { width: 100%; height: 100%; object-fit: cover; }
+
+.upload-item .remove-img {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(74, 59, 46, 0.8);
+  color: #fff;
+  font-size: 0.7rem;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.upload-item .cover-flag {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  right: 0;
+  background: rgba(217, 142, 126, 0.9);
+  color: #fff;
+  font-size: 0.66rem;
+  font-weight: 800;
+  text-align: center;
+  padding: 2px 0;
+}
+
+.upload-item.loading {
+  display: grid;
+  place-items: center;
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
 .order-card {
   border: 2px solid var(--blush-soft);
   border-radius: 16px;
@@ -1064,6 +1324,7 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 960px) {
+  .detail-wrap { grid-template-columns: 1fr; gap: 24px; }
   .hero-inner { grid-template-columns: 1fr; padding: 64px 20px 80px; }
   .hero-shelf { max-width: 460px; }
   .usp { grid-template-columns: repeat(2, 1fr); }

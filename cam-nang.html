@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=2" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧸</text></svg>" />
 </head>
 <body>
@@ -113,7 +113,7 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/main.js"></script>
+  <script src="js/main.js?v=2"></script>
   <script>
     (async () => {
       const list = document.getElementById("post-list");
@@ -130,9 +130,14 @@
         list.innerHTML = posts
           .map((p) => {
             const excerpt = p.content.replace(/\s+/g, " ").slice(0, 140);
+            const cover = p.cover
+              ? `<img class="post-thumb" src="${escText(p.cover)}" alt="${escText(p.title)}" loading="lazy" />`
+              : "";
+            const videoMark = youtubeId(p.video) ? " 🎥" : "";
             return `
               <a class="review-card" href="bai-viet.html?id=${encodeURIComponent(p.id)}" style="display:block">
-                <div class="review-stars">📖</div>
+                ${cover}
+                <div class="review-stars">📖${videoMark}</div>
                 <h3 style="margin-bottom:8px">${escText(p.title)}</h3>
                 <p>${escText(excerpt)}…</p>
                 <div class="review-author">

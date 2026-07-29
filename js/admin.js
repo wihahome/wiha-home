@@ -73,6 +73,123 @@ async function api(path, options = {}) {
   return res.json();
 }
 
+/* ================== ẢNH: nén trong trình duyệt rồi tải lên ================== */
+
+const MAX_DIM = 1400;      // cạnh dài nhất — đủ nét cho ảnh sản phẩm phóng to
+const JPEG_QUALITY = 0.85; // nén nhẹ, mắt thường không thấy khác
+
+/** Thu nhỏ + nén ảnh ngay trên máy trước khi gửi lên server. */
+async function shrinkImage(file) {
+  const bitmap = await createImageBitmap(file);
+  let { width, height } = bitmap;
+  const scale = Math.min(1, MAX_DIM / Math.max(width, height));
+  width = Math.round(width * scale);
+  height = Math.round(height * scale);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  // Nền trắng để ảnh PNG trong suốt không bị đen khi chuyển sang JPEG
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close?.();
+
+  return canvas.toDataURL("image/jpeg", JPEG_QUALITY);
+}
+
+/** Nén rồi tải lên, trả về đường dẫn ảnh. */
+async function uploadImage(file) {
+  const dataUrl = await shrinkImage(file);
+  const res = await api("/api/images", {
+    method: "POST",
+    body: JSON.stringify({ data: dataUrl }),
+  });
+  return res;
+}
+
+function kb(bytes) {
+  return Math.round(bytes / 1024) + " KB";
+}
+
+/** Gắn bộ chọn ảnh vào một khung upload. Trả về đối tượng quản lý danh sách ảnh. */
+function createImagePicker({ inputId, previewId, max = 1, coverLabel = "" }) {
+  const input = document.getElementById(inputId);
+  const preview = document.getElementById(previewId);
+  let urls = [];
+
+  function render() {
+    preview.innerHTML = urls
+      .map(
+        (u, i) => `
+        <div class="upload-item" data-i="${i}">
+          <img src="${esc(u)}" alt="" />
+          <button type="button" class="remove-img" title="Bỏ ảnh">✕</button>
+          ${coverLabel && i === 0 ? `<span class="cover-flag">${coverLabel}</span>` : ""}
+        </div>`
+      )
+      .join("");
+  }
+
+  preview.addEventListener("click", (e) => {
+    if (!e.target.classList.contains("remove-img")) return;
+    urls.splice(Number(e.target.closest(".upload-item").dataset.i), 1);
+    render();
+  });
+
+  input.addEventListener("change", async () => {
+    const files = [...input.files].slice(0, max - urls.length);
+    input.value = "";
+    if (!files.length) {
+      showToast(`Tối đa ${max} ảnh thôi mẹ ơi`);
+      return;
+    }
+
+    for (const file of files) {
+      const slot = document.createElement("div");
+      slot.className = "upload-item loading";
+      slot.textContent = "Đang nén…";
+      preview.appendChild(slot);
+      try {
+        const res = await uploadImage(file);
+        urls.push(res.url);
+        showToast(`Đã tải ảnh — ${kb(file.size)} → ${kb(res.size)} ✓`);
+      } catch (err) {
+        if (err.message !== "unauthorized") showToast(`Lỗi ảnh: ${err.message}`);
+      } finally {
+        slot.remove();
+      }
+      render();
+    }
+  });
+
+  return {
+    get: () => [...urls],
+    set: (list) => {
+      urls = (list || []).filter(Boolean).slice(0, max);
+      render();
+    },
+    clear: () => {
+      urls = [];
+      render();
+    },
+  };
+}
+
+const productImages = createImagePicker({
+  inputId: "product-images-input",
+  previewId: "product-images-preview",
+  max: 6,
+  coverLabel: "ẢNH BÌA",
+});
+
+const postCover = createImagePicker({
+  inputId: "post-cover-input",
+  previewId: "post-cover-preview",
+  max: 1,
+});
+
 /* ---------- Toast ---------- */
 const toastEl = document.getElementById("toast");
 let toastTimer;
@@ -244,6 +361,7 @@ function openProductModal(p) {
   document.getElementById("product-modal-title").textContent = p ? "Sửa sản phẩm" : "Thêm sản phẩm";
   productForm.reset();
   productForm.elements.editId.value = p ? p.id : "";
+  productImages.clear();
   if (p) {
     productForm.elements.name.value = p.name;
     productForm.elements.price.value = p.price;
@@ -254,6 +372,10 @@ function openProductModal(p) {
     productForm.elements.bag.value = p.bag || "";
     productForm.elements.thumb.value = p.thumb || "cream";
     productForm.elements.featured.checked = !!p.featured;
+    productForm.elements.desc.value = p.desc || "";
+    productForm.elements.usp.value = (p.usp || []).join("\n");
+    productForm.elements.video.value = p.video || "";
+    productImages.set(p.images);
   }
   productModal.classList.add("open");
 }
@@ -273,6 +395,10 @@ productForm.addEventListener("submit", async (e) => {
     bag: f.bag.value || null,
     thumb: f.thumb.value,
     featured: f.featured.checked,
+    images: productImages.get(),
+    desc: f.desc.value,
+    usp: f.usp.value,
+    video: f.video.value,
   };
   try {
     if (f.editId.value) {
@@ -388,10 +514,13 @@ function openPostModal(p) {
   document.getElementById("post-modal-title").textContent = p ? "Sửa bài viết" : "Viết bài mới";
   postForm.reset();
   postForm.elements.editId.value = p ? p.id : "";
+  postCover.clear();
   if (p) {
     postForm.elements.title.value = p.title;
     postForm.elements.content.value = p.content;
     postForm.elements.status.value = p.status;
+    postForm.elements.video.value = p.video || "";
+    postCover.set([p.cover]);
   }
   postModal.classList.add("open");
 }
@@ -405,6 +534,8 @@ postForm.addEventListener("submit", async (e) => {
     title: f.title.value,
     content: f.content.value,
     status: f.status.value,
+    cover: postCover.get()[0] || "",
+    video: f.video.value,
   };
   try {
     if (f.editId.value) {

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sản phẩm — WIHA HOME</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css?v=2" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧸</text></svg>" />
+</head>
+<body>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="bag" viewBox="0 0 120 130">
+      <path d="M30 34 Q30 10 60 10 Q90 10 90 34" fill="none" stroke="var(--bag)" stroke-width="9" stroke-linecap="round"/>
+      <rect x="14" y="30" width="92" height="92" rx="26" fill="var(--bag)"/>
+      <rect x="14" y="30" width="92" height="92" rx="26" fill="rgba(255,255,255,0.08)"/>
+      <path d="M14 72 h92" stroke="rgba(0,0,0,0.12)" stroke-width="3"/>
+      <rect x="30" y="82" width="60" height="28" rx="12" fill="rgba(255,255,255,0.55)"/>
+      <rect x="44" y="44" width="32" height="12" rx="6" fill="rgba(0,0,0,0.18)"/>
+      <circle cx="60" cy="96" r="5" fill="var(--bag)"/>
+    </symbol>
+  </svg>
+
+  <!-- ======================= HEADER ======================= -->
+  <header class="header">
+    <div class="header-inner">
+      <a class="logo" href="index.html">
+        <span class="logo-badge">🧸</span>
+        <span>WIHA <em>HOME</em></span>
+      </a>
+
+      <nav class="nav" id="nav">
+        <a href="index.html">Trang chủ</a>
+        <a href="san-pham.html" class="active">Sản phẩm</a>
+        <a href="san-pham.html?cat=tui">Túi bỉm sữa</a>
+        <a href="cam-nang.html">Cẩm nang mẹ</a>
+        <a href="dang-ky.html">Đăng ký ưu đãi</a>
+      </nav>
+
+      <div class="header-actions">
+        <button class="cart-btn" id="cart-open" aria-label="Giỏ hàng">
+          🛒
+          <span class="cart-count" id="cart-count">0</span>
+        </button>
+        <button class="menu-toggle" id="menu-toggle" aria-label="Menu">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ======================= CHI TIẾT ======================= -->
+  <section class="section" style="padding-top:32px">
+    <div class="container">
+      <div id="crumb" style="margin-bottom:18px; font-size:0.92rem; color:var(--ink-soft)">
+        <a href="san-pham.html" style="font-weight:700; color:var(--accent-dark)">← Tất cả sản phẩm</a>
+      </div>
+      <div id="detail">
+        <p style="color:var(--ink-soft)">Đang tải sản phẩm…</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= SẢN PHẨM LIÊN QUAN ======================= -->
+  <section class="section" id="related-wrap" style="padding-top:0; display:none">
+    <div class="container">
+      <h2 class="section-title">Mẹ có thể thích 🧡</h2>
+      <p class="section-sub">Vài món cùng nhóm, các mẹ hay mua chung.</p>
+      <div class="product-grid" id="related-grid"></div>
+    </div>
+  </section>
+
+  <!-- ======================= FOOTER ======================= -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-bottom" style="border-top:none; padding-top:0">
+        © 2026 WIHA HOME — Túi bỉm sữa &amp; đồ cho bé. Made with 🤎 cho các mẹ Việt.
+      </div>
+    </div>
+  </footer>
+
+  <!-- ======================= GIỎ HÀNG ======================= -->
+  <div class="cart-overlay" id="cart-overlay"></div>
+  <aside class="cart-drawer" id="cart-drawer" aria-label="Giỏ hàng">
+    <div class="cart-head">
+      <h3>Giỏ hàng 🛒</h3>
+      <button class="cart-close" id="cart-close" aria-label="Đóng">✕</button>
+    </div>
+    <div class="cart-items" id="cart-items"></div>
+    <div class="cart-foot">
+      <div class="cart-total"><span>Tạm tính</span><span id="cart-total">0đ</span></div>
+      <button class="btn btn-primary" id="checkout-btn">Đặt hàng 🧡</button>
+      <div class="cart-note">Tụi mình sẽ gọi xác nhận đơn &amp; phí ship trước khi gửi hàng.</div>
+    </div>
+  </aside>
+
+  <div class="toast" id="toast">…</div>
+
+  <script src="js/main.js?v=2"></script>
+  <script>
+    (async () => {
+      const box = document.getElementById("detail");
+      const id = new URLSearchParams(location.search).get("id");
+
+      let p;
+      try {
+        const res = await fetch(`/api/products/${encodeURIComponent(id)}`);
+        if (!res.ok) throw new Error();
+        p = await res.json();
+      } catch {
+        box.innerHTML =
+          '<p style="color:var(--ink-soft)">Không tìm thấy sản phẩm này. <a href="san-pham.html" style="font-weight:800;color:var(--accent-dark)">Xem tất cả sản phẩm</a></p>';
+        return;
+      }
+
+      document.title = `${p.name} — WIHA HOME`;
+
+      const images = p.images || [];
+      const mainMedia = images.length
+        ? `<img id="main-img" src="${escAttr(images[0])}" alt="${escAttr(p.name)}" />`
+        : p.bag
+          ? `<svg style="--bag:${escAttr(p.bag)}; width:60%"><use href="#bag"/></svg>`
+          : `<span style="font-size:6rem">${escHtml(p.emoji || "🛍️")}</span>`;
+
+      const thumbs = images.length > 1
+        ? `<div class="gallery-thumbs">${images
+            .map((src, i) => `<button class="gallery-thumb${i === 0 ? " active" : ""}" data-src="${escAttr(src)}"><img src="${escAttr(src)}" alt="" /></button>`)
+            .join("")}</div>`
+        : "";
+
+      const uspHtml = (p.usp || []).length
+        ? `<ul class="detail-usp">${p.usp.map((u) => `<li>${escHtml(u)}</li>`).join("")}</ul>`
+        : "";
+
+      const descHtml = p.desc
+        ? p.desc.split(/\n\s*\n/).map((t) => `<p>${escHtml(t).replace(/\n/g, "<br>")}</p>`).join("")
+        : "";
+
+      const ytId = youtubeId(p.video);
+      const videoHtml = ytId
+        ? `<div class="detail-block">
+             <h3>Xem thực tế 🎥</h3>
+             <div class="video-frame">
+               <iframe src="https://www.youtube-nocookie.com/embed/${escAttr(ytId)}"
+                       title="Video sản phẩm" loading="lazy" allowfullscreen
+                       allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"></iframe>
+             </div>
+           </div>`
+        : "";
+
+      box.innerHTML = `
+        <div class="detail-wrap">
+          <div>
+            <div class="gallery-main thumb-${escAttr(p.thumb || "cream")}">${mainMedia}</div>
+            ${thumbs}
+          </div>
+          <div class="detail-info">
+            ${p.tag ? `<div class="product-tag">${escHtml(p.tag)}</div>` : ""}
+            <h1>${escHtml(p.name)}</h1>
+            <div class="detail-price">
+              ${formatVnd(p.price)}
+              ${p.oldPrice ? `<small>${formatVnd(p.oldPrice)}</small>` : ""}
+              ${p.oldPrice ? `<span class="save-badge">Tiết kiệm ${formatVnd(p.oldPrice - p.price)}</span>` : ""}
+            </div>
+            ${uspHtml}
+            <button class="btn btn-primary add-cart-detail" style="width:100%; margin-top:8px">Thêm vào giỏ 🛒</button>
+            <div class="detail-trust">
+              <span>🚚 Freeship từ 399k</span>
+              <span>🔄 Đổi trả 30 ngày</span>
+              <span>💬 Tư vấn 24/7</span>
+            </div>
+          </div>
+        </div>
+
+        ${descHtml ? `<div class="detail-block"><h3>Mô tả sản phẩm</h3>${descHtml}</div>` : ""}
+        ${videoHtml}
+      `;
+
+      // Đổi ảnh lớn khi bấm ảnh nhỏ
+      box.querySelectorAll(".gallery-thumb").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.getElementById("main-img").src = btn.dataset.src;
+          box.querySelectorAll(".gallery-thumb").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+        });
+      });
+
+      // Thêm vào giỏ
+      box.querySelector(".add-cart-detail").addEventListener("click", (e) => {
+        addToCart({ id: p.id, name: p.name, price: p.price, emoji: p.emoji || "🛍️" });
+        e.target.textContent = "Đã thêm vào giỏ ✓";
+        setTimeout(() => (e.target.textContent = "Thêm vào giỏ 🛒"), 1500);
+        showToast("Đã thêm vào giỏ 🧡");
+      });
+
+      // Sản phẩm liên quan
+      try {
+        const all = await (await fetch("/api/products")).json();
+        const related = all.filter((x) => x.cat === p.cat && x.id !== p.id).slice(0, 4);
+        if (related.length) {
+          document.getElementById("related-grid").innerHTML = related.map(productCardHtml).join("");
+          document.getElementById("related-wrap").style.display = "";
+        }
+      } catch {}
+    })();
+  </script>
+</body>
+</html>
