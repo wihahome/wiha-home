@@ -3,6 +3,7 @@
 data/orders.json
 data/users.json
 data/sessions.json
+data/customers.json
 
 __pycache__/
 *.pyc
