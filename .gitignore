@@ -6,6 +6,7 @@ data/sessions.json
 data/customers.json
 data/img_*.json
 data/meta.json
+data/reviews.json
 
 __pycache__/
 *.pyc
