@@ -65,6 +65,7 @@
       <button class="chip hidden" data-tab="blog" data-perm="blog">📝 Blog</button>
       <button class="chip hidden" data-tab="customers" data-perm="khach-hang">🧡 Khách hàng</button>
       <button class="chip hidden" data-tab="users" data-perm="quan-tri">👥 Tài khoản</button>
+      <button class="chip hidden" data-tab="tracking" data-perm="cai-dat">⚙️ Cài đặt &amp; Pixel</button>
     </div>
 
     <!-- Tab sản phẩm -->
@@ -139,6 +140,60 @@
           <tbody id="user-rows"></tbody>
         </table>
       </div>
+    </div>
+
+    <!-- Tab cài đặt & pixel -->
+    <div class="admin-panel hidden" id="tab-tracking">
+      <h3 style="margin-bottom:6px">Mã theo dõi (Pixel) &amp; mã chèn thêm</h3>
+      <p style="color:var(--ink-soft); font-size:0.93rem; margin-bottom:20px">
+        Dán mã ở đây là tự động chạy trên <b>toàn bộ trang bán hàng</b> (không chạy ở trang quản trị,
+        nên số liệu không bị lẫn lượt xem của nhân viên).
+      </p>
+
+      <form class="admin-form" id="tracking-form">
+        <label class="span2" style="display:flex; align-items:center; gap:10px; background:var(--sage-soft); padding:12px 16px; border-radius:14px">
+          <input type="checkbox" name="enabled" style="width:auto; margin:0" />
+          <span>Bật theo dõi trên web <small style="font-weight:600; color:var(--ink-soft)">(bỏ tick để tạm tắt toàn bộ mà không mất cấu hình)</small></span>
+        </label>
+
+        <label>📘 Facebook (Meta) Pixel ID
+          <input name="facebook" placeholder="VD: 1234567890123456" />
+          <small class="field-hint">Trình quản lý sự kiện Meta → Nguồn dữ liệu → chỉ gồm chữ số</small>
+        </label>
+
+        <label>🎵 TikTok Pixel ID
+          <input name="tiktok" placeholder="VD: C4A1B2C3D4E5F6G7H8" />
+          <small class="field-hint">TikTok Ads → Tài sản → Sự kiện → Pixel</small>
+        </label>
+
+        <label>📊 Google Analytics 4
+          <input name="ga4" placeholder="VD: G-XXXXXXXXXX" />
+          <small class="field-hint">Google Analytics → Quản trị → Luồng dữ liệu</small>
+        </label>
+
+        <label>🏷️ Google Tag Manager
+          <input name="gtm" placeholder="VD: GTM-XXXXXXX" />
+          <small class="field-hint">Dùng GTM thì thường không cần điền GA4 ở trên</small>
+        </label>
+
+        <label class="span2">🧩 Mã chèn trước thẻ <code>&lt;/head&gt;</code>
+          <textarea name="headCode" rows="6" placeholder="Dán mã xác minh Google Search Console, mã pixel khác, thẻ meta…"></textarea>
+          <small class="field-hint">Dán nguyên đoạn mã bên cung cấp đưa, gồm cả thẻ &lt;script&gt; hoặc &lt;meta&gt;</small>
+        </label>
+
+        <label class="span2">🧩 Mã chèn trong thẻ <code>&lt;body&gt;</code>
+          <textarea name="bodyCode" rows="6" placeholder="Dán mã chat Zalo/Messenger, mã noscript của GTM, widget…"></textarea>
+          <small class="field-hint">Mã ở đây được chèn ngay đầu thẻ body</small>
+        </label>
+
+        <div class="span2 warn-box">
+          ⚠️ <b>Lưu ý an toàn:</b> mã dán ở 2 ô trên chạy trên mọi trang của khách. Chỉ dán mã
+          từ nguồn bạn tin tưởng (Facebook, Google, TikTok, Zalo…). Mã lạ có thể đánh cắp
+          thông tin khách hàng. Vì vậy chỉ nên cấp quyền <b>⚙️ Cài đặt</b> cho người thật sự tin cậy.
+        </div>
+
+        <button type="submit" class="btn btn-primary span2">Lưu cài đặt</button>
+      </form>
     </div>
   </div>
 
@@ -265,6 +320,7 @@
           <label style="display:flex; align-items:center; gap:8px; margin:6px 0"><input type="checkbox" name="perm" value="don-hang" style="width:auto; margin:0" /> 🧾 Đơn hàng — xem &amp; xử lý đơn</label>
           <label style="display:flex; align-items:center; gap:8px; margin:6px 0"><input type="checkbox" name="perm" value="blog" style="width:auto; margin:0" /> 📝 Blog — viết &amp; đăng bài cẩm nang</label>
           <label style="display:flex; align-items:center; gap:8px; margin:6px 0"><input type="checkbox" name="perm" value="khach-hang" style="width:auto; margin:0" /> 🧡 Khách hàng — xem danh sách khách đăng ký</label>
+          <label style="display:flex; align-items:center; gap:8px; margin:6px 0"><input type="checkbox" name="perm" value="cai-dat" style="width:auto; margin:0" /> ⚙️ Cài đặt — mã pixel &amp; chèn mã <b style="color:var(--accent-dark)">(quyền mạnh)</b></label>
         </fieldset>
         <button type="submit" class="btn btn-primary span2">Lưu tài khoản</button>
       </form>

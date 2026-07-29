@@ -25,6 +25,7 @@ const PERM_LABELS = {
   "don-hang": "🧾 Đơn hàng",
   blog: "📝 Blog",
   "khach-hang": "🧡 Khách hàng",
+  "cai-dat": "⚙️ Cài đặt",
 };
 
 let me = null; // { username, name, perms }
@@ -276,6 +277,7 @@ async function boot() {
   if (hasPerm("blog")) jobs.push(refreshPosts());
   if (hasPerm("khach-hang")) jobs.push(refreshCustomers());
   if (hasPerm("quan-tri")) jobs.push(refreshUsers());
+  if (hasPerm("cai-dat")) jobs.push(refreshTracking());
   await Promise.allSettled(jobs);
 
   // Mở tab đầu tiên được phép
@@ -288,7 +290,7 @@ function activateTab(tab) {
   document.querySelectorAll("#admin-tabs .chip").forEach((c) =>
     c.classList.toggle("active", c.dataset.tab === tab)
   );
-  ["products", "orders", "blog", "customers", "users"].forEach((t) => {
+  ["products", "orders", "blog", "customers", "users", "tracking"].forEach((t) => {
     document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
   });
 }
@@ -748,6 +750,53 @@ document.getElementById("user-rows").addEventListener("click", async (e) => {
   }
 });
 
+/* ================== CÀI ĐẶT & PIXEL ================== */
+const trackingForm = document.getElementById("tracking-form");
+
+function renderTracking(cfg) {
+  const f = trackingForm.elements;
+  f.enabled.checked = cfg.enabled !== false;
+  f.facebook.value = cfg.facebook || "";
+  f.tiktok.value = cfg.tiktok || "";
+  f.ga4.value = cfg.ga4 || "";
+  f.gtm.value = cfg.gtm || "";
+  f.headCode.value = cfg.headCode || "";
+  f.bodyCode.value = cfg.bodyCode || "";
+}
+
+trackingForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = trackingForm.elements;
+  const btn = trackingForm.querySelector('button[type="submit"]');
+  btn.disabled = true;
+  btn.textContent = "Đang lưu…";
+  try {
+    const saved = await api("/api/tracking", {
+      method: "PUT",
+      body: JSON.stringify({
+        enabled: f.enabled.checked,
+        facebook: f.facebook.value,
+        tiktok: f.tiktok.value,
+        ga4: f.ga4.value,
+        gtm: f.gtm.value,
+        headCode: f.headCode.value,
+        bodyCode: f.bodyCode.value,
+      }),
+    });
+    renderTracking(saved);
+    showToast(
+      saved.enabled
+        ? "Đã lưu — mã theo dõi đang chạy trên web ✓"
+        : "Đã lưu — theo dõi đang TẮT"
+    );
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Lưu cài đặt";
+  }
+});
+
 /* ---------- Đổi mật khẩu ---------- */
 const passModal = document.getElementById("pass-modal");
 
@@ -799,6 +848,10 @@ async function refreshCustomers() {
 async function refreshUsers() {
   users = await api("/api/users");
   renderUsers();
+}
+
+async function refreshTracking() {
+  renderTracking(await api("/api/tracking"));
 }
 
 /* ---------- Khởi tạo: còn phiên thì vào thẳng ---------- */

@@ -14,6 +14,9 @@ Các quyền:
     don-hang   — xem & xử lý đơn hàng
     blog       — viết & đăng bài blog
     khach-hang — xem danh sách khách đăng ký thành viên
+    cai-dat    — cài mã theo dõi (pixel) & chèn mã vào head/body
+                 ⚠ Quyền này cho phép chèn mã chạy trên toàn web — chỉ giao cho
+                 người thật sự tin tưởng.
 """
 
 import base64
@@ -33,7 +36,7 @@ import storage
 
 ROOT = Path(__file__).parent
 
-ALL_PERMS = ["quan-tri", "san-pham", "don-hang", "blog", "khach-hang"]
+ALL_PERMS = ["quan-tri", "san-pham", "don-hang", "blog", "khach-hang", "cai-dat"]
 SESSION_DAYS = 7
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s.]+\.[^@\s]+$")
@@ -182,6 +185,19 @@ def migrate():
         if changed:
             storage.write("users", users)
         meta["v_khach_hang"] = 1
+        storage.write("meta", meta)
+
+    # Thêm quyền cài mã theo dõi cho tài khoản quản trị
+    if meta.get("v_cai_dat") != 1:
+        users = storage.read("users", [])
+        changed = False
+        for u in users:
+            if "quan-tri" in u["perms"] and "cai-dat" not in u["perms"]:
+                u["perms"].append("cai-dat")
+                changed = True
+        if changed:
+            storage.write("users", users)
+        meta["v_cai_dat"] = 1
         storage.write("meta", meta)
 
 
@@ -596,6 +612,66 @@ def delete_customer(cid: str, x_auth_token: str | None = Header(None)):
         raise HTTPException(404, "Không tìm thấy khách hàng")
     storage.write("customers", remaining)
     return {"ok": True}
+
+
+# ---------------- Mã theo dõi / Pixel (đọc: công khai, sửa: cai-dat) ----------------
+
+TRACKING_DEFAULT = {
+    "enabled": True,
+    "ga4": "",        # G-XXXXXXXXXX
+    "gtm": "",        # GTM-XXXXXXX
+    "facebook": "",   # Meta Pixel ID (chuỗi số)
+    "tiktok": "",     # TikTok Pixel ID
+    "headCode": "",   # Mã dán ngay trước </head>
+    "bodyCode": "",   # Mã dán trong <body>
+}
+
+MAX_CODE_LEN = 20_000
+
+
+@app.get("/api/tracking")
+def get_tracking():
+    """Công khai — các mã này vốn hiện trong mã nguồn trang nên không phải bí mật."""
+    cfg = {**TRACKING_DEFAULT, **(storage.read("tracking", {}) or {})}
+    if not cfg.get("enabled"):
+        # Tắt theo dõi thì không trả gì cả
+        return {**TRACKING_DEFAULT, "enabled": False}
+    return cfg
+
+
+@app.put("/api/tracking")
+def update_tracking(body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "cai-dat")
+
+    def txt(key, limit=200):
+        v = (body.get(key) or "").strip()
+        if len(v) > limit:
+            raise HTTPException(400, f"Nội dung ô '{key}' dài quá mức cho phép")
+        return v
+
+    cfg = {
+        "enabled": bool(body.get("enabled", True)),
+        "ga4": txt("ga4"),
+        "gtm": txt("gtm"),
+        "facebook": txt("facebook"),
+        "tiktok": txt("tiktok"),
+        "headCode": txt("headCode", MAX_CODE_LEN),
+        "bodyCode": txt("bodyCode", MAX_CODE_LEN),
+    }
+
+    # Kiểm tra định dạng ID cho đỡ gõ nhầm (chỉ cảnh báo những trường hợp chắc chắn sai)
+    checks = [
+        ("ga4", r"^G-[A-Z0-9]{6,}$", "Mã Google Analytics phải dạng G-XXXXXXXXXX"),
+        ("gtm", r"^GTM-[A-Z0-9]{4,}$", "Mã Google Tag Manager phải dạng GTM-XXXXXXX"),
+        ("facebook", r"^\d{10,20}$", "Facebook Pixel ID chỉ gồm chữ số (10–20 số)"),
+        ("tiktok", r"^[A-Za-z0-9]{10,30}$", "TikTok Pixel ID chỉ gồm chữ và số"),
+    ]
+    for key, pattern, message in checks:
+        if cfg[key] and not re.match(pattern, cfg[key]):
+            raise HTTPException(400, message)
+
+    storage.write("tracking", cfg)
+    return cfg
 
 
 # ---------------- Blog (đọc bài đã đăng: công khai, viết: blog) ----------------
