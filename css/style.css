@@ -157,6 +157,96 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 
 .header-actions { display: flex; align-items: center; gap: 12px; }
 
+/* ---- Tìm kiếm trên thanh đầu trang ----
+   Máy tính: ô tìm hiện luôn. Điện thoại: chỉ hiện nút 🔎, bấm mới bung ô ra
+   thành một hàng dưới thanh đầu trang (xem mốc 640px bên dưới). */
+.header-search {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px 0 14px;
+  background: #fff;
+  border: 2px solid var(--blush);
+  border-radius: 999px;
+  transition: border-color 0.15s;
+}
+
+.header-search:focus-within { border-color: var(--accent); }
+
+.header-search input {
+  width: 170px;
+  border: none;
+  padding: 9px 0;
+  font-family: var(--font-body);
+  font-size: 0.92rem;
+  color: var(--ink);
+  background: none;
+}
+
+.header-search input:focus { outline: none; }
+.header-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
+
+.header-search button {
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 50%;
+  background: var(--blush-soft);
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.header-search button:hover { background: var(--blush); }
+
+/* Nút 🔎 chỉ dùng cho điện thoại */
+.search-toggle {
+  display: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  border: none;
+  background: var(--blush-soft);
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.search-toggle:hover { background: var(--blush); }
+
+/* Dưới 1100px thanh đầu trang hết chỗ cho ô tìm — để nguyên thì menu bị ép
+   xuống hai dòng. Đổi thành nút 🔎, bấm mới bung ô ra thành một hàng dưới thanh. */
+@media (max-width: 1100px) {
+  .search-toggle { display: grid; place-items: center; }
+
+  .header-search {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    border-radius: 0;
+    border-width: 0 0 1px;
+    padding: 12px 20px;
+    background: var(--cream-soft);
+    box-shadow: var(--shadow);
+  }
+
+  .header-search.open { display: flex; }
+
+  .header-search input {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    padding: 11px 14px;
+    border: 2px solid var(--blush);
+    border-radius: 999px;
+    background: #fff;
+    font-size: 0.97rem;
+  }
+
+  .header-search button { flex: 0 0 auto; width: 40px; height: 40px; }
+}
+
 .cart-btn {
   position: relative;
   width: 44px;

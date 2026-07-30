@@ -965,7 +965,48 @@ function initFilter() {
 /* ---------- Menu mobile ---------- */
 document.getElementById("menu-toggle").addEventListener("click", () => {
   document.getElementById("nav").classList.toggle("open");
+  // Menu và ô tìm bung ra cùng chỗ (ngay dưới thanh đầu trang) nên chỉ mở một cái
+  document.getElementById("header-search")?.classList.remove("open");
 });
+
+/* ---------- Tìm kiếm trên thanh đầu trang (có ở mọi trang) ----------
+   Máy tính: ô tìm hiện luôn trong thanh đầu trang.
+   Điện thoại: chỉ hiện nút 🔎, bấm mới mở ô ra cho khỏi chật thanh trên. */
+const headerSearch = document.getElementById("header-search");
+if (headerSearch) {
+  const headerInput = document.getElementById("header-search-input");
+
+  // Vào bằng link ?q=… thì điền sẵn để khách thấy mình đang tìm từ gì
+  const urlQuery = new URLSearchParams(location.search).get("q");
+  if (urlQuery) headerInput.value = urlQuery;
+
+  document.getElementById("search-toggle").addEventListener("click", () => {
+    const opened = headerSearch.classList.toggle("open");
+    if (opened) headerInput.focus();
+    // Mở ô tìm thì đóng menu, hai cái cùng bung ra sẽ che nhau
+    document.getElementById("nav").classList.remove("open");
+  });
+
+  headerSearch.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const q = headerInput.value.trim();
+    if (!q) {
+      headerInput.focus();
+      return;
+    }
+
+    // Đang ở trang sản phẩm thì lọc ngay tại chỗ, khỏi tải lại trang
+    const pageSearch = document.getElementById("product-search");
+    if (pageSearch) {
+      pageSearch.value = q;
+      pageSearch.dispatchEvent(new Event("input"));
+      headerSearch.classList.remove("open");
+      document.querySelector(".filter-bar")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    location.href = `san-pham.html?q=${encodeURIComponent(q)}`;
+  });
+}
 
 /* ---------- Khởi tạo ---------- */
 renderCart();
