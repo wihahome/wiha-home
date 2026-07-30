@@ -1691,6 +1691,21 @@ def update_post(pid: str, body: dict = Body(...), x_auth_token: str | None = Hea
     raise HTTPException(404, "Không tìm thấy bài viết")
 
 
+@app.patch("/api/posts/{pid}")
+def patch_post(pid: str, body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    """Ẩn/hiện nhanh (đổi status) — không đụng tới nội dung, ảnh, video của bài."""
+    require_perm(x_auth_token, "blog")
+    posts = storage.read("posts", [])
+    for p in posts:
+        if p["id"] == pid:
+            if body.get("status") not in ("draft", "published"):
+                raise HTTPException(400, "Trạng thái không hợp lệ")
+            p["status"] = body["status"]
+            storage.write("posts", posts)
+            return p
+    raise HTTPException(404, "Không tìm thấy bài viết")
+
+
 @app.delete("/api/posts/{pid}")
 def delete_post(pid: str, x_auth_token: str | None = Header(None)):
     require_perm(x_auth_token, "blog")

@@ -626,9 +626,10 @@ document.getElementById("order-list").addEventListener("click", async (e) => {
 /* ================== BLOG ================== */
 function renderPosts() {
   document.getElementById("post-rows").innerHTML = posts
-    .map(
-      (p) => `
-      <tr data-id="${esc(p.id)}">
+    .map((p) => {
+      const published = p.status === "published";
+      return `
+      <tr data-id="${esc(p.id)}" class="${published ? "" : "row-hidden"}">
         <td>
           <b>${esc(p.title)}</b>
           ${Object.entries(p.social || {})
@@ -636,18 +637,19 @@ function renderPosts() {
             .map(([k]) => `<span class="posted-badge">${{ facebook: "FB", instagram: "IG", threads: "Threads" }[k] || k}</span>`)
             .join("")}
         </td>
-        <td>${p.status === "published"
-          ? '<span class="order-status status-xac-nhan">Đã đăng</span>'
-          : '<span class="order-status status-moi">Nháp</span>'}</td>
+        <td>${published
+          ? '<span class="order-status status-xac-nhan">✅ Đã đăng</span>'
+          : '<span class="order-status status-moi">🚫 Nháp / đã ẩn</span>'}</td>
         <td>${esc(p.author)}</td>
         <td><small>${esc(p.ts)}</small></td>
         <td style="white-space:nowrap">
-          ${p.status === "published" ? '<button class="btn-sm btn-edit" data-share="1">📣 Chia sẻ</button>' : ""}
+          ${published ? '<button class="btn-sm btn-edit" data-share="1">📣 Chia sẻ</button>' : ""}
+          <button class="btn-sm ${published ? "btn-del" : "btn-edit"}" data-toggle="1">${published ? "Ẩn" : "Hiện"}</button>
           <button class="btn-sm btn-edit">Sửa</button>
           <button class="btn-sm btn-del">Xoá</button>
         </td>
-      </tr>`
-    )
+      </tr>`;
+    })
     .join("");
 }
 
@@ -776,10 +778,25 @@ document.getElementById("post-rows").addEventListener("click", async (e) => {
     return;
   }
 
+  if (e.target.dataset.toggle) {
+    const published = p.status === "published";
+    try {
+      await api(`/api/posts/${encodeURIComponent(p.id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: published ? "draft" : "published" }),
+      });
+      showToast(published ? "Đã ẩn bài viết khỏi web" : "Bài đã hiện lại trên web ✓");
+      await refreshPosts();
+    } catch (err) {
+      if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+    }
+    return;
+  }
+
   if (e.target.classList.contains("btn-edit")) openPostModal(p);
 
   if (e.target.classList.contains("btn-del")) {
-    if (!confirm(`Xoá bài "${p.title}"?`)) return;
+    if (!confirm(`Xoá hẳn "${p.title}"?\nKhông hoàn tác được — muốn tạm ẩn thì bấm "Ẩn" thay vì Xoá.`)) return;
     try {
       await api(`/api/posts/${encodeURIComponent(p.id)}`, { method: "DELETE" });
       showToast("Đã xoá bài viết");
