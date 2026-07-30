@@ -829,13 +829,13 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 
 .free-ship { color: #4c6234; font-weight: 800; }
 
+/* Câu ghi chú trong ngoặc về mốc miễn phí giao hàng */
 .freeship-hint {
-  background: var(--sage-soft);
-  border-radius: 12px;
-  padding: 9px 13px;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   line-height: 1.45;
-  margin: 8px 0 4px;
+  color: var(--ink-soft);
+  text-align: right;
+  margin-top: 2px;
 }
 
 .cart-total {

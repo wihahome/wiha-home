@@ -318,17 +318,18 @@ function renderMoneyLines(subtotal, empty) {
   }
   if (cartGrandEl) cartGrandEl.textContent = formatVnd(subtotal + ship);
 
-  // Còn thiếu bao nhiêu nữa thì được miễn phí ship
+  // Chưa được miễn phí thì ghi rõ mốc miễn phí là bao nhiêu
   if (freeshipHintEl) {
-    const freeFrom = Number(shipCfg.freeFrom) || 0;
-    const thieu = freeFrom - subtotal;
-    if (ship > 0 && freeFrom > 0 && thieu > 0) {
-      freeshipHintEl.innerHTML = `🚚 Mua thêm <b>${formatVnd(thieu)}</b> nữa là được <b>miễn phí giao hàng</b>!`;
-      freeshipHintEl.classList.remove("hidden");
-    } else {
-      freeshipHintEl.classList.add("hidden");
-    }
+    freeshipHintEl.innerHTML = freeshipNote(ship);
+    freeshipHintEl.classList.toggle("hidden", !freeshipNote(ship));
   }
+}
+
+/** Câu trong ngoặc nói mốc miễn phí — chỉ hiện khi đơn đang phải trả phí ship. */
+function freeshipNote(ship) {
+  const freeFrom = Number(shipCfg.freeFrom) || 0;
+  if (ship <= 0 || freeFrom <= 0) return "";
+  return `(Miễn phí giao hàng cho đơn hàng từ ${formatVnd(freeFrom)})`;
 }
 
 function renderCart() {
@@ -459,6 +460,7 @@ function buildCheckoutModal() {
         <div class="modal-money">
           <div class="cart-line"><span>Tạm tính</span><span id="modal-sub"></span></div>
           <div class="cart-line"><span>Phí giao hàng</span><span id="modal-ship"></span></div>
+          <div class="freeship-hint hidden" id="modal-ship-note"></div>
           <div class="cart-total" style="margin:6px 0 0"><span>Tổng cộng</span><span id="modal-total"></span></div>
         </div>
         <button type="submit" class="btn btn-primary" style="width:100%">Xác nhận đặt hàng</button>
@@ -519,6 +521,9 @@ document.getElementById("checkout-btn").addEventListener("click", () => {
   document.getElementById("modal-sub").textContent = formatVnd(sub);
   document.getElementById("modal-ship").innerHTML =
     ship === 0 ? '<span class="free-ship">Miễn phí 🎉</span>' : formatVnd(ship);
+  const noteEl = document.getElementById("modal-ship-note");
+  noteEl.innerHTML = freeshipNote(ship);
+  noteEl.classList.toggle("hidden", !freeshipNote(ship));
   document.getElementById("modal-total").textContent = formatVnd(sub + ship);
   checkoutModal.classList.add("open");
 });
