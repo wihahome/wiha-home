@@ -1213,6 +1213,23 @@ def test_ai(body: dict = Body(...), x_auth_token: str | None = Header(None)):
     }
 
 
+def clean_hashtags(raw) -> list:
+    """Chuẩn hoá danh sách hashtag AI trả về: bỏ dấu tiếng Việt (không cắt xén
+    chữ), bỏ dấu #, giới hạn độ dài, loại trùng."""
+    if isinstance(raw, str):
+        raw = re.split(r"[,\s]+", raw)
+    out, seen = [], set()
+    for tag in raw or []:
+        # Dùng lại cách bỏ dấu của slugify() để "túi" -> "tui" thay vì mất chữ i
+        t = slugify(str(tag).lstrip("#")).replace("-", "")[:30]
+        if t and t not in ("muc",) and t.lower() not in seen:
+            seen.add(t.lower())
+            out.append(t)
+        if len(out) >= 10:
+            break
+    return out
+
+
 # ---------------- API sinh nội dung (quyền: blog) ----------------
 
 @app.post("/api/ai/write")
@@ -1241,20 +1258,26 @@ def ai_write(body: dict = Body(...), x_auth_token: str | None = Header(None)):
         "- KHÔNG bịa số liệu, nghiên cứu, hay cam kết y tế.\n"
         "- KHÔNG khuyên điều trị bệnh; việc sức khoẻ thì nhắc mẹ hỏi bác sĩ.\n"
         "- Viết thực tế, hữu ích, tránh sáo rỗng.\n\n"
-        'Trả về ĐÚNG JSON dạng: {"title": "tiêu đề", "content": "nội dung"}\n'
-        "Trong content, các đoạn cách nhau bằng hai dấu xuống dòng."
+        "Sau khi viết xong, tự nghĩ thêm 6-10 hashtag tiếng Việt không dấu liên quan "
+        "trực tiếp tới bài (chủ đề, sản phẩm nhắc tới, đối tượng đọc) — không dùng "
+        "hashtag chung chung.\n\n"
+        'Trả về ĐÚNG JSON dạng: {"title": "tiêu đề", "content": "nội dung", '
+        '"hashtags": ["tuibimsua", "mevabe", ...]}\n'
+        "Trong content, các đoạn cách nhau bằng hai dấu xuống dòng. "
+        "Mỗi hashtag trong mảng KHÔNG có dấu # ở đầu, không dấu tiếng Việt, không khoảng trắng."
     )
     user = f"Viết bài blog khoảng {paragraphs} đoạn về chủ đề: {topic}"
 
     raw = ai_text(provider, cfg, system, user)
 
-    title, content = "", ""
+    title, content, hashtags = "", "", []
     try:
         # Có model bọc JSON trong ```json … ``` nên cắt phần rào ra
         cleaned = re.sub(r"^\s*```(?:json)?|```\s*$", "", raw.strip())
         parsed = json.loads(cleaned)
         title = (parsed.get("title") or "").strip()
         content = (parsed.get("content") or "").strip()
+        hashtags = parsed.get("hashtags") or []
     except (json.JSONDecodeError, AttributeError):
         pass
 
@@ -1266,7 +1289,15 @@ def ai_write(body: dict = Body(...), x_auth_token: str | None = Header(None)):
         title = title or lines[0][:120]
         content = "\n\n".join(lines[1:]) or raw.strip()
 
-    return {"ok": True, "provider": provider, "title": title[:200], "content": content}
+    clean_tags = clean_hashtags(hashtags)
+
+    return {
+        "ok": True,
+        "provider": provider,
+        "title": title[:200],
+        "content": content,
+        "hashtags": clean_tags,
+    }
 
 
 @app.post("/api/ai/ideas")

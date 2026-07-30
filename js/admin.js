@@ -633,11 +633,23 @@ const postForm = document.getElementById("post-form");
 
 /** Xoá nội dung đã gõ ở khung nhờ AI (định nghĩa ở mục CÀI ĐẶT AI bên dưới). */
 function resetAiPanel() {
-  ["ai-topic", "ai-image-prompt"].forEach((id) => {
+  ["ai-topic", "ai-image-prompt", "ai-theme", "ai-hashtags"].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.value = "";
   });
+  const ideas = document.getElementById("ai-ideas-list");
+  ideas.innerHTML = "";
+  ideas.classList.add("hidden");
   if (typeof aiBusy === "function") aiBusy(null);
+}
+
+/** Lấy danh sách hashtag đang hiện trong ô (không có #), bỏ khoảng trắng thừa. */
+function currentAiHashtags() {
+  return document
+    .getElementById("ai-hashtags")
+    .value.split(/[\s,]+/)
+    .map((t) => t.replace(/^#/, "").trim())
+    .filter(Boolean);
 }
 
 function openPostModal(p) {
@@ -660,32 +672,73 @@ function openPostModal(p) {
 
 document.getElementById("add-post-btn").addEventListener("click", () => openPostModal(null));
 
-postForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
+/**
+ * Lưu bài từ form hiện tại. overrideStatus ép trạng thái (VD "published" cho
+ * nút gộp "Lưu & đăng MXH") — bỏ trống thì lấy đúng ô Trạng thái trên form.
+ * Trả về bài đã lưu (có id) để dùng tiếp cho bước chia sẻ.
+ */
+async function savePost(overrideStatus) {
   const f = postForm.elements;
+  if (!f.title.value.trim() || !f.content.value.trim()) {
+    throw new Error("Cần có tiêu đề và nội dung bài viết");
+  }
   const body = {
     title: f.title.value,
     content: f.content.value,
-    status: f.status.value,
+    status: overrideStatus || f.status.value,
     cover: postCover.get()[0] || "",
     images: postImages.get(),
     video: f.video.value,
   };
-  try {
-    if (f.editId.value) {
-      await api(`/api/posts/${encodeURIComponent(f.editId.value)}`, {
+
+  const saved = f.editId.value
+    ? await api(`/api/posts/${encodeURIComponent(f.editId.value)}`, {
         method: "PUT",
         body: JSON.stringify(body),
-      });
-      showToast("Đã lưu bài viết ✓");
-    } else {
-      await api("/api/posts", { method: "POST", body: JSON.stringify(body) });
-      showToast(body.status === "published" ? "Bài đã lên web 🎉" : "Đã lưu nháp ✓");
-    }
+      })
+    : await api("/api/posts", { method: "POST", body: JSON.stringify(body) });
+
+  // Lưu lần đầu xong thì gán editId — bấm lưu tiếp (kể cả nút gộp) sẽ SỬA
+  // đúng bài đó thay vì tạo bài mới.
+  f.editId.value = saved.id;
+  return saved;
+}
+
+postForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const wasNew = !postForm.elements.editId.value;
+  try {
+    const saved = await savePost();
+    showToast(
+      wasNew
+        ? saved.status === "published"
+          ? "Bài đã lên web 🎉"
+          : "Đã lưu nháp ✓"
+        : "Đã lưu thay đổi ✓"
+    );
     postModal.classList.remove("open");
     await refreshPosts();
   } catch (err) {
     if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  }
+});
+
+document.getElementById("post-save-share-btn").addEventListener("click", async (e) => {
+  const btn = e.target;
+  const oldText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Đang lưu…";
+  try {
+    const saved = await savePost("published");
+    showToast("Đã đăng bài lên web 🎉 — mở khung chia sẻ…");
+    postModal.classList.remove("open");
+    await refreshPosts();
+    openShareModal(saved, currentAiHashtags());
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = oldText;
   }
 });
 
@@ -1243,6 +1296,7 @@ document.getElementById("ai-write-btn").addEventListener("click", async (e) => {
     // Chỉ ghi đè tiêu đề khi đang trống, tránh xoá mất tiêu đề bạn đã đặt
     if (!f.title.value.trim()) f.title.value = res.title;
     f.content.value = res.content;
+    document.getElementById("ai-hashtags").value = (res.hashtags || []).map((t) => "#" + t).join(" ");
     showToast(`Đã sinh bài bằng ${res.provider === "openai" ? "ChatGPT" : "Gemini"} ✓`);
     aiBusy("✅ Xong — đọc lại và sửa cho đúng giọng shop trước khi đăng nhé.");
     setTimeout(() => aiBusy(null), 6000);
@@ -1417,7 +1471,8 @@ socialForm.addEventListener("click", async (e) => {
 const shareModal = document.getElementById("share-modal");
 let sharePost = null;
 
-function openShareModal(post) {
+/** aiTags (tuỳ chọn): mảng hashtag không có # — gắn thêm vào cuối nội dung soạn sẵn. */
+function openShareModal(post, aiTags) {
   sharePost = post;
   document.getElementById("share-result").innerHTML = "";
 
@@ -1432,7 +1487,11 @@ function openShareModal(post) {
     ${lichSu ? `<br><small style="color:var(--ink-soft)">${esc(lichSu)}</small>` : ""}`;
 
   const dau = (post.content || "").split("\n\n")[0].trim();
-  document.getElementById("share-caption").value = `${post.title}\n\n${dau}`;
+  let caption = `${post.title}\n\n${dau}`;
+  if (aiTags && aiTags.length) {
+    caption += `\n\n${aiTags.map((t) => "#" + t).join(" ")}`;
+  }
+  document.getElementById("share-caption").value = caption;
 
   // Không có ảnh bìa thì bỏ tick Instagram cho khỏi lỗi
   shareModal.querySelectorAll(".share-picks input").forEach((cb) => {
