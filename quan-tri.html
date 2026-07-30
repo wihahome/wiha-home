@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=17" />
+  <link rel="stylesheet" href="css/style.css?v=18" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -482,6 +482,19 @@
         </label>
 
         <div class="span2 upload-box">
+          <b>🎨 Phân loại <small style="font-weight:600; color:var(--ink-soft)">(tuỳ chọn — tối đa 2 tầng, VD Màu sắc × Kích cỡ)</small></b>
+          <p class="upload-hint">
+            Tên nhóm bạn tự đặt theo ý. <b>Nhóm 1</b> mỗi lựa chọn gắn được một ảnh riêng —
+            ảnh đó hiện luôn ngoài lưới sản phẩm cho khách xem nhanh. Thêm <b>nhóm 2</b> thì
+            bảng giá từng tổ hợp tự sinh bên dưới.
+            <b>Bỏ trống hết</b> thì sản phẩm dùng đúng giá &amp; ảnh gốc phía trên như bình thường.
+          </p>
+          <div id="variant-groups"></div>
+          <button type="button" class="btn btn-sage" id="add-vgroup-btn" style="margin-top:8px">+ Thêm nhóm phân loại</button>
+          <div id="variant-combos"></div>
+        </div>
+
+        <div class="span2 upload-box">
           <b>📷 Ảnh sản phẩm <small style="font-weight:600; color:var(--ink-soft)">(tối đa 9 ảnh — ảnh đầu là ảnh bìa)</small></b>
           <p class="upload-hint">Ảnh tự động thu nhỏ về 1400px &amp; nén nhẹ trước khi tải lên — vẫn nét, nhưng nhẹ hơn nhiều.</p>
           <input type="file" id="product-images-input" accept="image/*" multiple />
@@ -515,19 +528,6 @@
         <label class="span2">🎥 Video YouTube <small style="font-weight:600; color:var(--ink-soft)">(dán link — video không tốn dung lượng web)</small>
           <input name="video" placeholder="https://www.youtube.com/watch?v=..." />
         </label>
-
-        <div class="span2 upload-box">
-          <b>🎨 Phân loại <small style="font-weight:600; color:var(--ink-soft)">(tuỳ chọn — tối đa 2 tầng, VD Màu sắc × Kích cỡ)</small></b>
-          <p class="upload-hint">
-            Tên nhóm bạn tự đặt theo ý. <b>Nhóm 1</b> mỗi lựa chọn gắn được một ảnh riêng —
-            ảnh đó hiện luôn ngoài lưới sản phẩm cho khách xem nhanh. Thêm <b>nhóm 2</b> thì
-            bảng giá từng tổ hợp tự sinh bên dưới.
-            <b>Bỏ trống hết</b> thì sản phẩm dùng đúng giá &amp; ảnh gốc phía trên như bình thường.
-          </p>
-          <div id="variant-groups"></div>
-          <button type="button" class="btn btn-sage" id="add-vgroup-btn" style="margin-top:8px">+ Thêm nhóm phân loại</button>
-          <div id="variant-combos"></div>
-        </div>
 
         <button type="submit" class="btn btn-primary span2">Lưu sản phẩm</button>
       </form>
@@ -760,6 +760,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=17"></script>
+  <script src="js/admin.js?v=18"></script>
 </body>
 </html>
