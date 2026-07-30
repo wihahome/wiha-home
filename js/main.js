@@ -262,27 +262,37 @@ function formatShort(n) {
   return String(n);
 }
 
+/** Câu ngắn về chính sách ship, dùng cho các nhãn cam kết trên web. */
+function freeshipBadge() {
+  const fee = Number(shipCfg.fee) || 0;
+  const freeFrom = Number(shipCfg.freeFrom) || 0;
+  if (fee <= 0) return "Freeship mọi đơn";
+  if (freeFrom > 0) return `Freeship từ ${formatShort(freeFrom)}`;
+  return `Phí giao ${formatShort(fee)}`;
+}
+
+/** Cập nhật mọi nhãn "Freeship từ …" trên trang cho khớp cấu hình thật.
+    Gọi được nhiều lần — trang nào render động thì gọi lại sau khi render. */
+function updateFreeshipLabels() {
+  const label = freeshipBadge();
+
+  // Ô cam kết ở trang chủ (có thêm dòng phụ)
+  const usp = document.getElementById("usp-freeship");
+  if (usp) usp.innerHTML = `<b>${label}</b><small>Giao nhanh toàn quốc</small>`;
+
+  // Các nhãn nhỏ ở trang khác, ví dụ trang chi tiết sản phẩm
+  document.querySelectorAll("[data-freeship]").forEach((el) => {
+    el.textContent = `🚚 ${label}`;
+  });
+}
+
 async function loadShipping() {
   try {
     shipCfg = { ...shipCfg, ...(await (await fetch("/api/shipping")).json()) };
   } catch {
     /* Giữ mặc định, giỏ hàng vẫn chạy */
   }
-
-  // Cập nhật dòng cam kết "Freeship từ …" ở trang chủ cho khớp cấu hình
-  const uspFree = document.getElementById("usp-freeship");
-  if (uspFree) {
-    const fee = Number(shipCfg.fee) || 0;
-    const freeFrom = Number(shipCfg.freeFrom) || 0;
-    if (fee <= 0) {
-      uspFree.innerHTML = "<b>Freeship mọi đơn</b><small>Giao nhanh toàn quốc</small>";
-    } else if (freeFrom > 0) {
-      uspFree.innerHTML = `<b>Freeship từ ${formatShort(freeFrom)}</b><small>Giao nhanh toàn quốc</small>`;
-    } else {
-      uspFree.innerHTML = `<b>Phí giao ${formatShort(fee)}</b><small>Giao nhanh toàn quốc</small>`;
-    }
-  }
-
+  updateFreeshipLabels();
   renderCart();
 }
 
