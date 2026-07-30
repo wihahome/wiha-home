@@ -482,6 +482,26 @@ def money_or_none(raw):
         return None
 
 
+def clean_sku(raw) -> str:
+    """Mã SKU nội bộ của shop — để trống cũng được."""
+    return re.sub(r"\s+", " ", str(raw or "")).strip()[:40]
+
+
+def clean_stock(raw):
+    """Số lượng còn trong kho.
+
+    Để trống (None) nghĩa là *không theo dõi tồn* — bán không giới hạn, giống
+    hệt trước khi có tính năng này. Nhờ vậy toàn bộ sản phẩm cũ không tự nhiên
+    thành "hết hàng". Điền 0 mới là hết hàng thật.
+    """
+    if raw is None or raw == "":
+        return None
+    try:
+        return max(0, int(raw))
+    except (TypeError, ValueError):
+        return None
+
+
 def clean_variant_groups(raw) -> list:
     """Nhóm phân loại kiểu Shopee — tối đa 2 tầng, tên nhóm do người bán tự đặt
     (VD "Màu sắc" × "Kích cỡ"). Chỉ tầng 1 mới gắn ảnh riêng cho từng lựa chọn,
@@ -537,6 +557,8 @@ def clean_variants(raw, groups=None) -> list:
                 "price": price,
                 "oldPrice": old_price,
                 "image": (clean_images([v.get("image")]) or [""])[0],
+                "sku": clean_sku(v.get("sku")),
+                "stock": clean_stock(v.get("stock")),
             })
             continue
 
@@ -560,6 +582,8 @@ def clean_variants(raw, groups=None) -> list:
             "price": price,
             "oldPrice": old_price,
             "image": picked[0].get("image", ""),
+            "sku": clean_sku(v.get("sku")),
+            "stock": clean_stock(v.get("stock")),
         })
     return out
 
@@ -679,6 +703,8 @@ def create_product(body: dict = Body(...), x_auth_token: str | None = Header(Non
         "oldPrice": int(body["oldPrice"]) if body.get("oldPrice") else None,
         "cat": body.get("cat", "tui"),
         "emoji": body.get("emoji") or "🛍️",
+        "sku": clean_sku(body.get("sku")),
+        "stock": clean_stock(body.get("stock")),
         "thumb": body.get("thumb") or "cream",
         "tag": body.get("tag") or "",
         "featured": bool(body.get("featured")),
@@ -710,6 +736,8 @@ def update_product(pid: str, body: dict = Body(...), x_auth_token: str | None = 
             p["oldPrice"] = int(body["oldPrice"]) if body.get("oldPrice") else None
             p["cat"] = body.get("cat", p["cat"])
             p["emoji"] = body.get("emoji") or p["emoji"]
+            p["sku"] = clean_sku(body.get("sku"))
+            p["stock"] = clean_stock(body.get("stock"))
             # "bag" (ảnh balo vẽ bằng SVG) không còn khai được trong form nữa,
             # nhưng vài sản phẩm cũ chưa có ảnh thật vẫn đang dùng — để nguyên,
             # đừng xoá khi lưu, kẻo chúng mất hình.
@@ -812,6 +840,35 @@ def update_shipping(body: dict = Body(...), x_auth_token: str | None = Header(No
 
 # ---------------- Đơn hàng (tạo: công khai, xem/sửa: don-hang) ----------------
 
+def stock_holder(product: dict, variant_id: str) -> dict:
+    """Nơi giữ số lượng của một dòng hàng: phân loại nếu khách mua theo phân
+    loại, còn không thì chính sản phẩm. Trả dict rỗng nếu phân loại đã bị xoá."""
+    if variant_id:
+        v = next((v for v in product.get("variants", []) if v["id"] == variant_id), None)
+        return v or {}
+    return product
+
+
+def adjust_stock(items, products_by_id: dict, sign: int) -> bool:
+    """Trừ (sign=-1, lúc bán) hoặc hoàn (sign=+1, lúc huỷ đơn) số lượng kho.
+
+    Dòng nào không khai số lượng thì bỏ qua. Trả True nếu có gì thay đổi, để
+    bên gọi biết có cần ghi lại file sản phẩm hay không.
+    """
+    changed = False
+    for it in items:
+        product_id, _, variant_id = str(it.get("id") or "").partition("::")
+        p = products_by_id.get(product_id)
+        if not p:
+            continue
+        holder = stock_holder(p, variant_id)
+        if holder.get("stock") is None:
+            continue
+        holder["stock"] = max(0, holder["stock"] + sign * max(1, int(it.get("qty") or 1)))
+        changed = True
+    return changed
+
+
 @app.post("/api/orders")
 def create_order(body: dict = Body(...)):
     name = (body.get("name") or "").strip()
@@ -824,7 +881,8 @@ def create_order(body: dict = Body(...)):
         raise HTTPException(400, "Giỏ hàng trống")
 
     # Tính lại tiền theo giá trên server, không tin giá client gửi lên
-    products = {p["id"]: p for p in storage.read("products", [])}
+    product_list = storage.read("products", [])
+    products = {p["id"]: p for p in product_list}
     clean_items, subtotal = [], 0
     for it in items:
         # id có thể là "productId" (mua thẳng) hoặc "productId::variantId"
@@ -836,14 +894,26 @@ def create_order(body: dict = Body(...)):
         if not p or not p.get("active", True):
             continue  # Sản phẩm không tồn tại hoặc đang ẩn thì bỏ qua
 
-        price, name = p["price"], p["name"]
+        # Đặt tên khác `name` — biến đó đang giữ tên khách hàng, đè vào là mất
+        price, item_name = p["price"], p["name"]
         if variant_id:
             variant = next((v for v in p.get("variants", []) if v["id"] == variant_id), None)
             if not variant:
                 continue  # Phân loại đã bị xoá/đổi từ lúc khách thêm vào giỏ
-            price, name = variant["price"], f'{p["name"]} — {variant["name"]}'
+            price, item_name = variant["price"], f'{p["name"]} — {variant["name"]}'
 
-        clean_items.append({"id": raw_id, "name": name, "price": price, "qty": qty})
+        # Chặn bán quá số lượng còn trong kho. Sản phẩm không khai số lượng
+        # (stock = None) thì bán không giới hạn như trước giờ.
+        left = stock_holder(p, variant_id).get("stock")
+        if left is not None and left < qty:
+            raise HTTPException(
+                400,
+                f'"{item_name}" đã hết hàng rồi ạ'
+                if left == 0
+                else f'"{item_name}" chỉ còn {left} sản phẩm, mẹ giảm số lượng giúp nhé',
+            )
+
+        clean_items.append({"id": raw_id, "name": item_name, "price": price, "qty": qty})
         subtotal += price * qty
     if not clean_items:
         raise HTTPException(400, "Không có sản phẩm hợp lệ trong giỏ")
@@ -867,6 +937,11 @@ def create_order(body: dict = Body(...)):
     }
     orders.append(order)
     storage.write("orders", orders)
+
+    # Bán xong thì trừ kho. Huỷ đơn sau này sẽ được hoàn lại (xem update_order).
+    if adjust_stock(clean_items, products, -1):
+        storage.write("products", product_list)
+
     return {"ok": True, "id": order["id"], "subtotal": subtotal, "shipFee": ship_fee, "total": total}
 
 
@@ -885,8 +960,17 @@ def update_order(oid: str, body: dict = Body(...), x_auth_token: str | None = He
     orders = storage.read("orders", [])
     for o in orders:
         if o["id"] == oid:
+            was_cancelled = o["status"] == "huy"
             o["status"] = status
             storage.write("orders", orders)
+
+            # Huỷ đơn thì hoàn số lượng về kho, mở lại đơn đã huỷ thì trừ lại.
+            # Dựa trên trạng thái đang lưu nên bấm nhiều lần cũng không lệch.
+            sign = 1 if (status == "huy" and not was_cancelled) else -1 if (was_cancelled and status != "huy") else 0
+            if sign:
+                product_list = storage.read("products", [])
+                if adjust_stock(o["items"], {p["id"]: p for p in product_list}, sign):
+                    storage.write("products", product_list)
             return o
     raise HTTPException(404, "Không tìm thấy đơn")
 

@@ -492,6 +492,8 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   display: grid;
   place-items: center;
   font-size: 4rem;
+  /* Mốc cho nhãn "Hết hàng" / badge video đặt tuyệt đối bên trong */
+  position: relative;
 }
 
 .product-thumb svg { width: 110px; height: auto; }
@@ -635,6 +637,58 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 .card-variant.active {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px rgba(217, 142, 126, 0.25);
+}
+
+/* ---- Hết hàng ---- */
+
+.card-variant.sold-out { opacity: 0.4; }
+.card-variant.sold-out.active { opacity: 1; }
+
+/* Nhãn "Hết hàng" đè lên ảnh thẻ sản phẩm */
+.soldout-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  background: rgba(74, 59, 46, 0.82);
+  color: #fff;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 0.8rem;
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+
+.product-card.is-soldout .product-thumb img,
+.product-card.is-soldout .product-thumb svg { opacity: 0.55; }
+
+/* Chỗ đáng lẽ là nút "Thêm vào giỏ" — cùng khuôn nhưng không bấm được */
+.card-soldout {
+  display: block;
+  margin-top: auto;
+  font-family: var(--font-head);
+  font-size: 0.95rem;
+  padding: 10px;
+  border-radius: 999px;
+  border: 2px solid #ddd2c4;
+  background: #efe8dd;
+  color: var(--ink-soft);
+  text-align: center;
+  cursor: not-allowed;
+}
+
+/* Dòng "Còn N sản phẩm" dưới giá ở trang chi tiết */
+.stock-note {
+  margin: 6px 0 2px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.stock-note.out { color: #a8402f; }
+
+.add-cart-detail:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 /* ---------- Băng LIVE ---------- */

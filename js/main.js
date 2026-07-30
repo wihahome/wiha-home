@@ -82,6 +82,17 @@ function cardPriceHtml(price, oldPrice, prefix = "") {
   return prefix + formatVnd(price) + old;
 }
 
+/** Còn bán được không? stock rỗng nghĩa là shop không theo dõi tồn -> bán thoải mái. */
+function inStock(x) {
+  return (x?.stock ?? null) !== 0;
+}
+
+/** Sản phẩm hết hàng hẳn: có phân loại thì mọi phân loại đều hết. */
+function productSoldOut(p) {
+  const variants = p.variants || [];
+  return variants.length ? variants.every((v) => !inStock(v)) : !inStock(p);
+}
+
 /**
  * Các ô trên dải phân loại của thẻ sản phẩm.
  *  - Có nhóm (2 tầng kiểu Shopee): mỗi ô là một lựa chọn của tầng 1 (VD từng
@@ -100,6 +111,7 @@ function cardVariantChoices(p) {
       price: v.price,
       oldPrice: v.oldPrice || null,
       from: false,
+      soldOut: !inStock(v),
     }));
   }
 
@@ -117,6 +129,7 @@ function cardVariantChoices(p) {
         // Nhiều size cùng một màu mà giá khác nhau thì hiện "Từ …"
         oldPrice: combos.length === 1 ? combos[0].oldPrice || null : null,
         from: Math.max(...prices) !== low,
+        soldOut: combos.every((v) => !inStock(v)),
       };
     })
     .filter(Boolean);
@@ -153,11 +166,13 @@ function productCardHtml(p) {
              const inner = c.image
                ? `<img src="${esc(c.image)}" alt="" loading="lazy" />`
                : `<span>${esc(c.label)}</span>`;
-             return `<button type="button" class="card-variant${c.image ? "" : " is-text"}"
+             const title = c.soldOut ? `${c.label} — hết hàng` : c.label;
+             return `<button type="button" class="card-variant${c.image ? "" : " is-text"}${c.soldOut ? " sold-out" : ""}"
                        data-param="${escAttr(c.param)}" data-img="${escAttr(c.image)}"
                        data-price="${c.price}" data-old="${c.oldPrice || ""}"
                        data-from="${c.from ? "1" : ""}" data-vname="${escAttr(c.label)}"
-                       title="${escAttr(c.label)}" aria-label="${escAttr(c.label)}">${inner}</button>`;
+                       data-soldout="${c.soldOut ? "1" : ""}"
+                       title="${escAttr(title)}" aria-label="${escAttr(title)}">${inner}</button>`;
            })
            .join("")}
        </div>`
@@ -165,17 +180,21 @@ function productCardHtml(p) {
 
   // Có phân loại thì bắt khách vào trang chi tiết để chọn màu/size trước,
   // không cho thêm giỏ thẳng từ lưới (không biết chọn cái nào)
-  const actionBtn = variants.length
-    ? `<a class="choose-variant" href="${link}">Chọn phân loại</a>`
-    : `<button class="add-cart">Thêm vào giỏ</button>`;
+  const soldOut = productSoldOut(p);
+  const actionBtn = soldOut
+    ? `<span class="card-soldout">Hết hàng</span>`
+    : variants.length
+      ? `<a class="choose-variant" href="${link}">Chọn phân loại</a>`
+      : `<button class="add-cart">Thêm vào giỏ</button>`;
 
   return `
-    <div class="product-card" data-cat="${esc(p.cat)}" data-id="${esc(p.id)}"
+    <div class="product-card${soldOut ? " is-soldout" : ""}" data-cat="${esc(p.cat)}" data-id="${esc(p.id)}"
          data-name="${esc(p.name)}" data-price="${p.price}" data-emoji="${esc(p.emoji || "🛍️")}"
          data-cover="${escAttr(cover || "")}" data-link="${escAttr(link)}"
          data-from="${lowest || ""}">
       <a class="product-thumb thumb-${esc(p.thumb || "cream")}${cover ? " has-photo" : ""}" href="${link}">
         ${thumbInner}${hasVideo}
+        ${soldOut ? '<span class="soldout-badge">Hết hàng</span>' : ""}
       </a>
       <div class="product-info">
         ${tag}

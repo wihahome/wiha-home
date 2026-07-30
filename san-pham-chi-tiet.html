@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=19" />
+  <link rel="stylesheet" href="css/style.css?v=20" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧸</text></svg>" />
 </head>
 <body>
@@ -100,8 +100,8 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/main.js?v=19"></script>
-  <script src="js/tracking.js?v=19"></script>
+  <script src="js/main.js?v=20"></script>
+  <script src="js/tracking.js?v=20"></script>
   <script>
     (async () => {
       const box = document.getElementById("detail");
@@ -144,11 +144,13 @@
         return variants.find((v) => (v.optIds || []).every((o, i) => o === ids[i])) || null;
       }
 
-      /** Tầng `gi` còn lựa chọn nào bán được, khi các tầng khác giữ nguyên? */
+      /** Tầng `gi` còn bán được lựa chọn này không, khi các tầng khác giữ nguyên?
+          Không bán được = chưa khai giá tổ hợp, hoặc tổ hợp đó đã hết hàng. */
       function optAvailable(gi, oid) {
         const test = [...picked];
         test[gi] = oid;
-        return !!findCombo(test);
+        const combo = findCombo(test);
+        return !!combo && inStock(combo);
       }
 
       let selectedVariant = groups.length
@@ -205,9 +207,11 @@
                  <b class="variant-label">Chọn phân loại:</b>
                  <div class="variant-options">
                    ${variants
-                     .map(
-                       (v) => `<button type="button" class="variant-pill${v === selectedVariant ? " active" : ""}" data-vid="${escAttr(v.id)}">${escHtml(v.name)}</button>`
-                     )
+                     .map((v) => {
+                       const cls = ["variant-pill", v === selectedVariant ? "active" : "", inStock(v) ? "" : "sold-out"]
+                         .filter(Boolean).join(" ");
+                       return `<button type="button" class="${cls}" data-vid="${escAttr(v.id)}">${escHtml(v.name)}</button>`;
+                     })
                      .join("")}
                  </div>
                </div>
@@ -253,6 +257,7 @@
             ${p.tag ? `<div class="product-tag">${escHtml(p.tag)}</div>` : ""}
             <h1>${escHtml(p.name)}</h1>
             <div class="detail-price" id="detail-price">${priceBlockHtml(initPrice, initOldPrice)}</div>
+            <div id="stock-note"></div>
             ${p.shortDesc ? `<p class="short-desc">${escHtml(p.shortDesc)}</p>` : ""}
             <div id="rating-summary"></div>
             ${variantHtml}
@@ -314,7 +319,24 @@
       // Chọn phân loại — đổi giá hiển thị, đổi ảnh nếu phân loại có ảnh riêng
       const variantPicker = document.getElementById("variant-picker");
 
-      /** Vẽ lại giá + ảnh lớn theo tổ hợp đang chọn. */
+      /** Dòng "Còn N sản phẩm" + bật/tắt nút mua theo tồn kho của thứ đang chọn.
+          Shop không khai số lượng thì không hiện gì, bán như thường. */
+      function paintStock() {
+        const target = selectedVariant || p;
+        const left = target.stock ?? null;
+        document.getElementById("stock-note").innerHTML =
+          left === null
+            ? ""
+            : left === 0
+              ? '<div class="stock-note out">Hết hàng</div>'
+              : `<div class="stock-note">Còn ${left} sản phẩm</div>`;
+
+        const btn = box.querySelector(".add-cart-detail");
+        btn.disabled = left === 0;
+        btn.textContent = left === 0 ? "Hết hàng" : "Thêm vào giỏ 🛒";
+      }
+
+      /** Vẽ lại giá + ảnh lớn + tồn kho theo tổ hợp đang chọn. */
       function paintSelection() {
         if (!selectedVariant) return;
         document.getElementById("detail-price").innerHTML = priceBlockHtml(
@@ -326,7 +348,10 @@
           if (mainImg) mainImg.src = selectedVariant.image;
           box.querySelectorAll(".gallery-thumb").forEach((b) => b.classList.remove("active"));
         }
+        paintStock();
       }
+
+      paintStock();
 
       if (variantPicker) {
         variantPicker.addEventListener("click", (e) => {

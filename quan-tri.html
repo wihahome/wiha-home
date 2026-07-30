@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=19" />
+  <link rel="stylesheet" href="css/style.css?v=20" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -455,6 +455,14 @@
           <small class="field-hint">Thiếu danh mục? Đóng form này, thêm ở khung 🏷️ phía trên bảng sản phẩm.</small>
         </label>
         <label>Nhãn nhỏ<input name="tag" placeholder="VD: Bán chạy nhất" /></label>
+        <label>Mã SKU
+          <input name="sku" maxlength="40" placeholder="VD: BALO-KEM-01" />
+          <small class="field-hint">Mã nội bộ để bạn dễ quản kho — không hiện trên trang bán hàng.</small>
+        </label>
+        <label>Số lượng trong kho
+          <input name="stock" type="number" min="0" step="1" placeholder="Bỏ trống = không giới hạn" />
+          <small class="field-hint">Bỏ trống thì bán không giới hạn. Điền <b>0</b> là hết hàng. Bán được đơn nào tự trừ.</small>
+        </label>
         <label>Emoji đại diện<input name="emoji" placeholder="🎒" maxlength="4" /></label>
         <label>Nền ảnh
           <select name="thumb">
@@ -750,6 +758,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=19"></script>
+  <script src="js/admin.js?v=20"></script>
 </body>
 </html>

@@ -280,6 +280,13 @@ function createVariantEditor() {
   let seq = 0;
   const newId = () => `n${++seq}`;
   const keyOf = (ids) => ids.join("|");
+  const savedOf = (v) => ({
+    id: v.id,
+    price: v.price,
+    oldPrice: v.oldPrice,
+    sku: v.sku || "",
+    stock: v.stock ?? null,
+  });
 
   /** Nhóm dùng được: có tên và có ít nhất một lựa chọn đã đặt tên. */
   const usableGroups = () => groups.filter((g) => g.name && g.options.some((o) => o.name));
@@ -304,10 +311,14 @@ function createVariantEditor() {
     });
     combosBox.querySelectorAll("[data-ckey]").forEach((row) => {
       const key = row.dataset.ckey;
+      const stockRaw = row.querySelector("[data-cstock]").value;
       prices.set(key, {
         id: prices.get(key)?.id,
         price: Number(row.querySelector("[data-cprice]").value) || 0,
         oldPrice: Number(row.querySelector("[data-cold]").value) || null,
+        sku: row.querySelector("[data-csku]").value.trim(),
+        // Rỗng = không theo dõi tồn, khác với 0 = hết hàng
+        stock: stockRaw === "" ? null : Number(stockRaw),
       });
     });
   }
@@ -356,11 +367,12 @@ function createVariantEditor() {
     combosBox.innerHTML = `
       <div class="vcombo-note">
         Điền giá cho từng tổ hợp. <b>Để trống giá</b> thì tổ hợp đó coi như không bán.
+        Cột <b>Kho</b> bỏ trống là bán không giới hạn, điền <b>0</b> là hết hàng.
       </div>
-      <div class="vcombo-table" style="--vcombo-cols:${cols.length + 2}">
+      <div class="vcombo-table" style="--vcombo-cols:${cols.length + 4}">
         <div class="vcombo-row vcombo-head">
           ${cols.map((g) => `<span>${esc(g.name)}</span>`).join("")}
-          <span>Giá *</span><span>Giá gạch</span>
+          <span>Giá *</span><span>Giá gạch</span><span>Mã SKU</span><span>Kho</span>
         </div>
         ${rows
           .map((row) => {
@@ -371,6 +383,8 @@ function createVariantEditor() {
                 ${row.map((o) => `<span data-olabel="${esc(o.id)}">${esc(o.name)}</span>`).join("")}
                 <input type="number" min="1000" step="1000" data-cprice placeholder="Giá" value="${saved.price || ""}" />
                 <input type="number" min="0" step="1000" data-cold placeholder="Giá gạch" value="${saved.oldPrice || ""}" />
+                <input type="text" maxlength="40" data-csku placeholder="SKU" value="${esc(saved.sku || "")}" />
+                <input type="number" min="0" step="1" data-cstock placeholder="∞" value="${saved.stock ?? ""}" />
               </div>`;
           })
           .join("")}
@@ -452,6 +466,8 @@ function createVariantEditor() {
           optIds: row.map((o) => o.id),
           price: saved.price,
           oldPrice: saved.oldPrice,
+          sku: saved.sku || "",
+          stock: saved.stock ?? null,
         });
       });
 
@@ -478,17 +494,13 @@ function createVariantEditor() {
           name: g.name,
           options: g.options.map((o) => ({ id: o.id, name: o.name, image: o.image || "" })),
         }));
-        pVariants.forEach((v) =>
-          prices.set(keyOf(v.optIds || []), { id: v.id, price: v.price, oldPrice: v.oldPrice })
-        );
+        pVariants.forEach((v) => prices.set(keyOf(v.optIds || []), savedOf(v)));
       } else if (pVariants.length) {
         groups = [{
           name: "Phân loại",
           options: pVariants.map((v) => ({ id: v.id, name: v.name, image: v.image || "" })),
         }];
-        pVariants.forEach((v) =>
-          prices.set(keyOf([v.id]), { id: v.id, price: v.price, oldPrice: v.oldPrice })
-        );
+        pVariants.forEach((v) => prices.set(keyOf([v.id]), savedOf(v)));
       } else {
         groups = [];
       }
@@ -822,6 +834,8 @@ function openProductModal(p) {
     productForm.elements.oldPrice.value = p.oldPrice || "";
     productForm.elements.cat.value = p.cat;
     productForm.elements.tag.value = p.tag || "";
+    productForm.elements.sku.value = p.sku || "";
+    productForm.elements.stock.value = p.stock ?? "";
     productForm.elements.emoji.value = p.emoji || "";
     productForm.elements.thumb.value = p.thumb || "cream";
     productForm.elements.featured.checked = !!p.featured;
@@ -849,6 +863,9 @@ productForm.addEventListener("submit", async (e) => {
     oldPrice: f.oldPrice.value ? parseInt(f.oldPrice.value, 10) : null,
     cat: f.cat.value,
     tag: f.tag.value,
+    sku: f.sku.value,
+    // Chuỗi rỗng = không theo dõi tồn, khác hẳn với 0 = hết hàng
+    stock: f.stock.value === "" ? null : Number(f.stock.value),
     emoji: f.emoji.value || "🛍️",
     thumb: f.thumb.value,
     featured: f.featured.checked,
