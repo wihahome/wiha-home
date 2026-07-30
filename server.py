@@ -443,14 +443,27 @@ def clean_usp(raw) -> list:
     return [str(x).strip() for x in (raw or []) if str(x).strip()][:8]
 
 @app.get("/api/products")
-def list_products():
-    return storage.read("products", [])
+def list_products(all: int = 0, x_auth_token: str | None = Header(None)):
+    products = storage.read("products", [])
+    if all:
+        require_perm(x_auth_token, "san-pham")
+        return products
+    # Khách chỉ thấy sản phẩm đang bật — sản phẩm cũ chưa có trường "active"
+    # thì coi như đang hiện (mặc định True)
+    return [p for p in products if p.get("active", True)]
 
 
 @app.get("/api/products/{pid}")
-def get_product(pid: str):
+def get_product(pid: str, x_auth_token: str | None = Header(None)):
     for p in storage.read("products", []):
         if p["id"] == pid:
+            if not p.get("active", True):
+                # Sản phẩm đang ẩn: chỉ người có quyền sản phẩm mới xem được
+                # (để kiểm tra lại trước khi hiện), khách ngoài coi như 404
+                try:
+                    require_perm(x_auth_token, "san-pham")
+                except HTTPException:
+                    raise HTTPException(404, "Không tìm thấy sản phẩm")
             return p
     raise HTTPException(404, "Không tìm thấy sản phẩm")
 
@@ -477,6 +490,7 @@ def create_product(body: dict = Body(...), x_auth_token: str | None = Header(Non
         "thumb": body.get("thumb") or "cream",
         "tag": body.get("tag") or "",
         "featured": bool(body.get("featured")),
+        "active": bool(body.get("active", True)),
         "images": clean_images(body.get("images")),
         "shortDesc": (body.get("shortDesc") or "").strip()[:300],
         "desc": (body.get("desc") or "").strip(),
@@ -507,12 +521,27 @@ def update_product(pid: str, body: dict = Body(...), x_auth_token: str | None = 
             p["thumb"] = body.get("thumb") or p["thumb"]
             p["tag"] = body.get("tag") or ""
             p["featured"] = bool(body.get("featured"))
+            p["active"] = bool(body.get("active", True))
             p["images"] = clean_images(body.get("images"))
             p["shortDesc"] = (body.get("shortDesc") or "").strip()[:300]
             p["desc"] = (body.get("desc") or "").strip()
             p["contentImages"] = clean_images(body.get("contentImages"))
             p["usp"] = clean_usp(body.get("usp"))
             p["video"] = clean_youtube(body.get("video"))
+            storage.write("products", products)
+            return p
+    raise HTTPException(404, "Không tìm thấy sản phẩm")
+
+
+@app.patch("/api/products/{pid}")
+def patch_product(pid: str, body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    """Ẩn/hiện nhanh — không cần mở lại cả form sửa."""
+    require_perm(x_auth_token, "san-pham")
+    products = storage.read("products", [])
+    for p in products:
+        if p["id"] == pid:
+            if "active" in body:
+                p["active"] = bool(body["active"])
             storage.write("products", products)
             return p
     raise HTTPException(404, "Không tìm thấy sản phẩm")
@@ -604,8 +633,8 @@ def create_order(body: dict = Body(...)):
     for it in items:
         p = products.get(it.get("id"))
         qty = max(1, int(it.get("qty") or 1))
-        if not p:
-            continue
+        if not p or not p.get("active", True):
+            continue  # Sản phẩm không tồn tại hoặc đang ẩn thì bỏ qua
         clean_items.append({"id": p["id"], "name": p["name"], "price": p["price"], "qty": qty})
         subtotal += p["price"] * qty
     if not clean_items:

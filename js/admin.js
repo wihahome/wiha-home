@@ -414,7 +414,8 @@ document.querySelectorAll(".modal-overlay").forEach((ov) =>
 /* ---------- Thống kê ---------- */
 function renderStats() {
   if (hasPerm("san-pham"))
-    document.getElementById("stat-products").textContent = products.length;
+    document.getElementById("stat-products").textContent =
+      products.filter((p) => p.active !== false).length;
   if (hasPerm("don-hang")) {
     document.getElementById("stat-orders-new").textContent =
       orders.filter((o) => o.status === "moi").length;
@@ -442,20 +443,25 @@ function productThumb(p) {
 
 function renderProducts() {
   document.getElementById("product-rows").innerHTML = products
-    .map(
-      (p) => `
-      <tr data-id="${esc(p.id)}">
+    .map((p) => {
+      const active = p.active !== false;
+      return `
+      <tr data-id="${esc(p.id)}" class="${active ? "" : "row-hidden"}">
         <td><span class="thumb-cell">${productThumb(p)}</span></td>
         <td><b>${esc(p.name)}</b><br><small style="color:var(--ink-soft)">${esc(p.tag || "")}</small></td>
         <td>${CAT_LABELS[p.cat] || esc(p.cat)}</td>
         <td><b>${formatVnd(p.price)}</b>${p.oldPrice ? `<br><small style="text-decoration:line-through;color:var(--ink-soft)">${formatVnd(p.oldPrice)}</small>` : ""}</td>
         <td>${p.featured ? "⭐" : ""}</td>
+        <td>${active
+          ? '<span class="order-status status-xac-nhan">✅ Đang bán</span>'
+          : '<span class="order-status status-moi">🚫 Đã ẩn</span>'}</td>
         <td style="white-space:nowrap">
+          <button class="btn-sm ${active ? "btn-del" : "btn-edit"}" data-toggle="1">${active ? "Ẩn" : "Hiện"}</button>
           <button class="btn-sm btn-edit">Sửa</button>
           <button class="btn-sm btn-del">Xoá</button>
         </td>
-      </tr>`
-    )
+      </tr>`;
+    })
     .join("");
 }
 
@@ -478,6 +484,7 @@ function openProductModal(p) {
     productForm.elements.bag.value = p.bag || "";
     productForm.elements.thumb.value = p.thumb || "cream";
     productForm.elements.featured.checked = !!p.featured;
+    productForm.elements.active.checked = p.active !== false;
     productForm.elements.shortDesc.value = p.shortDesc || "";
     productForm.elements.desc.value = p.desc || "";
     productForm.elements.usp.value = (p.usp || []).join("\n");
@@ -503,6 +510,7 @@ productForm.addEventListener("submit", async (e) => {
     bag: f.bag.value || null,
     thumb: f.thumb.value,
     featured: f.featured.checked,
+    active: f.active.checked,
     images: productImages.get(),
     shortDesc: f.shortDesc.value,
     desc: f.desc.value,
@@ -534,10 +542,25 @@ document.getElementById("product-rows").addEventListener("click", async (e) => {
   const p = products.find((x) => x.id === row.dataset.id);
   if (!p) return;
 
+  if (e.target.dataset.toggle) {
+    const active = p.active !== false;
+    try {
+      await api(`/api/products/${encodeURIComponent(p.id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ active: !active }),
+      });
+      showToast(active ? "Đã ẩn sản phẩm khỏi web" : "Sản phẩm đã hiện lại trên web ✓");
+      await refreshProducts();
+    } catch (err) {
+      if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+    }
+    return;
+  }
+
   if (e.target.classList.contains("btn-edit")) openProductModal(p);
 
   if (e.target.classList.contains("btn-del")) {
-    if (!confirm(`Xoá "${p.name}"?\nSản phẩm sẽ biến mất khỏi web ngay.`)) return;
+    if (!confirm(`Xoá hẳn "${p.name}"?\nKhông hoàn tác được — muốn tạm ẩn thì bấm "Ẩn" thay vì Xoá.`)) return;
     try {
       await api(`/api/products/${encodeURIComponent(p.id)}`, { method: "DELETE" });
       showToast("Đã xoá sản phẩm");
@@ -1695,7 +1718,9 @@ document.getElementById("pass-form").addEventListener("submit", async (e) => {
 
 /* ---------- Nạp dữ liệu ---------- */
 async function refreshProducts() {
-  products = await api("/api/products");
+  // Cần thấy cả sản phẩm đang ẩn để quản lý — trang bán hàng dùng /api/products
+  // (không có ?all=1) nên tự động chỉ thấy sản phẩm đang bật.
+  products = await api("/api/products?all=1");
   renderProducts();
   renderStats();
 }

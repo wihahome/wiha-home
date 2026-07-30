@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=10" />
+  <link rel="stylesheet" href="css/style.css?v=11" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -83,7 +83,7 @@
       <div style="overflow-x:auto">
         <table class="admin-table">
           <thead>
-            <tr><th></th><th>Tên</th><th>Danh mục</th><th>Giá</th><th>Nổi bật</th><th></th></tr>
+            <tr><th></th><th>Tên</th><th>Danh mục</th><th>Giá</th><th>Nổi bật</th><th>Trạng thái</th><th></th></tr>
           </thead>
           <tbody id="product-rows"></tbody>
         </table>
@@ -442,6 +442,10 @@
         <label style="display:flex; align-items:center; gap:8px; margin-top:22px">
           <input type="checkbox" name="featured" style="width:auto; margin:0" /> Hiện ở trang chủ
         </label>
+        <label style="display:flex; align-items:center; gap:8px; margin-top:22px; background:var(--sage-soft); padding:0 12px; border-radius:12px; height:44px">
+          <input type="checkbox" name="active" style="width:auto; margin:0" checked />
+          Đang bán <small style="font-weight:600; color:var(--ink-soft)">(bỏ tick để tạm ẩn — hết hàng)</small>
+        </label>
 
         <div class="span2 upload-box">
           <b>📷 Ảnh sản phẩm <small style="font-weight:600; color:var(--ink-soft)">(tối đa 6 ảnh — ảnh đầu là ảnh bìa)</small></b>
@@ -709,6 +713,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=10"></script>
+  <script src="js/admin.js?v=11"></script>
 </body>
 </html>

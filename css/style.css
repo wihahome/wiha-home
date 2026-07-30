@@ -1376,6 +1376,9 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   vertical-align: middle;
 }
 
+.admin-table tr.row-hidden { opacity: 0.55; }
+.admin-table tr.row-hidden td:nth-child(2) b { text-decoration: line-through; }
+
 .admin-table .thumb-cell {
   width: 44px;
   height: 44px;

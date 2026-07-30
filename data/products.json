@@ -73,7 +73,8 @@
     "bag": null,
     "thumb": "blush",
     "tag": "Đi chơi ngắn",
-    "featured": false
+    "featured": false,
+    "active": true
   },
   {
     "id": "pad-thaydo",
