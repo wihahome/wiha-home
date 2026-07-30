@@ -373,7 +373,7 @@ async function boot() {
   if (hasPerm("khach-hang")) jobs.push(refreshCustomers());
   if (hasPerm("danh-gia")) jobs.push(refreshReviews());
   if (hasPerm("quan-tri")) jobs.push(refreshUsers());
-  if (hasPerm("cai-dat")) jobs.push(refreshTracking(), refreshSlides());
+  if (hasPerm("cai-dat")) jobs.push(refreshTracking(), refreshSlides(), refreshShipping());
   await Promise.allSettled(jobs);
 
   // Mở tab đầu tiên được phép
@@ -386,7 +386,7 @@ function activateTab(tab) {
   document.querySelectorAll("#admin-tabs .chip").forEach((c) =>
     c.classList.toggle("active", c.dataset.tab === tab)
   );
-  ["products", "orders", "blog", "customers", "reviews", "users", "slides", "tracking"].forEach((t) => {
+  ["products", "orders", "blog", "customers", "reviews", "users", "slides", "shipping", "tracking"].forEach((t) => {
     document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
   });
 }
@@ -564,7 +564,11 @@ function renderOrders() {
         <div style="font-size:0.92rem; color:var(--ink-soft)">📍 ${esc(o.address)}${o.note ? ` · 📝 ${esc(o.note)}` : ""}</div>
         <div class="order-items">
           ${o.items.map((it) => `${esc(it.name)} ×${it.qty}`).join(" · ")}
-          — <b style="color:var(--ink)">${formatVnd(o.total)}</b>
+        </div>
+        <div class="order-money">
+          <span>Hàng: <b>${formatVnd(o.subtotal ?? o.total)}</b></span>
+          <span>Ship: <b>${(o.shipFee ?? 0) === 0 ? "miễn phí" : formatVnd(o.shipFee)}</b></span>
+          <span class="order-grand">Tổng: <b>${formatVnd(o.total)}</b></span>
         </div>
         <div class="order-actions">
           <button class="btn-sm btn-edit" data-status="xac-nhan">Xác nhận</button>
@@ -1080,6 +1084,67 @@ document.getElementById("slide-list").addEventListener("click", async (e) => {
   }
 });
 
+/* ================== PHÍ GIAO HÀNG ================== */
+const shippingForm = document.getElementById("shipping-form");
+
+function renderShipPreview() {
+  const fee = Number(shippingForm.elements.fee.value) || 0;
+  const freeFrom = Number(shippingForm.elements.freeFrom.value) || 0;
+  const box = document.getElementById("ship-preview");
+
+  if (fee <= 0) {
+    box.innerHTML = "🎉 <b>Mọi đơn đều miễn phí giao hàng.</b><br>Trang chủ sẽ hiện: “Freeship mọi đơn”.";
+    return;
+  }
+  if (freeFrom <= 0) {
+    box.innerHTML =
+      `🚚 <b>Mọi đơn đều cộng ${formatVnd(fee)} phí giao hàng</b> (không có ngưỡng miễn phí).<br>` +
+      `Trang chủ sẽ hiện: “Phí giao ${Math.round(fee / 1000)}k”.`;
+    return;
+  }
+  box.innerHTML =
+    `🚚 Đơn <b>dưới ${formatVnd(freeFrom)}</b> → cộng thêm <b>${formatVnd(fee)}</b><br>` +
+    `🎁 Đơn <b>từ ${formatVnd(freeFrom)}</b> → <b>miễn phí giao hàng</b><br>` +
+    `<span style="color:var(--ink-soft)">Giỏ hàng còn nhắc khách “mua thêm X nữa là được miễn phí ship”.</span>`;
+}
+
+function renderShipping(cfg) {
+  const f = shippingForm.elements;
+  f.fee.value = cfg.fee ?? 30000;
+  f.freeFrom.value = cfg.freeFrom ?? 399000;
+  f.note.value = cfg.note || "";
+  renderShipPreview();
+}
+
+["fee", "freeFrom"].forEach((name) =>
+  shippingForm.elements[name].addEventListener("input", renderShipPreview)
+);
+
+shippingForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = shippingForm.elements;
+  const btn = shippingForm.querySelector('button[type="submit"]');
+  btn.disabled = true;
+  btn.textContent = "Đang lưu…";
+  try {
+    const saved = await api("/api/shipping", {
+      method: "PUT",
+      body: JSON.stringify({
+        fee: Number(f.fee.value) || 0,
+        freeFrom: Number(f.freeFrom.value) || 0,
+        note: f.note.value,
+      }),
+    });
+    renderShipping(saved);
+    showToast("Đã lưu — phí ship áp dụng ngay cho đơn mới ✓");
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Lưu phí giao hàng";
+  }
+});
+
 /* ================== CÀI ĐẶT & PIXEL ================== */
 const trackingForm = document.getElementById("tracking-form");
 
@@ -1195,6 +1260,10 @@ async function refreshReviews() {
 async function refreshSlides() {
   slides = await api("/api/slides?all=1");
   renderSlides();
+}
+
+async function refreshShipping() {
+  renderShipping(await api("/api/shipping"));
 }
 
 async function refreshTracking() {

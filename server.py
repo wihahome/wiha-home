@@ -527,6 +527,62 @@ def delete_product(pid: str, x_auth_token: str | None = Header(None)):
     return {"ok": True}
 
 
+# ---------------- Phí vận chuyển (đọc: công khai, sửa: cai-dat) ----------------
+
+SHIPPING_DEFAULT = {
+    "fee": 30000,       # Phí giao hàng khi chưa đạt ngưỡng (0 = luôn miễn phí)
+    "freeFrom": 399000,  # Đơn từ mức này được miễn phí (0 = không có ngưỡng)
+    "note": "",
+}
+
+
+def shipping_config() -> dict:
+    return {**SHIPPING_DEFAULT, **(storage.read("shipping", {}) or {})}
+
+
+def calc_ship_fee(subtotal: int, cfg: dict | None = None) -> int:
+    """Tính phí ship theo tạm tính. Đây là nơi duy nhất quyết định phí,
+    dùng cho cả giỏ hàng và lúc chốt đơn nên hai bên luôn khớp."""
+    cfg = cfg or shipping_config()
+    fee = int(cfg.get("fee") or 0)
+    free_from = int(cfg.get("freeFrom") or 0)
+    if fee <= 0:
+        return 0
+    if free_from > 0 and subtotal >= free_from:
+        return 0
+    return fee
+
+
+@app.get("/api/shipping")
+def get_shipping():
+    return shipping_config()
+
+
+@app.put("/api/shipping")
+def update_shipping(body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "cai-dat")
+
+    def money(key):
+        raw = body.get(key)
+        try:
+            v = int(raw or 0)
+        except (TypeError, ValueError):
+            raise HTTPException(400, f"Ô '{key}' phải là số")
+        if v < 0:
+            raise HTTPException(400, "Số tiền không được âm")
+        if v > 100_000_000:
+            raise HTTPException(400, "Số tiền lớn quá, kiểm tra lại nhé")
+        return v
+
+    cfg = {
+        "fee": money("fee"),
+        "freeFrom": money("freeFrom"),
+        "note": (body.get("note") or "").strip()[:200],
+    }
+    storage.write("shipping", cfg)
+    return cfg
+
+
 # ---------------- Đơn hàng (tạo: công khai, xem/sửa: don-hang) ----------------
 
 @app.post("/api/orders")
@@ -542,16 +598,19 @@ def create_order(body: dict = Body(...)):
 
     # Tính lại tiền theo giá trên server, không tin giá client gửi lên
     products = {p["id"]: p for p in storage.read("products", [])}
-    clean_items, total = [], 0
+    clean_items, subtotal = [], 0
     for it in items:
         p = products.get(it.get("id"))
         qty = max(1, int(it.get("qty") or 1))
         if not p:
             continue
         clean_items.append({"id": p["id"], "name": p["name"], "price": p["price"], "qty": qty})
-        total += p["price"] * qty
+        subtotal += p["price"] * qty
     if not clean_items:
         raise HTTPException(400, "Không có sản phẩm hợp lệ trong giỏ")
+
+    ship_fee = calc_ship_fee(subtotal)
+    total = subtotal + ship_fee
 
     orders = storage.read("orders", [])
     order = {
@@ -562,12 +621,14 @@ def create_order(body: dict = Body(...)):
         "address": address,
         "note": (body.get("note") or "").strip(),
         "items": clean_items,
+        "subtotal": subtotal,
+        "shipFee": ship_fee,
         "total": total,
         "status": "moi",
     }
     orders.append(order)
     storage.write("orders", orders)
-    return {"ok": True, "id": order["id"], "total": total}
+    return {"ok": True, "id": order["id"], "subtotal": subtotal, "shipFee": ship_fee, "total": total}
 
 
 @app.get("/api/orders")

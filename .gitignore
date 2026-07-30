@@ -9,6 +9,7 @@ data/meta.json
 data/reviews.json
 data/slides.json
 data/tracking.json
+data/shipping.json
 
 __pycache__/
 *.pyc

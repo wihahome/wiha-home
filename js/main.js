@@ -243,13 +243,92 @@ async function loadSlides() {
   play();
 }
 
+/* ---------- Phí vận chuyển ---------- */
+// Mặc định dùng tạm trong lúc chờ tải cấu hình từ server
+let shipCfg = { fee: 30000, freeFrom: 399000, note: "" };
+
+function shipFeeFor(subtotal) {
+  const fee = Number(shipCfg.fee) || 0;
+  const freeFrom = Number(shipCfg.freeFrom) || 0;
+  if (fee <= 0) return 0;
+  if (freeFrom > 0 && subtotal >= freeFrom) return 0;
+  return fee;
+}
+
+/** 399000 -> "399k" · 1290000 -> "1,29tr" — dùng cho dòng cam kết ở trang chủ */
+function formatShort(n) {
+  if (n >= 1_000_000) return (n / 1_000_000).toFixed(2).replace(/\.?0+$/, "").replace(".", ",") + "tr";
+  if (n >= 1000) return Math.round(n / 1000) + "k";
+  return String(n);
+}
+
+async function loadShipping() {
+  try {
+    shipCfg = { ...shipCfg, ...(await (await fetch("/api/shipping")).json()) };
+  } catch {
+    /* Giữ mặc định, giỏ hàng vẫn chạy */
+  }
+
+  // Cập nhật dòng cam kết "Freeship từ …" ở trang chủ cho khớp cấu hình
+  const uspFree = document.getElementById("usp-freeship");
+  if (uspFree) {
+    const fee = Number(shipCfg.fee) || 0;
+    const freeFrom = Number(shipCfg.freeFrom) || 0;
+    if (fee <= 0) {
+      uspFree.innerHTML = "<b>Freeship mọi đơn</b><small>Giao nhanh toàn quốc</small>";
+    } else if (freeFrom > 0) {
+      uspFree.innerHTML = `<b>Freeship từ ${formatShort(freeFrom)}</b><small>Giao nhanh toàn quốc</small>`;
+    } else {
+      uspFree.innerHTML = `<b>Phí giao ${formatShort(fee)}</b><small>Giao nhanh toàn quốc</small>`;
+    }
+  }
+
+  renderCart();
+}
+
 /* ---------- Giỏ hàng ---------- */
 const cartItemsEl = document.getElementById("cart-items");
 const cartTotalEl = document.getElementById("cart-total");
+const cartShipEl = document.getElementById("cart-ship");
+const cartGrandEl = document.getElementById("cart-grand");
+const freeshipHintEl = document.getElementById("freeship-hint");
 const cartCountEl = document.getElementById("cart-count");
 
 function cartTotal() {
   return readCart().reduce((s, it) => s + it.price * it.qty, 0);
+}
+
+/** Cập nhật 3 dòng tiền + lời nhắc mua thêm để được freeship. */
+function renderMoneyLines(subtotal, empty) {
+  cartTotalEl.textContent = formatVnd(subtotal);
+
+  if (empty) {
+    if (cartShipEl) cartShipEl.textContent = "—";
+    if (cartGrandEl) cartGrandEl.textContent = "0đ";
+    if (freeshipHintEl) freeshipHintEl.classList.add("hidden");
+    return;
+  }
+
+  const ship = shipFeeFor(subtotal);
+
+  if (cartShipEl) {
+    cartShipEl.innerHTML = ship === 0
+      ? '<span class="free-ship">Miễn phí 🎉</span>'
+      : formatVnd(ship);
+  }
+  if (cartGrandEl) cartGrandEl.textContent = formatVnd(subtotal + ship);
+
+  // Còn thiếu bao nhiêu nữa thì được miễn phí ship
+  if (freeshipHintEl) {
+    const freeFrom = Number(shipCfg.freeFrom) || 0;
+    const thieu = freeFrom - subtotal;
+    if (ship > 0 && freeFrom > 0 && thieu > 0) {
+      freeshipHintEl.innerHTML = `🚚 Mua thêm <b>${formatVnd(thieu)}</b> nữa là được <b>miễn phí giao hàng</b>!`;
+      freeshipHintEl.classList.remove("hidden");
+    } else {
+      freeshipHintEl.classList.add("hidden");
+    }
+  }
 }
 
 function renderCart() {
@@ -260,7 +339,7 @@ function renderCart() {
   if (cart.length === 0) {
     cartItemsEl.innerHTML =
       '<div class="cart-empty"><div class="big">🧺</div>Giỏ còn trống —<br>mẹ chọn món đầu tiên cho bé nhé!</div>';
-    cartTotalEl.textContent = "0đ";
+    renderMoneyLines(0, true);
     return;
   }
 
@@ -282,7 +361,7 @@ function renderCart() {
     )
     .join("");
 
-  cartTotalEl.textContent = formatVnd(cartTotal());
+  renderMoneyLines(cartTotal(), false);
 }
 
 function addToCart(item) {
@@ -377,7 +456,11 @@ function buildCheckoutModal() {
         <label>Số điện thoại *<input name="phone" required placeholder="09xx xxx xxx" pattern="[0-9 +().-]{8,15}" /></label>
         <label>Địa chỉ nhận hàng *<input name="address" required placeholder="Số nhà, đường, phường, tỉnh/thành" /></label>
         <label>Ghi chú<textarea name="note" rows="2" placeholder="VD: Giao giờ hành chính"></textarea></label>
-        <div class="modal-total">Tạm tính: <b id="modal-total"></b></div>
+        <div class="modal-money">
+          <div class="cart-line"><span>Tạm tính</span><span id="modal-sub"></span></div>
+          <div class="cart-line"><span>Phí giao hàng</span><span id="modal-ship"></span></div>
+          <div class="cart-total" style="margin:6px 0 0"><span>Tổng cộng</span><span id="modal-total"></span></div>
+        </div>
         <button type="submit" class="btn btn-primary" style="width:100%">Xác nhận đặt hàng</button>
         <div class="cart-note">Nhận hàng kiểm tra rồi mới thanh toán (COD).</div>
       </form>
@@ -431,7 +514,12 @@ document.getElementById("checkout-btn").addEventListener("click", () => {
     showToast("Giỏ đang trống, mẹ chọn món trước nhé 🧺");
     return;
   }
-  document.getElementById("modal-total").textContent = formatVnd(cartTotal());
+  const sub = cartTotal();
+  const ship = shipFeeFor(sub);
+  document.getElementById("modal-sub").textContent = formatVnd(sub);
+  document.getElementById("modal-ship").innerHTML =
+    ship === 0 ? '<span class="free-ship">Miễn phí 🎉</span>' : formatVnd(ship);
+  document.getElementById("modal-total").textContent = formatVnd(sub + ship);
   checkoutModal.classList.add("open");
 });
 
@@ -466,5 +554,6 @@ document.getElementById("menu-toggle").addEventListener("click", () => {
 
 /* ---------- Khởi tạo ---------- */
 renderCart();
+loadShipping();
 loadProducts();
 loadSlides();

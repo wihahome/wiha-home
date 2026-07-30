@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=4" />
+  <link rel="stylesheet" href="css/style.css?v=5" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -68,6 +68,7 @@
       <button class="chip hidden" data-tab="reviews" data-perm="danh-gia">⭐ Đánh giá</button>
       <button class="chip hidden" data-tab="users" data-perm="quan-tri">👥 Tài khoản</button>
       <button class="chip hidden" data-tab="slides" data-perm="cai-dat">🖼️ Banner trang chủ</button>
+      <button class="chip hidden" data-tab="shipping" data-perm="cai-dat">🚚 Phí giao hàng</button>
       <button class="chip hidden" data-tab="tracking" data-perm="cai-dat">⚙️ Cài đặt &amp; Pixel</button>
     </div>
 
@@ -172,6 +173,36 @@
         (không ảnh thì lấy nền pastel 3 mảng). Dùng nút ↑ ↓ để đổi thứ tự — slide trên cùng hiện trước.
       </p>
       <div id="slide-list"></div>
+    </div>
+
+    <!-- Tab phí giao hàng -->
+    <div class="admin-panel hidden" id="tab-shipping">
+      <h3 style="margin-bottom:6px">Phí giao hàng &amp; ngưỡng miễn phí</h3>
+      <p style="color:var(--ink-soft); font-size:0.93rem; margin-bottom:20px">
+        Phí ship được tính <b>tự động</b> khi khách đặt hàng. Dòng cam kết
+        “Freeship từ …” ở trang chủ cũng tự đổi theo con số bạn điền ở đây.
+      </p>
+
+      <form class="admin-form" id="shipping-form">
+        <label>🚚 Phí giao hàng (đ)
+          <input name="fee" type="number" min="0" step="1000" placeholder="VD: 30000" />
+          <small class="field-hint">Điền <b>0</b> nếu muốn miễn phí ship cho mọi đơn</small>
+        </label>
+
+        <label>🎁 Miễn phí từ (đ)
+          <input name="freeFrom" type="number" min="0" step="1000" placeholder="VD: 399000" />
+          <small class="field-hint">Đơn từ mức này trở lên được miễn phí. Điền <b>0</b> nếu luôn thu phí</small>
+        </label>
+
+        <label class="span2">Ghi chú nội bộ
+          <input name="note" maxlength="200" placeholder="VD: Khu vực ngoại thành cộng thêm 15k, gọi khách xác nhận" />
+          <small class="field-hint">Chỉ bạn và nhân viên thấy — không hiện cho khách</small>
+        </label>
+
+        <div class="span2" id="ship-preview" style="background:var(--sage-soft); border-radius:14px; padding:14px 18px; font-size:0.92rem; line-height:1.7"></div>
+
+        <button type="submit" class="btn btn-primary span2">Lưu phí giao hàng</button>
+      </form>
     </div>
 
     <!-- Tab cài đặt & pixel -->
@@ -458,6 +489,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=4"></script>
+  <script src="js/admin.js?v=5"></script>
 </body>
 </html>
