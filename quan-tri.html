@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=8" />
+  <link rel="stylesheet" href="css/style.css?v=9" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -70,6 +70,7 @@
       <button class="chip hidden" data-tab="slides" data-perm="cai-dat">🖼️ Banner trang chủ</button>
       <button class="chip hidden" data-tab="shipping" data-perm="cai-dat">🚚 Phí giao hàng</button>
       <button class="chip hidden" data-tab="ai" data-perm="cai-dat">🤖 AI viết bài</button>
+      <button class="chip hidden" data-tab="social" data-perm="cai-dat">📣 Mạng xã hội</button>
       <button class="chip hidden" data-tab="tracking" data-perm="cai-dat">⚙️ Cài đặt &amp; Pixel</button>
     </div>
 
@@ -274,6 +275,70 @@
         </div>
 
         <button type="submit" class="btn btn-primary span2">Lưu cài đặt AI</button>
+      </form>
+    </div>
+
+    <!-- Tab mạng xã hội -->
+    <div class="admin-panel hidden" id="tab-social">
+      <h3 style="margin-bottom:6px">Đăng bài lên mạng xã hội</h3>
+      <p style="color:var(--ink-soft); font-size:0.93rem; margin-bottom:20px">
+        Khai kết nối ở đây. Sau đó trong tab <b>📝 Blog</b>, mỗi bài <b>đã đăng</b> sẽ có nút
+        <b>📣 Chia sẻ</b> để đẩy lên Facebook / Instagram / Threads.
+      </p>
+
+      <form class="admin-form" id="social-form">
+        <label class="span2">🌐 Địa chỉ web của shop <span style="color:var(--accent-dark)">*</span>
+          <input name="siteUrl" placeholder="https://test.wihahome.click" />
+          <small class="field-hint">Bắt buộc — dùng để tạo link bài viết và link ảnh khi đăng</small>
+        </label>
+
+        <fieldset class="span2 ai-box">
+          <legend>📘 Facebook Page &amp; 📸 Instagram</legend>
+          <div class="ai-models">
+            <label>Facebook Page ID<input name="fbPageId" placeholder="Dãy số" /></label>
+            <label>Instagram User ID<input name="igUserId" placeholder="Dãy số (để trống nếu không dùng IG)" /></label>
+          </div>
+          <label style="margin-top:10px">Page Access Token <small style="font-weight:600; color:var(--ink-soft)">(dùng chung cho FB và IG)</small>
+            <input name="fbToken" type="password" autocomplete="off" placeholder="EAA..." />
+            <small class="field-hint" id="fb-status"></small>
+          </label>
+          <div class="ai-actions">
+            <button type="button" class="btn-sm btn-del" data-clear-social="fb">Xoá token</button>
+            <a class="btn-sm btn-edit" style="text-decoration:none" href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noopener">Lấy token ↗</a>
+          </div>
+          <p class="field-hint" style="margin-top:10px">
+            Instagram bắt buộc bài phải có <b>ảnh bìa</b>, và IG không cho link bấm được trong
+            caption — link bài sẽ nằm dạng chữ.
+          </p>
+        </fieldset>
+
+        <fieldset class="span2 ai-box">
+          <legend>🧵 Threads</legend>
+          <div class="ai-models">
+            <label>Threads User ID<input name="threadsUserId" placeholder="Dãy số" /></label>
+            <label>Threads Access Token
+              <input name="threadsToken" type="password" autocomplete="off" placeholder="THQ..." />
+            </label>
+          </div>
+          <small class="field-hint" id="threads-status"></small>
+          <div class="ai-actions">
+            <button type="button" class="btn-sm btn-del" data-clear-social="threads">Xoá token</button>
+            <a class="btn-sm btn-edit" style="text-decoration:none" href="https://developers.facebook.com/docs/threads" target="_blank" rel="noopener">Hướng dẫn ↗</a>
+          </div>
+        </fieldset>
+
+        <label class="span2">#️⃣ Hashtag gắn kèm mọi bài
+          <input name="hashtags" maxlength="300" placeholder="#wihahome #tuibimsua #mevabe" />
+        </label>
+
+        <div class="span2 warn-box">
+          🔒 Token lưu trên server, không gửi về trình duyệt.<br>
+          📣 <b>Không có đăng tự động</b> — bài chỉ lên mạng xã hội khi bạn bấm nút Chia sẻ.<br>
+          🎵 <b>TikTok và Zalo</b> chưa đăng tự động được (TikTok cần audit và chỉ nhận video).
+          Với 2 nền tảng này, dùng nút <b>Sao chép nội dung</b> rồi dán tay.
+        </div>
+
+        <button type="submit" class="btn btn-primary span2">Lưu kết nối</button>
       </form>
     </div>
 
@@ -489,6 +554,13 @@
           </select>
         </div>
 
+        <div class="ai-panel-row" style="margin-top:0">
+          <input id="ai-theme" placeholder="💡 Muốn gợi ý theo hướng nào? (để trống cũng được)" />
+          <button type="button" class="btn btn-outline" id="ai-ideas-btn">Gợi ý chủ đề</button>
+        </div>
+
+        <div id="ai-ideas-list" class="ai-ideas hidden"></div>
+
         <input id="ai-topic" placeholder="Chủ đề bài viết — VD: cách chọn túi bỉm sữa cho mẹ đi làm lại" />
 
         <div class="ai-panel-row">
@@ -547,6 +619,45 @@
     </div>
   </div>
 
+  <!-- ====== Modal chia sẻ mạng xã hội ====== -->
+  <div class="modal-overlay" id="share-modal">
+    <div class="modal" style="width:min(560px,100%)">
+      <div class="modal-head">
+        <h3>📣 Chia sẻ bài viết</h3>
+        <button class="cart-close modal-close-btn" data-modal="share-modal" aria-label="Đóng">✕</button>
+      </div>
+
+      <div class="admin-form">
+        <div class="span2" id="share-post-info" style="background:var(--cream); border-radius:14px; padding:12px 16px; font-size:0.93rem"></div>
+
+        <div class="span2">
+          <b style="font-size:0.92rem">Đăng lên đâu?</b>
+          <div class="share-picks">
+            <label><input type="checkbox" value="facebook" checked /> 📘 Facebook Page</label>
+            <label><input type="checkbox" value="instagram" /> 📸 Instagram</label>
+            <label><input type="checkbox" value="threads" /> 🧵 Threads</label>
+          </div>
+        </div>
+
+        <label class="span2">Nội dung đăng
+          <textarea id="share-caption" rows="6"></textarea>
+          <small class="field-hint">Sửa thoải mái. Hashtag trong tab 📣 Mạng xã hội sẽ tự thêm vào cuối.</small>
+        </label>
+
+        <div class="span2" id="share-result"></div>
+
+        <div class="span2" style="display:flex; gap:10px; flex-wrap:wrap">
+          <button type="button" class="btn btn-primary" id="share-go" style="flex:1; min-width:160px">Đăng ngay</button>
+          <button type="button" class="btn btn-sage" id="share-copy">📋 Sao chép nội dung</button>
+        </div>
+
+        <p class="span2 field-hint">
+          Dùng nút <b>Sao chép nội dung</b> khi muốn dán tay lên TikTok, Zalo hoặc nhóm Facebook.
+        </p>
+      </div>
+    </div>
+  </div>
+
   <!-- ====== Modal tài khoản ====== -->
   <div class="modal-overlay" id="user-modal">
     <div class="modal" style="width:min(520px,100%)">
@@ -591,6 +702,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=8"></script>
+  <script src="js/admin.js?v=9"></script>
 </body>
 </html>

@@ -1269,6 +1269,65 @@ def ai_write(body: dict = Body(...), x_auth_token: str | None = Header(None)):
     return {"ok": True, "provider": provider, "title": title[:200], "content": content}
 
 
+@app.post("/api/ai/ideas")
+def ai_ideas(body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    """Gợi ý danh sách chủ đề bài viết để chủ shop chọn."""
+    require_perm(x_auth_token, "blog")
+    cfg = ai_settings()
+    provider = pick_provider(body.get("provider"), cfg)
+
+    try:
+        count = max(3, min(10, int(body.get("count") or 6)))
+    except (TypeError, ValueError):
+        count = 6
+
+    theme = (body.get("theme") or "").strip()[:300]
+
+    # Cho AI biết shop đang bán gì để gợi ý sát thực tế
+    products = storage.read("products", [])
+    ten_sp = ", ".join(p["name"] for p in products[:15]) or "túi bỉm sữa, đồ sơ sinh"
+
+    # Tránh gợi ý lại chủ đề đã viết
+    da_viet = " | ".join(p["title"] for p in storage.read("posts", [])[-20:]) or "(chưa có bài nào)"
+
+    system = (
+        "Bạn là người lên kế hoạch nội dung cho WIHA HOME — shop túi bỉm sữa và đồ cho bé "
+        "tại Việt Nam. Nhiệm vụ: gợi ý chủ đề bài blog hữu ích, mẹ Việt thật sự tìm kiếm.\n\n"
+        f"Sản phẩm shop đang bán: {ten_sp}\n"
+        f"Bài đã viết (ĐỪNG gợi ý lại): {da_viet}\n\n"
+        "Nguyên tắc: chủ đề thực tế, giải quyết vấn đề cụ thể của mẹ; không sáo rỗng; "
+        "không hứa hẹn y tế.\n\n"
+        'Trả về ĐÚNG JSON: {"ideas":[{"title":"tiêu đề bài","angle":"một câu nói bài này '
+        'giúp mẹ điều gì","keywords":"3-5 từ khoá mẹ hay tìm, cách nhau bằng dấu phẩy"}]}'
+    )
+    user = (
+        f"Gợi ý {count} chủ đề."
+        + (f" Tập trung vào hướng: {theme}" if theme else "")
+    )
+
+    raw = ai_text(provider, cfg, system, user)
+
+    ideas = []
+    try:
+        cleaned = re.sub(r"^\s*```(?:json)?|```\s*$", "", raw.strip())
+        parsed = json.loads(cleaned)
+        for it in (parsed.get("ideas") or [])[:count]:
+            title = (it.get("title") or "").strip()
+            if title:
+                ideas.append({
+                    "title": title[:200],
+                    "angle": (it.get("angle") or "").strip()[:300],
+                    "keywords": (it.get("keywords") or "").strip()[:200],
+                })
+    except (json.JSONDecodeError, AttributeError, TypeError):
+        pass
+
+    if not ideas:
+        raise HTTPException(400, "AI không trả về gợi ý đọc được, thử lại nhé")
+
+    return {"ok": True, "provider": provider, "ideas": ideas}
+
+
 @app.post("/api/ai/image")
 def ai_image_endpoint(body: dict = Body(...), x_auth_token: str | None = Header(None)):
     require_perm(x_auth_token, "blog")
@@ -1289,6 +1348,219 @@ def ai_image_endpoint(body: dict = Body(...), x_auth_token: str | None = Header(
     landscape = body.get("shape", "landscape") != "square"
     saved = save_ai_image(*ai_image(provider, cfg, prompt + style, landscape))
     return {"ok": True, "provider": provider, **saved}
+
+
+# ============================================================================
+#  ĐĂNG LÊN MẠNG XÃ HỘI
+#  Chỉ đăng khi người dùng bấm nút — KHÔNG có đăng tự động ngầm.
+# ============================================================================
+
+GRAPH = "https://graph.facebook.com/v21.0"
+THREADS_API = "https://graph.threads.net/v1.0"
+
+SOCIAL_DEFAULT = {
+    "siteUrl": "",          # VD: https://test.wihahome.click — để tạo link bài viết
+    "fbPageId": "",
+    "fbToken": "",          # Page Access Token, dùng cho cả Facebook và Instagram
+    "igUserId": "",
+    "threadsUserId": "",
+    "threadsToken": "",
+    "hashtags": "#wihahome #tuibimsua #mevabe",
+}
+
+
+def social_settings() -> dict:
+    return {**SOCIAL_DEFAULT, **(storage.read("social", {}) or {})}
+
+
+def public_social_settings() -> dict:
+    cfg = social_settings()
+    return {
+        "siteUrl": cfg["siteUrl"],
+        "fbPageId": cfg["fbPageId"],
+        "igUserId": cfg["igUserId"],
+        "threadsUserId": cfg["threadsUserId"],
+        "hashtags": cfg["hashtags"],
+        "hasFbToken": bool(cfg["fbToken"]),
+        "hasThreadsToken": bool(cfg["threadsToken"]),
+    }
+
+
+def http_post_form(url: str, params: dict, timeout: int = 45) -> dict:
+    """Graph API và Threads API nhận tham số dạng form."""
+    import urllib.parse
+    body = urllib.parse.urlencode({k: v for k, v in params.items() if v not in (None, "")}).encode()
+    req = urllib.request.Request(
+        url, data=body, method="POST",
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as res:
+            return json.loads(res.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode("utf-8", "replace")[:400]
+        try:
+            msg = (json.loads(detail).get("error") or {}).get("message") or detail
+        except (json.JSONDecodeError, AttributeError):
+            msg = detail
+        raise HTTPException(400, str(msg)[:250])
+    except urllib.error.URLError as e:
+        raise HTTPException(400, f"Không kết nối được: {e.reason}")
+    except TimeoutError:
+        raise HTTPException(400, "Mạng xã hội phản hồi quá lâu")
+
+
+@app.get("/api/social/settings")
+def get_social_settings(x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "cai-dat")
+    return public_social_settings()
+
+
+@app.put("/api/social/settings")
+def update_social_settings(body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "cai-dat")
+    cfg = social_settings()
+
+    site = (body.get("siteUrl") or "").strip().rstrip("/")
+    if site and not re.match(r"^https://[\w.-]+", site):
+        raise HTTPException(400, "Địa chỉ web phải bắt đầu bằng https://")
+    cfg["siteUrl"] = site[:200]
+
+    for field in ("fbPageId", "igUserId", "threadsUserId"):
+        v = (body.get(field) or "").strip()
+        if v and not re.fullmatch(r"\d{5,25}", v):
+            raise HTTPException(400, f"'{field}' phải là dãy chữ số (ID lấy từ nền tảng)")
+        cfg[field] = v
+
+    cfg["hashtags"] = (body.get("hashtags") or "").strip()[:300]
+
+    # Token để trống = giữ token cũ
+    for field, clear in (("fbToken", "clearFb"), ("threadsToken", "clearThreads")):
+        if body.get(clear):
+            cfg[field] = ""
+        else:
+            new = (body.get(field) or "").strip()
+            if new:
+                cfg[field] = new[:500]
+
+    storage.write("social", cfg)
+    return public_social_settings()
+
+
+def post_to_facebook(cfg: dict, message: str, link: str) -> str:
+    if not (cfg["fbPageId"] and cfg["fbToken"]):
+        raise HTTPException(400, "Chưa khai Page ID và Token của Facebook")
+    res = http_post_form(f"{GRAPH}/{cfg['fbPageId']}/feed", {
+        "message": message,
+        "link": link or None,
+        "access_token": cfg["fbToken"],
+    })
+    return res.get("id", "")
+
+
+def post_to_instagram(cfg: dict, caption: str, image_url: str) -> str:
+    if not (cfg["igUserId"] and cfg["fbToken"]):
+        raise HTTPException(400, "Chưa khai IG User ID và Token của Facebook")
+    if not image_url:
+        raise HTTPException(400, "Instagram bắt buộc phải có ảnh — bài này chưa có ảnh bìa")
+
+    created = http_post_form(f"{GRAPH}/{cfg['igUserId']}/media", {
+        "image_url": image_url,
+        "caption": caption,
+        "access_token": cfg["fbToken"],
+    })
+    cid = created.get("id")
+    if not cid:
+        raise HTTPException(400, "Instagram không tạo được bài nháp")
+
+    published = http_post_form(f"{GRAPH}/{cfg['igUserId']}/media_publish", {
+        "creation_id": cid,
+        "access_token": cfg["fbToken"],
+    })
+    return published.get("id", "")
+
+
+def post_to_threads(cfg: dict, text: str) -> str:
+    if not (cfg["threadsUserId"] and cfg["threadsToken"]):
+        raise HTTPException(400, "Chưa khai Threads User ID và Token")
+
+    created = http_post_form(f"{THREADS_API}/{cfg['threadsUserId']}/threads", {
+        "media_type": "TEXT",
+        "text": text,
+        "access_token": cfg["threadsToken"],
+    })
+    cid = created.get("id")
+    if not cid:
+        raise HTTPException(400, "Threads không tạo được bài nháp")
+
+    published = http_post_form(f"{THREADS_API}/{cfg['threadsUserId']}/threads_publish", {
+        "creation_id": cid,
+        "access_token": cfg["threadsToken"],
+    })
+    return published.get("id", "")
+
+
+@app.post("/api/social/publish")
+def social_publish(body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "blog")
+    cfg = social_settings()
+
+    pid = (body.get("postId") or "").strip()
+    posts = storage.read("posts", [])
+    post = next((p for p in posts if p["id"] == pid), None)
+    if not post:
+        raise HTTPException(404, "Không tìm thấy bài viết")
+    if post["status"] != "published":
+        raise HTTPException(400, "Đăng bài lên web trước đã — bài đang ở trạng thái nháp")
+
+    platforms = [p for p in (body.get("platforms") or []) if p in ("facebook", "instagram", "threads")]
+    if not platforms:
+        raise HTTPException(400, "Chọn ít nhất một nơi để đăng")
+
+    if not cfg["siteUrl"]:
+        raise HTTPException(400, "Chưa khai địa chỉ web trong tab 📣 Mạng xã hội (cần để tạo link bài viết)")
+
+    link = f"{cfg['siteUrl']}/bai-viet.html?id={pid}"
+    image_url = f"{cfg['siteUrl']}{post['cover']}" if post.get("cover") else ""
+
+    caption = (body.get("caption") or "").strip()
+    if not caption:
+        # Không tự soạn thì lấy tiêu đề + đoạn đầu bài
+        dau = post["content"].split("\n\n")[0].strip()
+        caption = f"{post['title']}\n\n{dau}"
+    caption = caption[:2000]
+    if cfg["hashtags"]:
+        caption = f"{caption}\n\n{cfg['hashtags']}"
+
+    results = []
+    for platform in platforms:
+        try:
+            if platform == "facebook":
+                pid_out = post_to_facebook(cfg, f"{caption}", link)
+            elif platform == "instagram":
+                # Instagram không cho link bấm được trong caption, ghi rõ cho khách
+                pid_out = post_to_instagram(cfg, f"{caption}\n\nĐọc bài đầy đủ: {link}", image_url)
+            else:
+                pid_out = post_to_threads(cfg, f"{caption}\n\n{link}")
+            results.append({"platform": platform, "ok": True, "id": pid_out})
+        except HTTPException as e:
+            results.append({"platform": platform, "ok": False, "error": e.detail})
+
+    # Ghi lại lần đăng để quản trị biết bài nào đã lên đâu
+    log = post.get("social") or {}
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    for r in results:
+        log[r["platform"]] = {
+            "ok": r["ok"],
+            "at": now,
+            **({"id": r["id"]} if r["ok"] else {"error": r["error"]}),
+        }
+    for p in posts:
+        if p["id"] == pid:
+            p["social"] = log
+    storage.write("posts", posts)
+
+    return {"ok": any(r["ok"] for r in results), "results": results, "link": link}
 
 
 # ---------------- Blog (đọc bài đã đăng: công khai, viết: blog) ----------------
@@ -1368,6 +1640,80 @@ def delete_post(pid: str, x_auth_token: str | None = Header(None)):
         raise HTTPException(404, "Không tìm thấy bài viết")
     storage.write("posts", remaining)
     return {"ok": True}
+
+
+# ============================================================================
+#  Thẻ xem trước khi chia sẻ (Open Graph)
+#  Trang blog và trang sản phẩm dựng bằng JS nên robot của Facebook/Zalo không
+#  đọc được nội dung. Ở đây chèn sẵn thẻ meta vào HTML để link chia sẻ có
+#  tiêu đề, mô tả và ảnh đúng.
+# ============================================================================
+
+def og_escape(s: str) -> str:
+    return (str(s or "").replace("&", "&amp;").replace('"', "&quot;")
+            .replace("<", "&lt;").replace(">", "&gt;"))
+
+
+def with_og_tags(filename: str, title: str, desc: str, image: str, url: str) -> Response:
+    html = (ROOT / filename).read_text(encoding="utf-8")
+    site = social_settings()["siteUrl"]
+    abs_image = f"{site}{image}" if image and image.startswith("/") and site else image
+
+    tags = (
+        f'<meta property="og:type" content="article" />\n'
+        f'<meta property="og:title" content="{og_escape(title)}" />\n'
+        f'<meta property="og:description" content="{og_escape(desc)}" />\n'
+        f'<meta property="og:site_name" content="WIHA HOME" />\n'
+        f'<meta name="twitter:card" content="summary_large_image" />\n'
+    )
+    if abs_image:
+        tags += f'<meta property="og:image" content="{og_escape(abs_image)}" />\n'
+    if site and url:
+        tags += f'<meta property="og:url" content="{og_escape(site + url)}" />\n'
+
+    # Đổi luôn <title> để tab và link chia sẻ hiện đúng tên
+    html = re.sub(r"<title>.*?</title>", f"<title>{og_escape(title)}</title>", html, count=1, flags=re.S)
+    html = html.replace("</head>", tags + "</head>", 1)
+    return Response(content=html, media_type="text/html; charset=utf-8")
+
+
+@app.get("/bai-viet.html")
+def blog_page(id: str = ""):
+    post = next(
+        (p for p in storage.read("posts", []) if p["id"] == id and p["status"] == "published"),
+        None,
+    )
+    if not post:
+        return Response(
+            content=(ROOT / "bai-viet.html").read_text(encoding="utf-8"),
+            media_type="text/html; charset=utf-8",
+        )
+    tom_tat = " ".join(post["content"].split())[:200]
+    return with_og_tags(
+        "bai-viet.html",
+        f"{post['title']} — WIHA HOME",
+        tom_tat,
+        post.get("cover") or "",
+        f"/bai-viet.html?id={id}",
+    )
+
+
+@app.get("/san-pham-chi-tiet.html")
+def product_page(id: str = ""):
+    product = next((p for p in storage.read("products", []) if p["id"] == id), None)
+    if not product:
+        return Response(
+            content=(ROOT / "san-pham-chi-tiet.html").read_text(encoding="utf-8"),
+            media_type="text/html; charset=utf-8",
+        )
+    desc = product.get("shortDesc") or " ".join((product.get("desc") or "").split())[:200]
+    return with_og_tags(
+        "san-pham-chi-tiet.html",
+        f"{product['name']} — WIHA HOME",
+        desc or f"{product['name']} tại WIHA HOME",
+        (product.get("images") or [""])[0],
+        f"/san-pham-chi-tiet.html?id={id}",
+    )
 
 
 # Phục vụ file tĩnh (đặt cuối để không che các route /api)

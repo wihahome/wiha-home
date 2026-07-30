@@ -11,8 +11,9 @@ data/slides.json
 data/tracking.json
 data/shipping.json
 
-# Chứa khoá API OpenAI/Gemini — TUYỆT ĐỐI không đưa lên git
+# Chứa khoá API và token mạng xã hội — TUYỆT ĐỐI không đưa lên git
 data/ai.json
+data/social.json
 
 __pycache__/
 *.pyc

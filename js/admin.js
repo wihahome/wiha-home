@@ -374,7 +374,7 @@ async function boot() {
   if (hasPerm("danh-gia")) jobs.push(refreshReviews());
   if (hasPerm("quan-tri")) jobs.push(refreshUsers());
   if (hasPerm("cai-dat"))
-    jobs.push(refreshTracking(), refreshSlides(), refreshShipping(), refreshAi());
+    jobs.push(refreshTracking(), refreshSlides(), refreshShipping(), refreshAi(), refreshSocial());
 
   // Khung nhờ AI chỉ hiện với người có quyền viết blog
   document.getElementById("ai-panel").classList.toggle("hidden", !hasPerm("blog"));
@@ -390,7 +390,7 @@ function activateTab(tab) {
   document.querySelectorAll("#admin-tabs .chip").forEach((c) =>
     c.classList.toggle("active", c.dataset.tab === tab)
   );
-  ["products", "orders", "blog", "customers", "reviews", "users", "slides", "shipping", "ai", "tracking"].forEach((t) => {
+  ["products", "orders", "blog", "customers", "reviews", "users", "slides", "shipping", "ai", "social", "tracking"].forEach((t) => {
     document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
   });
 }
@@ -606,13 +606,20 @@ function renderPosts() {
     .map(
       (p) => `
       <tr data-id="${esc(p.id)}">
-        <td><b>${esc(p.title)}</b></td>
+        <td>
+          <b>${esc(p.title)}</b>
+          ${Object.entries(p.social || {})
+            .filter(([, v]) => v.ok)
+            .map(([k]) => `<span class="posted-badge">${{ facebook: "FB", instagram: "IG", threads: "Threads" }[k] || k}</span>`)
+            .join("")}
+        </td>
         <td>${p.status === "published"
           ? '<span class="order-status status-xac-nhan">Đã đăng</span>'
           : '<span class="order-status status-moi">Nháp</span>'}</td>
         <td>${esc(p.author)}</td>
         <td><small>${esc(p.ts)}</small></td>
         <td style="white-space:nowrap">
+          ${p.status === "published" ? '<button class="btn-sm btn-edit" data-share="1">📣 Chia sẻ</button>' : ""}
           <button class="btn-sm btn-edit">Sửa</button>
           <button class="btn-sm btn-del">Xoá</button>
         </td>
@@ -687,6 +694,11 @@ document.getElementById("post-rows").addEventListener("click", async (e) => {
   if (!row) return;
   const p = posts.find((x) => x.id === row.dataset.id);
   if (!p) return;
+
+  if (e.target.dataset.share) {
+    openShareModal(p);
+    return;
+  }
 
   if (e.target.classList.contains("btn-edit")) openPostModal(p);
 
@@ -1281,6 +1293,216 @@ document.getElementById("ai-image-btn").addEventListener("click", async (e) => {
   }
 });
 
+/* ================== GỢI Ý CHỦ ĐỀ ================== */
+const ideasList = document.getElementById("ai-ideas-list");
+
+document.getElementById("ai-ideas-btn").addEventListener("click", async (e) => {
+  const btn = e.target;
+  btn.disabled = true;
+  btn.textContent = "Đang nghĩ…";
+  aiBusy("💡 AI đang nghĩ chủ đề, khoảng 10–30 giây…");
+  try {
+    const res = await api("/api/ai/ideas", {
+      method: "POST",
+      body: JSON.stringify({
+        theme: document.getElementById("ai-theme").value,
+        count: 6,
+        provider: document.getElementById("ai-pick-provider").value,
+      }),
+    });
+
+    ideasList.innerHTML = res.ideas
+      .map(
+        (it) => `
+        <button type="button" class="idea-card" data-title="${esc(it.title)}">
+          <b>${esc(it.title)}</b>
+          ${it.angle ? `<small>${esc(it.angle)}</small>` : ""}
+          ${it.keywords ? `<small class="kw">🔎 ${esc(it.keywords)}</small>` : ""}
+        </button>`
+      )
+      .join("");
+    ideasList.classList.remove("hidden");
+    aiBusy("👆 Bấm vào chủ đề bạn thích để đưa xuống ô dưới, rồi bấm Sinh bài viết.");
+  } catch (err) {
+    aiBusy(null);
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Gợi ý chủ đề";
+  }
+});
+
+// Bấm vào một gợi ý -> đưa vào ô chủ đề và ô tiêu đề
+ideasList.addEventListener("click", (e) => {
+  const card = e.target.closest(".idea-card");
+  if (!card) return;
+  const title = card.dataset.title;
+  document.getElementById("ai-topic").value = title;
+  if (!postForm.elements.title.value.trim()) postForm.elements.title.value = title;
+  ideasList.querySelectorAll(".idea-card").forEach((c) => (c.style.borderColor = "transparent"));
+  card.style.borderColor = "var(--accent)";
+  showToast("Đã chọn chủ đề — bấm Sinh bài viết nhé");
+});
+
+/* ================== MẠNG XÃ HỘI ================== */
+const socialForm = document.getElementById("social-form");
+let socialCfg = {};
+
+function renderSocial(cfg) {
+  socialCfg = cfg;
+  const f = socialForm.elements;
+  f.siteUrl.value = cfg.siteUrl || "";
+  f.fbPageId.value = cfg.fbPageId || "";
+  f.igUserId.value = cfg.igUserId || "";
+  f.threadsUserId.value = cfg.threadsUserId || "";
+  f.hashtags.value = cfg.hashtags || "";
+  f.fbToken.value = "";
+  f.threadsToken.value = "";
+
+  document.getElementById("fb-status").textContent = cfg.hasFbToken
+    ? "✅ Đã có token — để trống nếu không muốn đổi"
+    : "⚠️ Chưa có token";
+  document.getElementById("threads-status").textContent = cfg.hasThreadsToken
+    ? "✅ Đã có token Threads"
+    : "⚠️ Chưa có token Threads";
+}
+
+async function saveSocial(extra = {}) {
+  const f = socialForm.elements;
+  return api("/api/social/settings", {
+    method: "PUT",
+    body: JSON.stringify({
+      siteUrl: f.siteUrl.value,
+      fbPageId: f.fbPageId.value,
+      igUserId: f.igUserId.value,
+      threadsUserId: f.threadsUserId.value,
+      fbToken: f.fbToken.value,
+      threadsToken: f.threadsToken.value,
+      hashtags: f.hashtags.value,
+      ...extra,
+    }),
+  });
+}
+
+socialForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = socialForm.querySelector('button[type="submit"]');
+  btn.disabled = true;
+  btn.textContent = "Đang lưu…";
+  try {
+    renderSocial(await saveSocial());
+    showToast("Đã lưu kết nối mạng xã hội ✓");
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Lưu kết nối";
+  }
+});
+
+socialForm.addEventListener("click", async (e) => {
+  const which = e.target.dataset?.clearSocial;
+  if (!which) return;
+  const ten = which === "fb" ? "Facebook / Instagram" : "Threads";
+  if (!confirm(`Xoá token ${ten}? Sau đó không đăng lên ${ten} được nữa.`)) return;
+  try {
+    renderSocial(await saveSocial(which === "fb" ? { clearFb: true } : { clearThreads: true }));
+    showToast(`Đã xoá token ${ten}`);
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  }
+});
+
+/* ---------- Modal chia sẻ ---------- */
+const shareModal = document.getElementById("share-modal");
+let sharePost = null;
+
+function openShareModal(post) {
+  sharePost = post;
+  document.getElementById("share-result").innerHTML = "";
+
+  const daDang = post.social || {};
+  const lichSu = Object.entries(daDang)
+    .map(([k, v]) => `${k}: ${v.ok ? `đã đăng ${v.at}` : `lỗi ${v.at}`}`)
+    .join(" · ");
+
+  document.getElementById("share-post-info").innerHTML = `
+    <b>${esc(post.title)}</b><br>
+    ${post.cover ? "🖼️ Có ảnh bìa" : "⚠️ Chưa có ảnh bìa — Instagram sẽ không đăng được"}
+    ${lichSu ? `<br><small style="color:var(--ink-soft)">${esc(lichSu)}</small>` : ""}`;
+
+  const dau = (post.content || "").split("\n\n")[0].trim();
+  document.getElementById("share-caption").value = `${post.title}\n\n${dau}`;
+
+  // Không có ảnh bìa thì bỏ tick Instagram cho khỏi lỗi
+  shareModal.querySelectorAll(".share-picks input").forEach((cb) => {
+    if (cb.value === "instagram") cb.checked = false;
+    if (cb.value === "facebook") cb.checked = true;
+  });
+
+  shareModal.classList.add("open");
+}
+
+document.getElementById("share-copy").addEventListener("click", async () => {
+  const link = socialCfg.siteUrl
+    ? `${socialCfg.siteUrl}/bai-viet.html?id=${sharePost.id}`
+    : "(chưa khai địa chỉ web)";
+  const text =
+    document.getElementById("share-caption").value +
+    (socialCfg.hashtags ? `\n\n${socialCfg.hashtags}` : "") +
+    `\n\n${link}`;
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast("Đã sao chép — dán lên TikTok/Zalo được rồi 📋");
+  } catch {
+    showToast("Trình duyệt không cho sao chép, bạn bôi đen rồi copy tay nhé");
+  }
+});
+
+document.getElementById("share-go").addEventListener("click", async (e) => {
+  const platforms = [...shareModal.querySelectorAll(".share-picks input:checked")].map((c) => c.value);
+  if (!platforms.length) {
+    showToast("Chọn ít nhất một nơi để đăng");
+    return;
+  }
+
+  const btn = e.target;
+  const box = document.getElementById("share-result");
+  btn.disabled = true;
+  btn.textContent = "Đang đăng…";
+  box.innerHTML = '<div class="share-line">⏳ Đang gửi lên mạng xã hội…</div>';
+
+  try {
+    const res = await api("/api/social/publish", {
+      method: "POST",
+      body: JSON.stringify({
+        postId: sharePost.id,
+        platforms,
+        caption: document.getElementById("share-caption").value,
+      }),
+    });
+
+    const ten = { facebook: "📘 Facebook", instagram: "📸 Instagram", threads: "🧵 Threads" };
+    box.innerHTML = res.results
+      .map((r) =>
+        r.ok
+          ? `<div class="share-line ok">✅ ${ten[r.platform]} — đã đăng</div>`
+          : `<div class="share-line fail">❌ ${ten[r.platform]} — ${esc(r.error)}</div>`
+      )
+      .join("");
+
+    const soThanhCong = res.results.filter((r) => r.ok).length;
+    showToast(soThanhCong ? `Đã đăng lên ${soThanhCong} nơi ✓` : "Không đăng được nơi nào");
+    await refreshPosts();
+  } catch (err) {
+    box.innerHTML = "";
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Đăng ngay";
+  }
+});
+
 /* ================== PHÍ GIAO HÀNG ================== */
 const shippingForm = document.getElementById("shipping-form");
 
@@ -1465,6 +1687,10 @@ async function refreshShipping() {
 
 async function refreshAi() {
   renderAi(await api("/api/ai/settings"));
+}
+
+async function refreshSocial() {
+  renderSocial(await api("/api/social/settings"));
 }
 
 async function refreshTracking() {

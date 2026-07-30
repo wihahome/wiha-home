@@ -1513,6 +1513,88 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 
 .ai-note.working { color: var(--accent-dark); font-weight: 700; }
 
+/* Danh sách gợi ý chủ đề */
+.ai-ideas {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.idea-card {
+  text-align: left;
+  background: #fff;
+  border: 2px solid transparent;
+  border-radius: 13px;
+  padding: 11px 14px;
+  cursor: pointer;
+  font-family: var(--font-body);
+  transition: border-color 0.15s, transform 0.12s;
+}
+
+.idea-card:hover { border-color: var(--accent); transform: translateX(3px); }
+
+.idea-card b { display: block; font-size: 0.93rem; color: var(--ink); }
+
+.idea-card small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  margin-top: 3px;
+}
+
+.idea-card .kw { color: var(--accent-dark); font-weight: 700; }
+
+/* Chọn nơi đăng trong modal chia sẻ */
+.share-picks {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.share-picks label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--cream);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  margin: 0;
+}
+
+.share-picks input { width: auto; margin: 0; }
+
+.share-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.89rem;
+  padding: 7px 13px;
+  border-radius: 11px;
+  margin-bottom: 6px;
+}
+
+.share-line.ok { background: var(--sage-soft); color: #3f5528; }
+.share-line.fail { background: #f7ddd7; color: #8a3d2e; }
+
+/* Nhãn đã đăng ở bảng bài viết */
+.posted-badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: var(--sage-soft);
+  color: #4c6234;
+  border-radius: 999px;
+  padding: 2px 8px;
+  margin-left: 4px;
+}
+
 /* Khung tải ảnh trong quản trị */
 .upload-box {
   border: 2px dashed var(--blush);
