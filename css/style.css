@@ -444,6 +444,62 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 .cat-card:nth-child(8n + 7) { background: var(--blush-soft); }
 .cat-card:nth-child(8n + 8) { background: #e3ecf4; }
 
+/* ---------- Tìm kiếm sản phẩm ---------- */
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 520px;
+  margin: 0 auto 20px;
+  padding: 4px 8px 4px 16px;
+  background: #fff;
+  border: 2px solid var(--blush);
+  border-radius: 999px;
+  box-shadow: var(--shadow-soft);
+}
+
+.search-bar:focus-within { border-color: var(--accent); }
+
+.search-icon { font-size: 1.05rem; line-height: 1; }
+
+.search-bar input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  padding: 11px 0;
+  font-family: var(--font-body);
+  font-size: 0.97rem;
+  color: var(--ink);
+  background: none;
+}
+
+.search-bar input:focus { outline: none; }
+
+/* Ẩn nút xoá mặc định của type=search, đã có nút ✕ riêng */
+.search-bar input::-webkit-search-cancel-button { -webkit-appearance: none; }
+
+.search-bar button {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 50%;
+  background: var(--blush-soft);
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.search-bar button:hover { background: var(--blush); }
+
+.search-empty {
+  text-align: center;
+  color: var(--ink-soft);
+  font-weight: 700;
+  padding: 30px 20px;
+}
+
 /* ---------- Sản phẩm ---------- */
 .filter-bar {
   display: flex;
@@ -1331,6 +1387,62 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 }
 
 .variant-pill.sold-out.active { opacity: 1; text-decoration: none; }
+
+/* Chọn số lượng ở trang chi tiết sản phẩm */
+.qty-picker { margin-bottom: 18px; }
+
+.qty-picker small {
+  margin-left: 10px;
+  color: var(--ink-soft);
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.qty-box {
+  display: inline-flex;
+  align-items: center;
+  border: 2px solid var(--blush);
+  border-radius: 999px;
+  overflow: hidden;
+  background: #fff;
+  vertical-align: middle;
+}
+
+.qty-box button {
+  width: 40px;
+  height: 40px;
+  border: none;
+  background: var(--blush-soft);
+  color: var(--ink);
+  font-size: 1.2rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.qty-box button:hover { background: var(--blush); }
+
+.qty-box input {
+  width: 56px;
+  height: 40px;
+  border: none;
+  text-align: center;
+  font-family: var(--font-body);
+  font-weight: 800;
+  font-size: 1rem;
+  color: var(--ink);
+  background: #fff;
+  -moz-appearance: textfield;
+}
+
+.qty-box input:focus { outline: none }
+
+/* Bỏ mũi tên tăng/giảm mặc định — đã có 2 nút riêng đẹp hơn */
+.qty-box input::-webkit-outer-spin-button,
+.qty-box input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
 
 .star-picker { display: flex; gap: 4px; margin: 0 0 14px; }
 

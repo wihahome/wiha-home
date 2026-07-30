@@ -28,6 +28,17 @@ function esc(s) {
 const escHtml = esc;
 const escAttr = esc;
 
+/** Bỏ dấu + chữ thường, để gõ "bim sua" vẫn tìm ra "bỉm sữa". */
+function noAccent(s) {
+  return String(s || "")
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    // đ/Đ không tách được bằng NFD nên đổi tay
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase();
+}
+
 /* Lấy mã video từ mọi kiểu link YouTube (watch, youtu.be, shorts, embed) */
 function youtubeId(url) {
   if (!url) return "";
@@ -187,10 +198,16 @@ function productCardHtml(p) {
       ? `<a class="choose-variant" href="${link}">Chọn phân loại</a>`
       : `<button class="add-cart">Thêm vào giỏ</button>`;
 
+  // Gộp sẵn phần chữ để lọc lúc tìm kiếm — đã bỏ dấu nên gõ không dấu vẫn ra
+  const searchText = noAccent(
+    [p.name, p.tag, p.shortDesc, ...(p.variants || []).map((v) => v.name)].filter(Boolean).join(" ")
+  );
+
   return `
     <div class="product-card${soldOut ? " is-soldout" : ""}" data-cat="${esc(p.cat)}" data-id="${esc(p.id)}"
          data-name="${esc(p.name)}" data-price="${p.price}" data-emoji="${esc(p.emoji || "🛍️")}"
          data-cover="${escAttr(cover || "")}" data-link="${escAttr(link)}"
+         data-search="${escAttr(searchText)}"
          data-from="${lowest || ""}">
       <a class="product-thumb thumb-${esc(p.thumb || "cream")}${cover ? " has-photo" : ""}" href="${link}">
         ${thumbInner}${hasVideo}
@@ -721,11 +738,12 @@ function renderCart() {
   renderMoneyLines(cartTotal(), false);
 }
 
-function addToCart(item) {
+function addToCart(item, qty = 1) {
   const cart = readCart();
+  const add = Math.max(1, Number(qty) || 1);
   const found = cart.find((it) => it.id === item.id);
-  if (found) found.qty += 1;
-  else cart.push({ ...item, qty: 1 });
+  if (found) found.qty += add;
+  else cart.push({ ...item, qty: add });
   saveCart(cart);
   renderCart();
 }
@@ -885,27 +903,63 @@ document.getElementById("checkout-btn").addEventListener("click", () => {
 });
 
 /* ---------- Lọc danh mục (trang sản phẩm) ---------- */
+/* Lọc theo danh mục + tìm kiếm theo tên. Hai cái này áp dụng cùng lúc: đang ở
+   danh mục nào thì tìm trong danh mục đó. Địa chỉ ?cat=… và ?q=… đều dùng được
+   để chia sẻ link. */
 function initFilter() {
   const filterBar = document.getElementById("filter-bar");
   if (!filterBar) return;
 
   const chips = filterBar.querySelectorAll(".chip");
+  const searchBox = document.getElementById("product-search");
+  const clearBtn = document.getElementById("search-clear");
+  const emptyMsg = document.getElementById("search-empty");
+  let cat = "all";
 
-  function applyFilter(cat) {
-    chips.forEach((c) => c.classList.toggle("active", c.dataset.cat === cat));
+  function apply() {
+    const typed = (searchBox?.value || "").trim();
+    const q = noAccent(typed);
+    let shown = 0;
+
     document.querySelectorAll("#product-grid .product-card").forEach((card) => {
-      card.style.display = cat === "all" || card.dataset.cat === cat ? "" : "none";
+      const okCat = cat === "all" || card.dataset.cat === cat;
+      const okQuery = !q || (card.dataset.search || "").includes(q);
+      const show = okCat && okQuery;
+      card.style.display = show ? "" : "none";
+      if (show) shown++;
     });
+
+    chips.forEach((c) => c.classList.toggle("active", c.dataset.cat === cat));
+    clearBtn?.classList.toggle("hidden", !typed);
+
+    if (emptyMsg) {
+      emptyMsg.classList.toggle("hidden", shown > 0);
+      // textContent nên chữ khách gõ vào không thể thành thẻ HTML
+      emptyMsg.textContent = typed
+        ? `Không có sản phẩm nào khớp “${typed}”. Mẹ thử từ khác nhé!`
+        : "Danh mục này chưa có sản phẩm nào.";
+    }
   }
 
   chips.forEach((chip) =>
-    chip.addEventListener("click", () => applyFilter(chip.dataset.cat))
+    chip.addEventListener("click", () => {
+      cat = chip.dataset.cat;
+      apply();
+    })
   );
 
-  const urlCat = new URLSearchParams(location.search).get("cat");
-  if (urlCat && filterBar.querySelector(`.chip[data-cat="${urlCat}"]`)) {
-    applyFilter(urlCat);
-  }
+  searchBox?.addEventListener("input", apply);
+  clearBtn?.addEventListener("click", () => {
+    searchBox.value = "";
+    apply();
+    searchBox.focus();
+  });
+
+  const params = new URLSearchParams(location.search);
+  const urlCat = params.get("cat");
+  if (urlCat && filterBar.querySelector(`.chip[data-cat="${urlCat}"]`)) cat = urlCat;
+  if (searchBox && params.get("q")) searchBox.value = params.get("q");
+  apply();
 }
 
 /* ---------- Menu mobile ---------- */

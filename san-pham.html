@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=23" />
+  <link rel="stylesheet" href="css/style.css?v=24" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧸</text></svg>" />
 </head>
 <body>
@@ -60,9 +60,18 @@
   <!-- ======================= FILTER + GRID ======================= -->
   <section class="section">
     <div class="container">
+      <div class="search-bar">
+        <span class="search-icon">🔎</span>
+        <input type="search" id="product-search" placeholder="Tìm sản phẩm — VD: balo, khăn sữa, bình sữa…"
+               autocomplete="off" aria-label="Tìm sản phẩm" />
+        <button type="button" id="search-clear" class="hidden" aria-label="Xoá tìm kiếm">✕</button>
+      </div>
+
       <div class="filter-bar" id="filter-bar">
         <button class="chip active" data-cat="all">Tất cả</button>
       </div>
+
+      <p class="search-empty hidden" id="search-empty"></p>
 
       <div class="product-grid" id="product-grid"></div>
     </div>
@@ -130,7 +139,7 @@
 
   <div class="toast" id="toast">Đã thêm vào giỏ 🧡</div>
 
-  <script src="js/main.js?v=23"></script>
-  <script src="js/tracking.js?v=23"></script>
+  <script src="js/main.js?v=24"></script>
+  <script src="js/tracking.js?v=24"></script>
 </body>
 </html>

@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=23" />
+  <link rel="stylesheet" href="css/style.css?v=24" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧸</text></svg>" />
 </head>
 <body>
@@ -100,8 +100,8 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/main.js?v=23"></script>
-  <script src="js/tracking.js?v=23"></script>
+  <script src="js/main.js?v=24"></script>
+  <script src="js/tracking.js?v=24"></script>
   <script>
     (async () => {
       const box = document.getElementById("detail");
@@ -261,6 +261,17 @@
             ${p.shortDesc ? `<p class="short-desc">${escHtml(p.shortDesc)}</p>` : ""}
             <div id="rating-summary"></div>
             ${variantHtml}
+
+            <div class="qty-picker">
+              <b class="variant-label">Số lượng:</b>
+              <div class="qty-box">
+                <button type="button" id="qty-minus" aria-label="Giảm">−</button>
+                <input type="number" id="qty-input" value="1" min="1" step="1" inputmode="numeric" aria-label="Số lượng" />
+                <button type="button" id="qty-plus" aria-label="Tăng">+</button>
+              </div>
+              <small id="qty-max-note"></small>
+            </div>
+
             ${uspHtml}
             <button class="btn btn-primary add-cart-detail" style="width:100%; margin-top:8px">Thêm vào giỏ 🛒</button>
             <div class="detail-trust">
@@ -319,11 +330,40 @@
       // Chọn phân loại — đổi giá hiển thị, đổi ảnh nếu phân loại có ảnh riêng
       const variantPicker = document.getElementById("variant-picker");
 
-      /** Dòng "Còn N sản phẩm" + bật/tắt nút mua theo tồn kho của thứ đang chọn.
-          Shop không khai số lượng thì không hiện gì, bán như thường. */
+      /* ---------- Số lượng ---------- */
+      const qtyInput = document.getElementById("qty-input");
+      const qtyNote = document.getElementById("qty-max-note");
+
+      /** Số lượng còn bán được của thứ đang chọn (null = không theo dõi tồn). */
+      const stockLeft = () => (selectedVariant || p).stock ?? null;
+
+      /** Kéo số trong ô về khoảng cho phép: ít nhất 1, nhiều nhất bằng số còn kho. */
+      function clampQty() {
+        const left = stockLeft();
+        let n = Math.floor(Number(qtyInput.value) || 1);
+        if (n < 1) n = 1;
+        if (left !== null && n > left) n = Math.max(1, left);
+        qtyInput.value = n;
+        qtyInput.max = left === null ? "" : Math.max(1, left);
+        qtyNote.textContent = left !== null && left > 0 ? `Tối đa ${left}` : "";
+        return n;
+      }
+
+      document.getElementById("qty-minus").addEventListener("click", () => {
+        qtyInput.value = Math.max(1, (Number(qtyInput.value) || 1) - 1);
+        clampQty();
+      });
+      document.getElementById("qty-plus").addEventListener("click", () => {
+        qtyInput.value = (Number(qtyInput.value) || 1) + 1;
+        clampQty();
+      });
+      qtyInput.addEventListener("change", clampQty);
+      qtyInput.addEventListener("blur", clampQty);
+
+      /** Dòng "Còn N sản phẩm" + bật/tắt nút mua và ô số lượng theo tồn kho của
+          thứ đang chọn. Shop không khai số lượng thì không hiện gì, bán như thường. */
       function paintStock() {
-        const target = selectedVariant || p;
-        const left = target.stock ?? null;
+        const left = stockLeft();
         document.getElementById("stock-note").innerHTML =
           left === null
             ? ""
@@ -334,6 +374,10 @@
         const btn = box.querySelector(".add-cart-detail");
         btn.disabled = left === 0;
         btn.textContent = left === 0 ? "Hết hàng" : "Thêm vào giỏ 🛒";
+
+        // Đổi sang phân loại còn ít hàng hơn thì kéo số lượng xuống theo
+        document.querySelector(".qty-picker").classList.toggle("hidden", left === 0);
+        clampQty();
       }
 
       /** Vẽ lại giá + ảnh lớn + tồn kho theo tổ hợp đang chọn. */
@@ -391,10 +435,24 @@
         const cartId = selectedVariant ? `${p.id}::${selectedVariant.id}` : p.id;
         const cartName = selectedVariant ? `${p.name} — ${selectedVariant.name}` : p.name;
         const cartPrice = selectedVariant ? selectedVariant.price : p.price;
-        addToCart({ id: cartId, name: cartName, price: cartPrice, emoji: p.emoji || "🛍️" });
+        const qty = clampQty();
+
+        // Đã có món này trong giỏ rồi thì đừng để tổng vượt quá số còn trong kho
+        const left = stockLeft();
+        const already = readCart().find((it) => it.id === cartId)?.qty || 0;
+        if (left !== null && already + qty > left) {
+          showToast(
+            already >= left
+              ? `Giỏ đã có đủ ${left} sản phẩm còn lại`
+              : `Chỉ còn ${left - already} sản phẩm có thể thêm nữa`
+          );
+          return;
+        }
+
+        addToCart({ id: cartId, name: cartName, price: cartPrice, emoji: p.emoji || "🛍️" }, qty);
         e.target.textContent = "Đã thêm vào giỏ ✓";
         setTimeout(() => (e.target.textContent = "Thêm vào giỏ 🛒"), 1500);
-        showToast("Đã thêm vào giỏ 🧡");
+        showToast(qty > 1 ? `Đã thêm ${qty} sản phẩm vào giỏ 🧡` : "Đã thêm vào giỏ 🧡");
       });
 
       /* ---------- Đánh giá ---------- */

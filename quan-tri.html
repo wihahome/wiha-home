@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=23" />
+  <link rel="stylesheet" href="css/style.css?v=24" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -85,9 +85,13 @@
         <div class="cat-chips" id="cat-chips"></div>
       </div>
 
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px">
-        <h3>Danh sách sản phẩm</h3>
-        <button class="btn btn-primary" id="add-product-btn">+ Thêm sản phẩm</button>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px">
+        <h3>Danh sách sản phẩm <small style="font-weight:600; color:var(--ink-soft)" id="product-count"></small></h3>
+        <div style="display:flex; gap:10px; flex-wrap:wrap">
+          <input id="product-search" placeholder="🔎 Tìm tên / SKU / danh mục"
+                 style="padding:9px 14px; border-radius:13px; border:2px solid var(--blush); font-family:var(--font-body)" />
+          <button class="btn btn-primary" id="add-product-btn">+ Thêm sản phẩm</button>
+        </div>
       </div>
       <div style="overflow-x:auto">
         <table class="admin-table">
@@ -859,6 +863,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=23"></script>
+  <script src="js/admin.js?v=24"></script>
 </body>
 </html>

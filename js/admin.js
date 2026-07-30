@@ -796,8 +796,43 @@ function productThumb(p) {
     : esc(p.emoji || "🛍️");
 }
 
+/** Bỏ dấu + chữ thường, để gõ "bim sua" vẫn tìm ra "bỉm sữa". */
+function noAccent(s) {
+  return String(s || "")
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase();
+}
+
+/** Sản phẩm khớp ô tìm kiếm — tìm theo tên, nhãn, SKU (cả SKU từng phân loại)
+    và tên danh mục. */
+function filteredProducts() {
+  const q = noAccent(document.getElementById("product-search").value.trim());
+  if (!q) return products;
+  return products.filter((p) =>
+    noAccent(
+      [p.name, p.tag, p.sku, CAT_LABELS[p.cat] || p.cat, ...(p.variants || []).map((v) => `${v.name} ${v.sku || ""}`)]
+        .filter(Boolean)
+        .join(" ")
+    ).includes(q)
+  );
+}
+
 function renderProducts() {
-  document.getElementById("product-rows").innerHTML = products
+  const list = filteredProducts();
+
+  document.getElementById("product-count").textContent =
+    list.length === products.length ? `(${products.length})` : `(${list.length}/${products.length})`;
+
+  if (!list.length) {
+    document.getElementById("product-rows").innerHTML =
+      '<tr><td colspan="7" style="text-align:center; color:var(--ink-soft); padding:26px">Không có sản phẩm nào khớp từ khoá.</td></tr>';
+    return;
+  }
+
+  document.getElementById("product-rows").innerHTML = list
     .map((p) => {
       const active = p.active !== false;
       return `
@@ -819,6 +854,8 @@ function renderProducts() {
     })
     .join("");
 }
+
+document.getElementById("product-search").addEventListener("input", renderProducts);
 
 const productModal = document.getElementById("product-modal");
 const productForm = document.getElementById("product-form");
