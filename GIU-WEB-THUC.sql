@@ -33,20 +33,21 @@ end $$;
 
 
 -- ---------------------------------------------------------------------------
--- BƯỚC 3: Đặt lịch ghé thăm web mỗi 10 phút
+-- BƯỚC 3: Đặt lịch ghé thăm web mỗi 10 phút — CHẠY 24/24
 --
---   Đang dùng: CHỈ TRONG GIỜ KHÁCH MUA HÀNG (6h–23h giờ Việt Nam)
---   → tiết kiệm hạn mức 750 giờ/tháng của Render, vẫn không ngủ lúc có khách.
+--   '*/10 * * * *'  =  cứ 10 phút một lần, suốt ngày đêm.
+--   Web luôn tỉnh, khách vào bất kỳ giờ nào cũng không thấy màn hình chờ.
 --
---   Ghi chú: cron của Supabase chạy theo giờ UTC. Việt Nam = UTC+7.
---   6h–23h VN  =  23h hôm trước đến 16h UTC  →  viết là "23,0-16"
+--   ⚠ Dùng ~720–744 giờ/tháng trong hạn mức 750 giờ của Render Free.
+--     Xem phần cảnh báo ở cuối file.
 --
---   Muốn chạy 24/24 thì đổi '*/10 23,0-16 * * *' thành '*/10 * * * *'
---   (nhưng sẽ dùng gần hết 750 giờ/tháng — xem cảnh báo ở cuối file)
+--   Nếu sau này muốn tiết kiệm hạn mức (chỉ chạy 6h–23h giờ Việt Nam),
+--   đổi dòng schedule thành:  '*/10 23,0-16 * * *'
+--   (cron Supabase chạy theo giờ UTC; Việt Nam = UTC+7)
 -- ---------------------------------------------------------------------------
 select cron.schedule(
   'giu-web-thuc',
-  '*/10 23,0-16 * * *',
+  '*/10 * * * *',
   $$ select net.http_get('https://wiha-home.onrender.com/api/health') $$
 );
 
@@ -79,13 +80,23 @@ where jobname = 'giu-web-thuc';
 
 
 -- ============================================================================
---  ⚠ CẢNH BÁO VỀ HẠN MỨC RENDER FREE
+--  ⚠ CẢNH BÁO VỀ HẠN MỨC RENDER FREE  (đọc kỹ vì đang chạy 24/24)
 -- ============================================================================
---  Render Free cho 750 giờ chạy/tháng, tính cho CẢ TÀI KHOẢN.
+--  Render Free cho 750 giờ chạy/tháng, tính cho CẢ TÀI KHOẢN (mọi service).
 --
---  • Chạy 6h–23h (như file này)  → ~540 giờ/tháng  → an toàn ✅
---  • Chạy 24/24                  → ~740 giờ/tháng  → sát mức, dễ vượt ⚠
+--  Chạy 24/24 sẽ dùng:
+--    • Tháng 30 ngày → 720 giờ  → còn dư 30 giờ
+--    • Tháng 31 ngày → 744 giờ  → CHỈ CÒN DƯ 6 GIỜ
 --
---  Dù chọn cách nào: ĐỪNG tạo thêm web service Free thứ hai trên Render,
---  vì hai service cộng lại sẽ vượt 750 giờ và cả hai bị dừng tới đầu tháng sau.
+--  Hệ quả nếu vượt 750 giờ: Render DỪNG web tới đầu tháng sau.
+--
+--  Vì vậy khi chạy 24/24, TUYỆT ĐỐI:
+--    1. Không tạo thêm web service Free thứ hai trên Render.
+--    2. Theo dõi hạn mức mỗi 1–2 tuần tại:
+--       https://dashboard.render.com/billing#free-usage
+--
+--  Nếu thấy sắp vượt, có 2 cách xử lý:
+--    a) Đổi schedule về '*/10 23,0-16 * * *'  (6h–23h VN, ~540 giờ/tháng)
+--    b) Nâng Render Starter $7/tháng — hết lo hạn mức, và không cần
+--       script này nữa (chạy: select cron.unschedule('giu-web-thuc');)
 -- ============================================================================
