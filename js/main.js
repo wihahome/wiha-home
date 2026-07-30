@@ -85,9 +85,20 @@ function productCardHtml(p) {
       ? `<svg style="--bag:${esc(p.bag)}"><use href="#bag"/></svg>`
       : esc(p.emoji || "🛍️");
 
-  const oldPrice = p.oldPrice ? ` <small>${formatVnd(p.oldPrice)}</small>` : "";
+  // Có phân loại (màu/size…) thì hiện giá thấp nhất kiểu "Từ 245.000đ"
+  const variants = p.variants || [];
+  const priceNow = variants.length ? Math.min(...variants.map((v) => v.price)) : p.price;
+  const priceLabel = (variants.length ? "Từ " : "") + formatVnd(priceNow);
+  const oldPrice = !variants.length && p.oldPrice ? ` <small>${formatVnd(p.oldPrice)}</small>` : "";
+
   const tag = p.tag ? `<div class="product-tag">${esc(p.tag)}</div>` : "";
   const hasVideo = youtubeId(p.video) ? '<span class="card-video-badge">🎥</span>' : "";
+
+  // Có phân loại thì bắt khách vào trang chi tiết để chọn màu/size trước,
+  // không cho thêm giỏ thẳng từ lưới (không biết chọn cái nào)
+  const actionBtn = variants.length
+    ? `<a class="choose-variant" href="${link}">Chọn phân loại</a>`
+    : `<button class="add-cart">Thêm vào giỏ</button>`;
 
   return `
     <div class="product-card" data-cat="${esc(p.cat)}" data-id="${esc(p.id)}"
@@ -98,15 +109,34 @@ function productCardHtml(p) {
       <div class="product-info">
         ${tag}
         <h3><a href="${link}">${esc(p.name)}</a></h3>
-        <div class="product-price">${formatVnd(p.price)}${oldPrice}</div>
-        <button class="add-cart">Thêm vào giỏ</button>
+        <div class="product-price">${priceLabel}${oldPrice}</div>
+        ${actionBtn}
       </div>
     </div>`;
+}
+
+/** Nạp danh mục từ server và vẽ chip lọc trên trang sản phẩm (nếu có). */
+async function loadCategoryChips() {
+  const filterBar = document.getElementById("filter-bar");
+  if (!filterBar) return;
+  try {
+    const cats = await (await fetch("/api/categories")).json();
+    filterBar.insertAdjacentHTML(
+      "beforeend",
+      cats
+        .map((c) => `<button class="chip" data-cat="${esc(c.id)}">${esc(c.icon)} ${esc(c.label)}</button>`)
+        .join("")
+    );
+  } catch {
+    // Nạp lỗi thì chỉ còn chip "Tất cả" có sẵn trong HTML, vẫn dùng được
+  }
 }
 
 async function loadProducts() {
   // Trang không có lưới sản phẩm nào thì khỏi gọi API cho nhẹ
   if (!document.querySelector("#featured-grid, #combo-grid, #product-grid")) return;
+
+  await loadCategoryChips();
 
   let products = [];
   try {

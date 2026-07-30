@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=12" />
+  <link rel="stylesheet" href="css/style.css?v=13" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧸</text></svg>" />
 </head>
 <body>
@@ -100,8 +100,8 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/main.js?v=12"></script>
-  <script src="js/tracking.js?v=12"></script>
+  <script src="js/main.js?v=13"></script>
+  <script src="js/tracking.js?v=13"></script>
   <script>
     (async () => {
       const box = document.getElementById("detail");
@@ -137,6 +137,23 @@
         ? `<ul class="detail-usp">${p.usp.map((u) => `<li>${escHtml(u)}</li>`).join("")}</ul>`
         : "";
 
+      // Phân loại (màu/size…) — tuỳ sản phẩm, không phải sản phẩm nào cũng có
+      const variants = p.variants || [];
+      let selectedVariant = variants[0] || null;
+
+      const variantHtml = variants.length
+        ? `<div class="variant-picker" id="variant-picker">
+             <b class="variant-label">Chọn phân loại:</b>
+             <div class="variant-options">
+               ${variants
+                 .map(
+                   (v, i) => `<button type="button" class="variant-pill${i === 0 ? " active" : ""}" data-vid="${escAttr(v.id)}">${escHtml(v.name)}</button>`
+                 )
+                 .join("")}
+             </div>
+           </div>`
+        : "";
+
       // Mô tả + ảnh: ảnh chèn đúng chỗ có [anh1] [anh2]…, còn lại xếp lưới ở cuối
       const infoHtml =
         p.desc || (p.contentImages || []).length
@@ -155,6 +172,17 @@
            </div>`
         : "";
 
+      // Khối giá — dùng chung cho lúc dựng trang lần đầu và lúc đổi phân loại
+      function priceBlockHtml(price, oldPrice) {
+        return `
+          ${formatVnd(price)}
+          ${oldPrice ? `<small>${formatVnd(oldPrice)}</small>` : ""}
+          ${oldPrice ? `<span class="save-badge">Tiết kiệm ${formatVnd(oldPrice - price)}</span>` : ""}`;
+      }
+
+      const initPrice = selectedVariant ? selectedVariant.price : p.price;
+      const initOldPrice = selectedVariant ? selectedVariant.oldPrice : p.oldPrice;
+
       box.innerHTML = `
         <div class="detail-wrap">
           <div>
@@ -164,13 +192,10 @@
           <div class="detail-info">
             ${p.tag ? `<div class="product-tag">${escHtml(p.tag)}</div>` : ""}
             <h1>${escHtml(p.name)}</h1>
-            <div class="detail-price">
-              ${formatVnd(p.price)}
-              ${p.oldPrice ? `<small>${formatVnd(p.oldPrice)}</small>` : ""}
-              ${p.oldPrice ? `<span class="save-badge">Tiết kiệm ${formatVnd(p.oldPrice - p.price)}</span>` : ""}
-            </div>
+            <div class="detail-price" id="detail-price">${priceBlockHtml(initPrice, initOldPrice)}</div>
             ${p.shortDesc ? `<p class="short-desc">${escHtml(p.shortDesc)}</p>` : ""}
             <div id="rating-summary"></div>
+            ${variantHtml}
             ${uspHtml}
             <button class="btn btn-primary add-cart-detail" style="width:100%; margin-top:8px">Thêm vào giỏ 🛒</button>
             <div class="detail-trust">
@@ -226,9 +251,36 @@
         });
       });
 
+      // Chọn phân loại (màu/size…) — đổi giá hiện thị, đổi ảnh nếu phân loại có ảnh riêng
+      const variantPicker = document.getElementById("variant-picker");
+      if (variantPicker) {
+        variantPicker.addEventListener("click", (e) => {
+          const btn = e.target.closest(".variant-pill");
+          if (!btn) return;
+          selectedVariant = variants.find((v) => v.id === btn.dataset.vid) || null;
+
+          variantPicker.querySelectorAll(".variant-pill").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+
+          document.getElementById("detail-price").innerHTML = priceBlockHtml(
+            selectedVariant.price,
+            selectedVariant.oldPrice
+          );
+
+          if (selectedVariant.image) {
+            const mainImg = document.getElementById("main-img");
+            if (mainImg) mainImg.src = selectedVariant.image;
+            box.querySelectorAll(".gallery-thumb").forEach((b) => b.classList.remove("active"));
+          }
+        });
+      }
+
       // Thêm vào giỏ
       box.querySelector(".add-cart-detail").addEventListener("click", (e) => {
-        addToCart({ id: p.id, name: p.name, price: p.price, emoji: p.emoji || "🛍️" });
+        const cartId = selectedVariant ? `${p.id}::${selectedVariant.id}` : p.id;
+        const cartName = selectedVariant ? `${p.name} — ${selectedVariant.name}` : p.name;
+        const cartPrice = selectedVariant ? selectedVariant.price : p.price;
+        addToCart({ id: cartId, name: cartName, price: cartPrice, emoji: p.emoji || "🛍️" });
         e.target.textContent = "Đã thêm vào giỏ ✓";
         setTimeout(() => (e.target.textContent = "Thêm vào giỏ 🛒"), 1500);
         showToast("Đã thêm vào giỏ 🧡");

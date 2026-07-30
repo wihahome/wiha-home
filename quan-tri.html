@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=12" />
+  <link rel="stylesheet" href="css/style.css?v=13" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -76,6 +76,14 @@
 
     <!-- Tab sản phẩm -->
     <div class="admin-panel hidden" id="tab-products">
+      <div class="cat-manager">
+        <div class="cat-manager-head">
+          <b>🏷️ Danh mục sản phẩm</b>
+          <button type="button" class="btn-sm btn-edit" id="add-cat-btn">+ Thêm danh mục</button>
+        </div>
+        <div class="cat-chips" id="cat-chips"></div>
+      </div>
+
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px">
         <h3>Danh sách sản phẩm</h3>
         <button class="btn btn-primary" id="add-product-btn">+ Thêm sản phẩm</button>
@@ -397,6 +405,22 @@
     </div>
   </div>
 
+  <!-- ====== Modal thêm/sửa danh mục ====== -->
+  <div class="modal-overlay" id="category-modal">
+    <div class="modal" style="width:min(420px,100%)">
+      <div class="modal-head">
+        <h3 id="category-modal-title">Thêm danh mục</h3>
+        <button class="cart-close modal-close-btn" data-modal="category-modal" aria-label="Đóng">✕</button>
+      </div>
+      <form class="admin-form" id="category-form" style="grid-template-columns:auto 1fr">
+        <input type="hidden" name="editId" />
+        <label>Icon<input name="icon" placeholder="🏷️" maxlength="8" style="width:64px; text-align:center" /></label>
+        <label>Tên danh mục *<input name="label" required maxlength="60" placeholder="VD: Đồ dùng khi đi máy bay" /></label>
+        <button type="submit" class="btn btn-primary" style="grid-column:1/-1">Lưu danh mục</button>
+      </form>
+    </div>
+  </div>
+
   <!-- ====== Modal thêm/sửa sản phẩm ====== -->
   <div class="modal-overlay" id="product-modal">
     <div class="modal" style="width:min(560px,100%)">
@@ -410,15 +434,8 @@
         <label>Giá bán (đ) *<input name="price" type="number" min="1000" step="1000" required placeholder="385000" /></label>
         <label>Giá gạch (đ)<input name="oldPrice" type="number" min="0" step="1000" placeholder="Bỏ trống nếu không giảm" /></label>
         <label>Danh mục *
-          <select name="cat" required>
-            <option value="tui">🎒 Túi bỉm sữa</option>
-            <option value="anbu">🍼 Ăn &amp; bú</option>
-            <option value="soSinh">👶 Sơ sinh</option>
-            <option value="raNgoai">🚼 Ra ngoài</option>
-            <option value="doChoi">🧸 Đồ chơi</option>
-            <option value="me">🤱 Cho mẹ</option>
-            <option value="combo">🎁 Combo</option>
-          </select>
+          <select name="cat" id="product-cat-select" required></select>
+          <small class="field-hint">Thiếu danh mục? Đóng form này, thêm ở khung 🏷️ phía trên bảng sản phẩm.</small>
         </label>
         <label>Nhãn nhỏ<input name="tag" placeholder="VD: Bán chạy nhất" /></label>
         <label>Emoji đại diện<input name="emoji" placeholder="🎒" maxlength="4" /></label>
@@ -481,6 +498,17 @@
         <label class="span2">🎥 Video YouTube <small style="font-weight:600; color:var(--ink-soft)">(dán link — video không tốn dung lượng web)</small>
           <input name="video" placeholder="https://www.youtube.com/watch?v=..." />
         </label>
+
+        <div class="span2 upload-box">
+          <b>🎨 Phân loại <small style="font-weight:600; color:var(--ink-soft)">(tuỳ chọn — chỉ cần khi sản phẩm có nhiều màu/size)</small></b>
+          <p class="upload-hint">
+            Có phân loại thì khách sẽ chọn ngay trên trang chi tiết, mỗi loại giá riêng, ảnh riêng
+            (không bắt buộc ảnh). <b>Bỏ trống hết</b> thì sản phẩm dùng đúng giá &amp; ảnh gốc phía trên
+            như bình thường, không có gì đổi.
+          </p>
+          <div id="variant-rows"></div>
+          <button type="button" class="btn btn-sage" id="add-variant-btn" style="margin-top:8px">+ Thêm phân loại</button>
+        </div>
 
         <button type="submit" class="btn btn-primary span2">Lưu sản phẩm</button>
       </form>
@@ -713,6 +741,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=12"></script>
+  <script src="js/admin.js?v=13"></script>
 </body>
 </html>

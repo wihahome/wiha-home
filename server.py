@@ -50,6 +50,17 @@ IMAGE_ID_RE = re.compile(r"^[a-f0-9]{16}$")
 
 MAX_IMAGE_BYTES = 3_000_000  # ~3MB sau khi trình duyệt đã nén
 MAX_IMAGES_PER_PRODUCT = 6
+MAX_VARIANTS_PER_PRODUCT = 20
+
+CATEGORY_SEED = [
+    {"id": "tui", "label": "Túi bỉm sữa", "icon": "🎒"},
+    {"id": "anbu", "label": "Ăn & bú", "icon": "🍼"},
+    {"id": "soSinh", "label": "Sơ sinh", "icon": "👶"},
+    {"id": "raNgoai", "label": "Ra ngoài", "icon": "🚼"},
+    {"id": "doChoi", "label": "Đồ chơi", "icon": "🧸"},
+    {"id": "me", "label": "Cho mẹ", "icon": "🤱"},
+    {"id": "combo", "label": "Combo", "icon": "🎁"},
+]
 
 app = FastAPI(title="WIHA HOME API")
 
@@ -153,6 +164,8 @@ def ensure_seed():
         }])
     if storage.read("products", None) is None:
         storage.write("products", bundled("products", []))
+    if storage.read("categories", None) is None:
+        storage.write("categories", CATEGORY_SEED)
     if storage.read("posts", None) is None:
         storage.write("posts", bundled("posts", [{
             "id": "checklist-di-sinh",
@@ -442,6 +455,106 @@ def clean_usp(raw) -> list:
         raw = raw.split("\n")
     return [str(x).strip() for x in (raw or []) if str(x).strip()][:8]
 
+
+def clean_variants(raw) -> list:
+    """Phân loại (màu/size…) của sản phẩm — mỗi cái có giá riêng, ảnh riêng
+    tuỳ chọn. Bỏ trống danh sách này thì sản phẩm dùng đúng giá/ảnh gốc như
+    trước giờ, không có gì đổi."""
+    out = []
+    for v in (raw or [])[:MAX_VARIANTS_PER_PRODUCT]:
+        name = (v.get("name") or "").strip()[:60]
+        if not name:
+            continue
+        try:
+            price = int(v.get("price") or 0)
+        except (TypeError, ValueError):
+            price = 0
+        if price <= 0:
+            continue
+        old_price = None
+        if v.get("oldPrice"):
+            try:
+                old_price = int(v["oldPrice"])
+            except (TypeError, ValueError):
+                old_price = None
+        # Giữ nguyên id cũ nếu đang sửa (để giỏ hàng/đơn cũ không bị lệch),
+        # sản phẩm mới thì sinh id ngẫu nhiên
+        vid = str(v.get("id") or "").strip()
+        if not re.fullmatch(r"[a-f0-9]{1,16}", vid):
+            vid = secrets.token_hex(4)
+        out.append({
+            "id": vid,
+            "name": name,
+            "price": price,
+            "oldPrice": old_price,
+            "image": (clean_images([v.get("image")]) or [""])[0],
+        })
+    return out
+
+
+# ---------------- Danh mục sản phẩm (đọc: công khai, sửa: san-pham) ----------------
+
+@app.get("/api/categories")
+def list_categories():
+    return storage.read("categories", [])
+
+
+@app.post("/api/categories")
+def create_category(body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "san-pham")
+    cats = storage.read("categories", [])
+
+    label = (body.get("label") or "").strip()[:60]
+    if not label:
+        raise HTTPException(400, "Cần tên danh mục")
+    icon = (body.get("icon") or "🏷️").strip()[:8] or "🏷️"
+
+    cid = slugify(label)
+    base, n = cid, 2
+    while any(c["id"] == cid for c in cats):
+        cid = f"{base}-{n}"
+        n += 1
+
+    cat = {"id": cid, "label": label, "icon": icon}
+    cats.append(cat)
+    storage.write("categories", cats)
+    return cat
+
+
+@app.put("/api/categories/{cid}")
+def update_category(cid: str, body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "san-pham")
+    cats = storage.read("categories", [])
+    for c in cats:
+        if c["id"] == cid:
+            label = (body.get("label") or "").strip()[:60]
+            if not label:
+                raise HTTPException(400, "Cần tên danh mục")
+            c["label"] = label
+            c["icon"] = (body.get("icon") or c["icon"]).strip()[:8] or c["icon"]
+            storage.write("categories", cats)
+            return c
+    raise HTTPException(404, "Không tìm thấy danh mục")
+
+
+@app.delete("/api/categories/{cid}")
+def delete_category(cid: str, x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "san-pham")
+    cats = storage.read("categories", [])
+    if not any(c["id"] == cid for c in cats):
+        raise HTTPException(404, "Không tìm thấy danh mục")
+
+    used = sum(1 for p in storage.read("products", []) if p.get("cat") == cid)
+    if used > 0:
+        raise HTTPException(
+            400,
+            f"Còn {used} sản phẩm đang dùng danh mục này — chuyển họ sang danh mục khác trước nhé",
+        )
+
+    storage.write("categories", [c for c in cats if c["id"] != cid])
+    return {"ok": True}
+
+
 @app.get("/api/products")
 def list_products(all: int = 0, x_auth_token: str | None = Header(None)):
     products = storage.read("products", [])
@@ -497,6 +610,7 @@ def create_product(body: dict = Body(...), x_auth_token: str | None = Header(Non
         "contentImages": clean_images(body.get("contentImages")),
         "usp": clean_usp(body.get("usp")),
         "video": clean_youtube(body.get("video")),
+        "variants": clean_variants(body.get("variants")),
     }
     if not product["name"] or product["price"] <= 0:
         raise HTTPException(400, "Cần tên sản phẩm và giá > 0")
@@ -528,6 +642,7 @@ def update_product(pid: str, body: dict = Body(...), x_auth_token: str | None = 
             p["contentImages"] = clean_images(body.get("contentImages"))
             p["usp"] = clean_usp(body.get("usp"))
             p["video"] = clean_youtube(body.get("video"))
+            p["variants"] = clean_variants(body.get("variants"))
             storage.write("products", products)
             return p
     raise HTTPException(404, "Không tìm thấy sản phẩm")
@@ -631,12 +746,24 @@ def create_order(body: dict = Body(...)):
     products = {p["id"]: p for p in storage.read("products", [])}
     clean_items, subtotal = [], 0
     for it in items:
-        p = products.get(it.get("id"))
+        # id có thể là "productId" (mua thẳng) hoặc "productId::variantId"
+        # (mua theo phân loại màu/size…)
+        raw_id = str(it.get("id") or "")
+        product_id, _, variant_id = raw_id.partition("::")
+        p = products.get(product_id)
         qty = max(1, int(it.get("qty") or 1))
         if not p or not p.get("active", True):
             continue  # Sản phẩm không tồn tại hoặc đang ẩn thì bỏ qua
-        clean_items.append({"id": p["id"], "name": p["name"], "price": p["price"], "qty": qty})
-        subtotal += p["price"] * qty
+
+        price, name = p["price"], p["name"]
+        if variant_id:
+            variant = next((v for v in p.get("variants", []) if v["id"] == variant_id), None)
+            if not variant:
+                continue  # Phân loại đã bị xoá/đổi từ lúc khách thêm vào giỏ
+            price, name = variant["price"], f'{p["name"]} — {variant["name"]}'
+
+        clean_items.append({"id": raw_id, "name": name, "price": price, "qty": qty})
+        subtotal += price * qty
     if not clean_items:
         raise HTTPException(400, "Không có sản phẩm hợp lệ trong giỏ")
 

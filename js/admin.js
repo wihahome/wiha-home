@@ -2,15 +2,9 @@
 
 const TOKEN_KEY = "wh_token";
 
-const CAT_LABELS = {
-  tui: "🎒 Túi bỉm sữa",
-  anbu: "🍼 Ăn & bú",
-  soSinh: "👶 Sơ sinh",
-  raNgoai: "🚼 Ra ngoài",
-  doChoi: "🧸 Đồ chơi",
-  me: "🤱 Cho mẹ",
-  combo: "🎁 Combo",
-};
+// Nạp từ /api/categories lúc boot() — danh mục giờ do quản trị viên tự tạo,
+// không còn cố định trong code. Rỗng tạm thời cho tới khi refreshCategories() chạy.
+let CAT_LABELS = {};
 
 const STATUS_LABELS = {
   moi: "Mới",
@@ -31,6 +25,7 @@ const PERM_LABELS = {
 
 let me = null; // { username, name, perms }
 let products = [];
+let categories = [];
 let orders = [];
 let posts = [];
 let users = [];
@@ -265,6 +260,89 @@ const contentImages = createImagePicker({
   formId: "product-form",
 });
 
+/**
+ * Bộ soạn phân loại sản phẩm (màu/size…) — mỗi hàng có tên, giá, giá gạch,
+ * ảnh riêng tuỳ chọn. DOM là nguồn dữ liệu chính cho tên/giá (đọc trực tiếp
+ * lúc lưu, không đồng bộ theo từng phím gõ để khỏi mất con trỏ đang gõ).
+ */
+function createVariantEditor(containerId) {
+  const container = document.getElementById(containerId);
+  const images = new Map(); // vid -> url ảnh (rỗng nếu không có)
+  let seq = 0;
+
+  function rowHtml(v) {
+    const img = images.get(v.id) || "";
+    return `
+      <div class="variant-row" data-vid="${esc(v.id)}">
+        <label class="variant-thumb" title="Chọn ảnh riêng cho phân loại này">
+          ${img ? `<img src="${esc(img)}" alt="" />` : "<span>Ảnh</span>"}
+          <input type="file" accept="image/*" data-vimg />
+        </label>
+        <input type="text" data-vname placeholder="Tên — VD: Xám khói" value="${esc(v.name || "")}" />
+        <input type="number" min="1000" step="1000" data-vprice placeholder="Giá" value="${v.price || ""}" />
+        <input type="number" min="0" step="1000" data-voldprice placeholder="Giá gạch" value="${v.oldPrice || ""}" />
+        <button type="button" class="btn-sm btn-del" data-vdel title="Xoá phân loại">✕</button>
+      </div>`;
+  }
+
+  function addRow(v) {
+    images.set(v.id, v.image || "");
+    container.insertAdjacentHTML("beforeend", rowHtml(v));
+  }
+
+  container.addEventListener("click", (e) => {
+    if (e.target.closest("[data-vdel]")) {
+      const row = e.target.closest(".variant-row");
+      images.delete(row.dataset.vid);
+      row.remove();
+    }
+  });
+
+  container.addEventListener("change", async (e) => {
+    const fileInput = e.target.closest("[data-vimg]");
+    if (!fileInput || !fileInput.files[0]) return;
+    const row = fileInput.closest(".variant-row");
+    const thumb = row.querySelector(".variant-thumb");
+    const oldLabel = thumb.innerHTML;
+    thumb.innerHTML = "<span>…</span>";
+    try {
+      const res = await uploadImage(fileInput.files[0]);
+      images.set(row.dataset.vid, res.url);
+      thumb.innerHTML = `<img src="${esc(res.url)}" alt="" /><input type="file" accept="image/*" data-vimg />`;
+    } catch (err) {
+      thumb.innerHTML = oldLabel;
+      if (err.message !== "unauthorized") showToast(`Lỗi ảnh: ${err.message}`);
+    }
+  });
+
+  return {
+    get() {
+      return [...container.querySelectorAll(".variant-row")].map((row) => ({
+        id: row.dataset.vid,
+        name: row.querySelector("[data-vname]").value.trim(),
+        price: Number(row.querySelector("[data-vprice]").value) || 0,
+        oldPrice: Number(row.querySelector("[data-voldprice]").value) || null,
+        image: images.get(row.dataset.vid) || "",
+      }));
+    },
+    set(list) {
+      container.innerHTML = "";
+      images.clear();
+      (list || []).forEach(addRow);
+    },
+    add() {
+      addRow({ id: `new${++seq}`, name: "", price: "", oldPrice: "", image: "" });
+    },
+    clear() {
+      container.innerHTML = "";
+      images.clear();
+    },
+  };
+}
+
+const productVariants = createVariantEditor("variant-rows");
+document.getElementById("add-variant-btn").addEventListener("click", () => productVariants.add());
+
 const postCover = createImagePicker({
   inputId: "post-cover-input",
   previewId: "post-cover-preview",
@@ -367,7 +445,7 @@ async function boot() {
 
   // Nạp dữ liệu từng mảng theo quyền
   const jobs = [];
-  if (hasPerm("san-pham")) jobs.push(refreshProducts());
+  if (hasPerm("san-pham")) jobs.push(refreshCategories(), refreshProducts());
   if (hasPerm("don-hang")) jobs.push(refreshOrders());
   if (hasPerm("blog")) jobs.push(refreshPosts());
   if (hasPerm("khach-hang")) jobs.push(refreshCustomers());
@@ -434,6 +512,99 @@ function renderStats() {
       reviews.filter((r) => r.hidden).length;
 }
 
+/* ================== DANH MỤC SẢN PHẨM ================== */
+function renderCatChips() {
+  document.getElementById("cat-chips").innerHTML = categories
+    .map(
+      (c) => `
+      <span class="cat-chip">
+        ${esc(c.icon)} ${esc(c.label)}
+        <button type="button" data-edit-cat="${esc(c.id)}" title="Sửa">✏️</button>
+        <button type="button" class="del-cat" data-del-cat="${esc(c.id)}" title="Xoá">✕</button>
+      </span>`
+    )
+    .join("");
+}
+
+function fillCategorySelect() {
+  const sel = document.getElementById("product-cat-select");
+  const keep = sel.value;
+  sel.innerHTML = categories.map((c) => `<option value="${esc(c.id)}">${esc(c.icon)} ${esc(c.label)}</option>`).join("");
+  if (keep && categories.some((c) => c.id === keep)) sel.value = keep;
+}
+
+function rebuildCatLabels() {
+  CAT_LABELS = Object.fromEntries(categories.map((c) => [c.id, `${c.icon} ${c.label}`]));
+}
+
+const categoryModal = document.getElementById("category-modal");
+const categoryForm = document.getElementById("category-form");
+
+document.getElementById("add-cat-btn").addEventListener("click", () => {
+  document.getElementById("category-modal-title").textContent = "Thêm danh mục";
+  categoryForm.reset();
+  categoryForm.elements.editId.value = "";
+  categoryModal.classList.add("open");
+});
+
+document.getElementById("cat-chips").addEventListener("click", async (e) => {
+  const editId = e.target.dataset.editCat;
+  const delId = e.target.dataset.delCat;
+
+  if (editId) {
+    const c = categories.find((x) => x.id === editId);
+    if (!c) return;
+    document.getElementById("category-modal-title").textContent = "Sửa danh mục";
+    categoryForm.elements.editId.value = c.id;
+    categoryForm.elements.icon.value = c.icon;
+    categoryForm.elements.label.value = c.label;
+    categoryModal.classList.add("open");
+  }
+
+  if (delId) {
+    const c = categories.find((x) => x.id === delId);
+    if (!c) return;
+    if (!confirm(`Xoá danh mục "${c.label}"?`)) return;
+    try {
+      await api(`/api/categories/${encodeURIComponent(delId)}`, { method: "DELETE" });
+      showToast("Đã xoá danh mục");
+      await refreshCategories();
+    } catch (err) {
+      if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+    }
+  }
+});
+
+categoryForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = categoryForm.elements;
+  const body = { icon: f.icon.value, label: f.label.value };
+  try {
+    if (f.editId.value) {
+      await api(`/api/categories/${encodeURIComponent(f.editId.value)}`, {
+        method: "PUT",
+        body: JSON.stringify(body),
+      });
+      showToast("Đã lưu danh mục ✓");
+    } else {
+      await api("/api/categories", { method: "POST", body: JSON.stringify(body) });
+      showToast("Đã thêm danh mục mới 🎉");
+    }
+    categoryModal.classList.remove("open");
+    await refreshCategories();
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  }
+});
+
+async function refreshCategories() {
+  categories = await api("/api/categories");
+  rebuildCatLabels();
+  renderCatChips();
+  fillCategorySelect();
+  renderProducts(); // đổi nhãn danh mục trong bảng theo dữ liệu mới
+}
+
 /* ================== SẢN PHẨM ================== */
 function productThumb(p) {
   return p.bag
@@ -474,6 +645,7 @@ function openProductModal(p) {
   productForm.elements.editId.value = p ? p.id : "";
   productImages.clear();
   contentImages.clear();
+  productVariants.clear();
   if (p) {
     productForm.elements.name.value = p.name;
     productForm.elements.price.value = p.price;
@@ -491,6 +663,7 @@ function openProductModal(p) {
     productForm.elements.video.value = p.video || "";
     productImages.set(p.images);
     contentImages.set(p.contentImages);
+    productVariants.set(p.variants);
   }
   productModal.classList.add("open");
 }
@@ -500,6 +673,10 @@ document.getElementById("add-product-btn").addEventListener("click", () => openP
 productForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = productForm.elements;
+
+  // Hàng phân loại lỡ để trống tên/giá thì bỏ qua thay vì chặn lưu cả form
+  const variants = productVariants.get().filter((v) => v.name && v.price > 0);
+
   const body = {
     name: f.name.value,
     price: parseInt(f.price.value, 10),
@@ -517,6 +694,7 @@ productForm.addEventListener("submit", async (e) => {
     contentImages: contentImages.get(),
     usp: f.usp.value,
     video: f.video.value,
+    variants,
   };
   try {
     if (f.editId.value) {
