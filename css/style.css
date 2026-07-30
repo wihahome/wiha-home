@@ -475,6 +475,10 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   gap: 20px;
 }
 
+/* Khối combo ở trang chủ để 3 thẻ một hàng cho rộng rãi. Khai ở đây (không
+   để style inline trong HTML) để các mốc responsive bên dưới sửa được. */
+#combo-grid { grid-template-columns: repeat(3, 1fr); }
+
 .product-card {
   background: var(--card);
   border-radius: var(--radius);
@@ -2309,7 +2313,9 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   .hero-inner { padding: 64px 20px 80px; }
   .usp { grid-template-columns: repeat(2, 1fr); }
   .cat-grid { grid-template-columns: repeat(2, 1fr); }
-  .product-grid { grid-template-columns: repeat(2, 1fr); }
+  /* Kể cả #combo-grid, kẻo nó giữ 3 cột lệch với các lưới bên cạnh */
+  .product-grid,
+  #combo-grid { grid-template-columns: repeat(2, 1fr); }
   .review-grid { grid-template-columns: 1fr; }
   .checklist-wrap { grid-template-columns: 1fr; }
   .footer-grid { grid-template-columns: 1fr 1fr; }
@@ -2338,7 +2344,47 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   .menu-toggle { display: grid; place-items: center; }
 
   .usp { grid-template-columns: 1fr; }
-  .product-grid { grid-template-columns: 1fr; }
-  .cat-grid { grid-template-columns: 1fr 1fr; }
   .section { padding: 52px 0; }
+
+  /* Trên điện thoại: danh mục và sản phẩm xếp 2 cột, thẻ vuông — lướt xem
+     nhanh như mấy app bán hàng, đỡ phải cuộn dài. */
+  .cat-grid,
+  .product-grid,
+  #combo-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+
+  .cat-card {
+    aspect-ratio: 1 / 1;
+    padding: 14px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .cat-card .cat-icon { font-size: 2rem; margin-bottom: 6px; }
+  .cat-card h3 { font-size: 0.95rem; margin-bottom: 2px; }
+  .cat-card small { font-size: 0.76rem; line-height: 1.35; }
+
+  /* Ảnh sản phẩm vuông thay vì cao cố định, cho 2 thẻ cạnh nhau đều nhau */
+  .product-thumb {
+    height: auto;
+    aspect-ratio: 1 / 1;
+    font-size: 3rem;
+  }
+
+  .product-thumb svg { width: 68%; }
+
+  .product-info { padding: 12px 12px 14px; }
+  .product-info h3 { font-size: 0.97rem; }
+  .product-price { font-size: 1.02rem; margin-bottom: 10px; }
+  .product-price small { margin-left: 5px; }
+  .product-tag { font-size: 0.72rem; }
+
+  /* Thẻ hẹp lại nên chữ trên nút phải nhỏ hơn, kẻo xuống dòng */
+  .add-cart,
+  .choose-variant,
+  .card-soldout { font-size: 0.84rem; padding: 9px 6px; }
 }
