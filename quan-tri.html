@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20" />
+  <link rel="stylesheet" href="css/style.css?v=22" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -67,6 +67,7 @@
       <button class="chip hidden" data-tab="customers" data-perm="khach-hang">🧡 Khách hàng</button>
       <button class="chip hidden" data-tab="reviews" data-perm="danh-gia">⭐ Đánh giá</button>
       <button class="chip hidden" data-tab="users" data-perm="quan-tri">👥 Tài khoản</button>
+      <button class="chip hidden" data-tab="home" data-perm="cai-dat">🏠 Trang chủ</button>
       <button class="chip hidden" data-tab="slides" data-perm="cai-dat">🖼️ Banner trang chủ</button>
       <button class="chip hidden" data-tab="shipping" data-perm="cai-dat">🚚 Phí giao hàng</button>
       <button class="chip hidden" data-tab="ai" data-perm="cai-dat">🤖 AI viết bài</button>
@@ -170,6 +171,106 @@
           <tbody id="user-rows"></tbody>
         </table>
       </div>
+    </div>
+
+    <!-- Tab các phần trên trang chủ -->
+    <div class="admin-panel hidden" id="tab-home">
+      <h3 style="margin-bottom:6px">Các phần trên trang chủ</h3>
+      <p style="color:var(--ink-soft); font-size:0.93rem; margin-bottom:20px">
+        Bỏ tick <b>Hiện phần này</b> là ẩn khỏi trang chủ mà không mất nội dung.
+        Riêng <b>banner slide</b> sửa ở tab 🖼️ bên cạnh.
+      </p>
+
+      <form class="admin-form" id="home-form">
+
+        <fieldset class="span2 hp-block">
+          <legend><label class="hp-on"><input type="checkbox" data-on="usp" /> ✅ 4 ô cam kết</label></legend>
+          <p class="field-hint span2" style="margin:0 0 10px">
+            Gõ <code>{freeship}</code> ở dòng tiêu đề để tự điền theo mức miễn phí ship
+            bạn đặt ở tab 🚚 — đổi phí ship là chữ ở đây đổi theo.
+          </p>
+          <div class="span2" id="usp-rows"></div>
+        </fieldset>
+
+        <fieldset class="span2 hp-block">
+          <legend><label class="hp-on"><input type="checkbox" data-on="cats" /> 🏷️ Khối danh mục</label></legend>
+          <p class="field-hint span2" style="margin:0 0 10px">
+            Các ô danh mục tự lấy đúng danh mục bạn đang có ở tab 📦 Sản phẩm.
+          </p>
+          <label class="span2">Tiêu đề<input data-f="cats.title" maxlength="120" /></label>
+          <label class="span2">Mô tả<textarea data-f="cats.sub" rows="2" maxlength="300"></textarea></label>
+        </fieldset>
+
+        <fieldset class="span2 hp-block">
+          <legend><label class="hp-on"><input type="checkbox" data-on="featured" /> ⭐ Sản phẩm nổi bật</label></legend>
+          <label class="span2">Tiêu đề<input data-f="featured.title" maxlength="120" /></label>
+          <label class="span2">Mô tả<textarea data-f="featured.sub" rows="2" maxlength="300"></textarea></label>
+          <label>Hiện tối đa mấy sản phẩm?<input data-f="featured.limit" type="number" min="1" max="12" /></label>
+          <div class="span2">
+            <b style="font-size:0.92rem">Chọn sản phẩm hiện ở trang chủ</b>
+            <p class="field-hint" style="margin:4px 0 8px">
+              Bỏ trống danh sách này thì trang chủ tự lấy các sản phẩm có tick
+              <b>“Hiện ở trang chủ”</b> trong form sản phẩm.
+            </p>
+            <select id="hp-add-product"><option value="">— Chọn sản phẩm để thêm —</option></select>
+            <div id="hp-featured-list" class="hp-list"></div>
+          </div>
+        </fieldset>
+
+        <fieldset class="span2 hp-block">
+          <legend><label class="hp-on"><input type="checkbox" data-on="live" /> 🔴 Băng LIVE</label></legend>
+          <label>Nhãn nhỏ<input data-f="live.badge" maxlength="60" /></label>
+          <label>Chữ trên nút<input data-f="live.btnText" maxlength="60" placeholder="Bỏ trống để ẩn nút" /></label>
+          <label class="span2">Tiêu đề<input data-f="live.title" maxlength="160" /></label>
+          <label class="span2">Mô tả<textarea data-f="live.text" rows="3" maxlength="600"></textarea></label>
+          <label class="span2">Link nút<input data-f="live.btnLink" maxlength="300" placeholder="https://www.tiktok.com/@..." /></label>
+        </fieldset>
+
+        <fieldset class="span2 hp-block">
+          <legend><label class="hp-on"><input type="checkbox" data-on="combo" /> 🎁 Khối combo</label></legend>
+          <p class="field-hint span2" style="margin:0 0 10px">
+            Khối này lấy sản phẩm theo một danh mục. Danh mục đó chưa có sản phẩm nào thì
+            trang chủ tự ẩn khối, khỏi để chỗ trống.
+          </p>
+          <label>Lấy sản phẩm từ danh mục<select data-f="combo.cat" id="hp-combo-cat"></select></label>
+          <label>Hiện tối đa mấy sản phẩm?<input data-f="combo.limit" type="number" min="1" max="12" /></label>
+          <label class="span2">Tiêu đề<input data-f="combo.title" maxlength="120" /></label>
+          <label class="span2">Mô tả<textarea data-f="combo.sub" rows="2" maxlength="300"></textarea></label>
+        </fieldset>
+
+        <fieldset class="span2 hp-block">
+          <legend><label class="hp-on"><input type="checkbox" data-on="guide" /> 📖 Cẩm nang + checklist</label></legend>
+          <label>Chữ trên nút<input data-f="guide.btnText" maxlength="60" placeholder="Bỏ trống để ẩn nút" /></label>
+          <label>Link nút<input data-f="guide.btnLink" maxlength="300" placeholder="cam-nang.html" /></label>
+          <label class="span2">Tiêu đề<input data-f="guide.title" maxlength="120" /></label>
+          <label class="span2">Mô tả<textarea data-f="guide.text" rows="3" maxlength="600"></textarea></label>
+          <label class="span2">Tiêu đề khung checklist<input data-f="guide.cardTitle" maxlength="160" /></label>
+          <label class="span2">Các dòng trong checklist <small style="font-weight:600; color:var(--ink-soft)">(mỗi dòng một ý, tối đa 10)</small>
+            <textarea data-f="guide.items" rows="7"></textarea>
+          </label>
+        </fieldset>
+
+        <fieldset class="span2 hp-block">
+          <legend><label class="hp-on"><input type="checkbox" data-on="join" /> 🎉 Mời đăng ký thành viên</label></legend>
+          <label>Emoji<input data-f="join.icon" maxlength="8" /></label>
+          <label>Chữ trên nút<input data-f="join.btnText" maxlength="60" placeholder="Bỏ trống để ẩn nút" /></label>
+          <label class="span2">Tiêu đề<input data-f="join.title" maxlength="160" /></label>
+          <label class="span2">Mô tả<textarea data-f="join.text" rows="3" maxlength="600"></textarea></label>
+          <label class="span2">Link nút<input data-f="join.btnLink" maxlength="300" placeholder="dang-ky.html" /></label>
+        </fieldset>
+
+        <fieldset class="span2 hp-block">
+          <legend><label class="hp-on"><input type="checkbox" data-on="reviews" /> 💬 Đánh giá của khách</label></legend>
+          <p class="field-hint span2" style="margin:0 0 10px">
+            Hiện 3 đánh giá thật mới nhất mà bạn đã duyệt ở tab ⭐ Đánh giá.
+            <b>Chưa duyệt đánh giá nào thì trang chủ tự ẩn khối này</b> — không hiện nội dung mẫu.
+          </p>
+          <label class="span2">Tiêu đề<input data-f="reviews.title" maxlength="120" /></label>
+          <label class="span2">Mô tả<textarea data-f="reviews.sub" rows="2" maxlength="300"></textarea></label>
+        </fieldset>
+
+        <button type="submit" class="btn btn-primary span2">Lưu trang chủ</button>
+      </form>
     </div>
 
     <!-- Tab banner trang chủ -->
@@ -758,6 +859,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=20"></script>
+  <script src="js/admin.js?v=22"></script>
 </body>
 </html>

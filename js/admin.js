@@ -633,7 +633,7 @@ async function boot() {
   if (hasPerm("danh-gia")) jobs.push(refreshReviews());
   if (hasPerm("quan-tri")) jobs.push(refreshUsers());
   if (hasPerm("cai-dat"))
-    jobs.push(refreshBranding(), refreshTracking(), refreshSlides(), refreshShipping(), refreshAi(), refreshSocial());
+    jobs.push(refreshBranding(), refreshTracking(), refreshSlides(), refreshShipping(), refreshAi(), refreshSocial(), refreshHome());
   jobs.push(loadLogoBadge());
 
   // Khung nhờ AI chỉ hiện với người có quyền viết blog
@@ -650,8 +650,10 @@ function activateTab(tab) {
   document.querySelectorAll("#admin-tabs .chip").forEach((c) =>
     c.classList.toggle("active", c.dataset.tab === tab)
   );
-  ["products", "orders", "blog", "customers", "reviews", "users", "slides", "shipping", "ai", "social", "tracking"].forEach((t) => {
-    document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
+  // Lấy thẳng từ các panel đang có trong trang, khỏi phải nhớ cập nhật danh sách
+  // mỗi lần thêm tab mới
+  document.querySelectorAll(".admin-panel").forEach((panel) => {
+    panel.classList.toggle("hidden", panel.id !== `tab-${tab}`);
   });
 }
 
@@ -2024,6 +2026,161 @@ shippingForm.addEventListener("submit", async (e) => {
     btn.textContent = "Lưu phí giao hàng";
   }
 });
+
+/* ================== CÁC PHẦN TRÊN TRANG CHỦ ================== */
+const homeForm = document.getElementById("home-form");
+let homeFeaturedIds = [];
+// Bản riêng để chọn ở tab này. Không dùng chung `products`/`categories` vì tab
+// này nạp song song với tab sản phẩm, ghi đè lẫn nhau là bảng sản phẩm sai.
+let hpProducts = [];
+let hpCats = [];
+
+const homeFields = () => [...homeForm.querySelectorAll("[data-f]")];
+
+/** Luôn hiện đúng 4 hàng cam kết — hàng nào bỏ trống tiêu đề thì lúc lưu tự bỏ. */
+function renderUspRows(items) {
+  document.getElementById("usp-rows").innerHTML = [0, 1, 2, 3]
+    .map((i) => (items || [])[i] || { icon: "", title: "", sub: "" })
+    .map(
+      (it) => `
+      <div class="usp-row">
+        <input type="text" data-usp="icon" maxlength="8" placeholder="Icon" value="${esc(it.icon || "")}" />
+        <input type="text" data-usp="title" maxlength="60" placeholder="Tiêu đề — VD: Đổi trả 30 ngày" value="${esc(it.title || "")}" />
+        <input type="text" data-usp="sub" maxlength="80" placeholder="Dòng phụ" value="${esc(it.sub || "")}" />
+      </div>`
+    )
+    .join("");
+}
+
+function renderFeaturedPicker() {
+  const box = document.getElementById("hp-featured-list");
+  if (!homeFeaturedIds.length) {
+    box.innerHTML =
+      '<p class="field-hint">Chưa chọn sản phẩm nào — trang chủ đang tự lấy theo tick “Hiện ở trang chủ”.</p>';
+    return;
+  }
+  box.innerHTML = homeFeaturedIds
+    .map((id, i) => {
+      const p = hpProducts.find((x) => x.id === id);
+      return `
+        <div class="hp-item" data-i="${i}">
+          <span>${esc(p ? p.name : `${id} (không còn)`)}</span>
+          <button type="button" data-act="up" ${i === 0 ? "disabled" : ""} title="Lên trên">▲</button>
+          <button type="button" data-act="down" ${i === homeFeaturedIds.length - 1 ? "disabled" : ""} title="Xuống dưới">▼</button>
+          <button type="button" class="btn-del" data-act="del" title="Bỏ khỏi trang chủ">✕</button>
+        </div>`;
+    })
+    .join("");
+}
+
+function fillFeaturedSelect() {
+  document.getElementById("hp-add-product").innerHTML =
+    '<option value="">— Chọn sản phẩm để thêm —</option>' +
+    hpProducts
+      .filter((p) => !homeFeaturedIds.includes(p.id))
+      .map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`)
+      .join("");
+}
+
+/** Danh mục cho khối combo. Danh mục đã xoá vẫn hiện, kèm ghi chú, để lưu lại
+    không âm thầm đổi sang danh mục khác. */
+function fillComboCatSelect(current) {
+  const sel = document.getElementById("hp-combo-cat");
+  const opts = hpCats.map((c) => `<option value="${esc(c.id)}">${esc(c.icon)} ${esc(c.label)}</option>`);
+  if (current && !hpCats.some((c) => c.id === current)) {
+    opts.unshift(`<option value="${esc(current)}">${esc(current)} — danh mục đã xoá</option>`);
+  }
+  sel.innerHTML = opts.join("");
+}
+
+function renderHome(cfg) {
+  // Nạp lựa chọn cho các ô select trước, rồi mới gán giá trị, kẻo bị rơi
+  fillComboCatSelect(cfg.combo?.cat);
+
+  homeForm.querySelectorAll("[data-on]").forEach((cb) => {
+    cb.checked = cfg[cb.dataset.on]?.on !== false;
+  });
+  homeFields().forEach((el) => {
+    const [sec, key] = el.dataset.f.split(".");
+    const v = cfg[sec]?.[key];
+    el.value = Array.isArray(v) ? v.join("\n") : v ?? "";
+  });
+
+  renderUspRows(cfg.usp?.items);
+  homeFeaturedIds = [...(cfg.featured?.ids || [])];
+  fillFeaturedSelect();
+  renderFeaturedPicker();
+}
+
+document.getElementById("hp-add-product").addEventListener("change", (e) => {
+  if (!e.target.value) return;
+  homeFeaturedIds.push(e.target.value);
+  fillFeaturedSelect();
+  renderFeaturedPicker();
+});
+
+document.getElementById("hp-featured-list").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-act]");
+  if (!btn) return;
+  const i = Number(btn.closest(".hp-item").dataset.i);
+  const act = btn.dataset.act;
+  if (act === "del") homeFeaturedIds.splice(i, 1);
+  else if (act === "up" && i > 0)
+    [homeFeaturedIds[i - 1], homeFeaturedIds[i]] = [homeFeaturedIds[i], homeFeaturedIds[i - 1]];
+  else if (act === "down" && i < homeFeaturedIds.length - 1)
+    [homeFeaturedIds[i], homeFeaturedIds[i + 1]] = [homeFeaturedIds[i + 1], homeFeaturedIds[i]];
+  fillFeaturedSelect();
+  renderFeaturedPicker();
+});
+
+homeForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const body = {};
+  const put = (sec, key, val) => {
+    (body[sec] ||= {})[key] = val;
+  };
+
+  homeForm.querySelectorAll("[data-on]").forEach((cb) => put(cb.dataset.on, "on", cb.checked));
+  homeFields().forEach((el) => {
+    const [sec, key] = el.dataset.f.split(".");
+    put(sec, key, el.value);
+  });
+
+  // Mấy ô nhập nhiều dòng / nhiều hàng thì gom lại thành danh sách
+  body.guide.items = (body.guide.items || "").split("\n").map((s) => s.trim()).filter(Boolean);
+  body.usp.items = [...document.querySelectorAll("#usp-rows .usp-row")].map((r) => ({
+    icon: r.querySelector('[data-usp="icon"]').value,
+    title: r.querySelector('[data-usp="title"]').value,
+    sub: r.querySelector('[data-usp="sub"]').value,
+  }));
+  body.featured.ids = homeFeaturedIds;
+
+  const btn = homeForm.querySelector('button[type="submit"]');
+  btn.disabled = true;
+  btn.textContent = "Đang lưu…";
+  try {
+    renderHome(await api("/api/homepage", { method: "PUT", body: JSON.stringify(body) }));
+    showToast("Đã lưu trang chủ ✓");
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Lưu trang chủ";
+  }
+});
+
+async function refreshHome() {
+  // Cần danh sách sản phẩm + danh mục để chọn. Có quyền sản phẩm thì lấy cả
+  // hàng đang ẩn, không thì bản công khai cũng đủ dùng.
+  const [prods, cats, cfg] = await Promise.all([
+    api(hasPerm("san-pham") ? "/api/products?all=1" : "/api/products").catch(() => []),
+    api("/api/categories").catch(() => []),
+    api("/api/homepage"),
+  ]);
+  hpProducts = prods;
+  hpCats = cats;
+  renderHome(cfg);
+}
 
 /* ================== LOGO THƯƠNG HIỆU ================== */
 const brandingForm = document.getElementById("branding-form");

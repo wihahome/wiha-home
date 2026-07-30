@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=20" />
+  <link rel="stylesheet" href="css/style.css?v=22" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧸</text></svg>" />
 </head>
 <body>
@@ -72,9 +72,9 @@
     </div>
   </section>
 
-  <!-- ======================= USP ======================= -->
-  <div class="container">
-    <div class="usp">
+  <!-- ======================= USP (quản trị sửa được ở tab 🏠 Trang chủ) ======================= -->
+  <div class="container" id="sec-usp">
+    <div class="usp" id="usp-grid">
       <div class="usp-item">
         <span class="usp-icon">🚚</span>
         <div id="usp-freeship"><b>Freeship từ 399k</b><small>Giao nhanh toàn quốc</small></div>
@@ -94,62 +94,21 @@
     </div>
   </div>
 
-  <!-- ======================= DANH MỤC ======================= -->
+  <!-- ======================= DANH MỤC (nạp từ danh mục thật của shop) ======================= -->
   <section class="section" id="danh-muc">
     <div class="container">
-      <h2 class="section-title">Mẹ cần gì cho bé hôm nay?</h2>
-      <p class="section-sub">Chọn theo nhu cầu — tụi mình xếp sẵn từng góc như xếp kệ trong phòng bé.</p>
+      <h2 class="section-title" id="cats-title">Mẹ cần gì cho bé hôm nay?</h2>
+      <p class="section-sub" id="cats-sub">Chọn theo nhu cầu — tụi mình xếp sẵn từng góc như xếp kệ trong phòng bé.</p>
 
-      <div class="cat-grid">
-        <a class="cat-card" href="san-pham.html?cat=tui">
-          <div class="cat-icon">🎒</div>
-          <h3>Túi bỉm sữa</h3>
-          <small>Balo · đeo chéo · mini</small>
-        </a>
-        <a class="cat-card" href="san-pham.html?cat=anbu">
-          <div class="cat-icon">🍼</div>
-          <h3>Ăn &amp; bú</h3>
-          <small>Bình sữa · máy hâm · ăn dặm</small>
-        </a>
-        <a class="cat-card" href="san-pham.html?cat=soSinh">
-          <div class="cat-icon">👶</div>
-          <h3>Đồ sơ sinh</h3>
-          <small>Quần áo · khăn · quấn chũn</small>
-        </a>
-        <a class="cat-card" href="san-pham.html?cat=raNgoai">
-          <div class="cat-icon">🚼</div>
-          <h3>Bé ra ngoài</h3>
-          <small>Địu · phụ kiện xe đẩy</small>
-        </a>
-        <a class="cat-card" href="san-pham.html?cat=doChoi">
-          <div class="cat-icon">🧸</div>
-          <h3>Đồ chơi</h3>
-          <small>Theo tháng tuổi của bé</small>
-        </a>
-        <a class="cat-card" href="san-pham.html?cat=me">
-          <div class="cat-icon">🤱</div>
-          <h3>Dành cho mẹ</h3>
-          <small>Hút sữa · trữ sữa · bình giữ nhiệt</small>
-        </a>
-        <a class="cat-card" href="san-pham.html?cat=combo">
-          <div class="cat-icon">🎁</div>
-          <h3>Combo quà tặng</h3>
-          <small>Set đi sinh · quà đầy tháng</small>
-        </a>
-        <a class="cat-card" href="cam-nang.html">
-          <div class="cat-icon">📖</div>
-          <h3>Cẩm nang mẹ</h3>
-          <small>Checklist &amp; kinh nghiệm thật</small>
-        </a>
-      </div>
+      <div class="cat-grid" id="cat-grid"></div>
     </div>
   </section>
 
   <!-- ======================= TÚI BỈM SỮA NỔI BẬT ======================= -->
   <section class="section" id="noi-bat" style="padding-top:0">
     <div class="container">
-      <h2 class="section-title">Túi bỉm sữa bán chạy 🎒</h2>
-      <p class="section-sub">4 màu pastel đúng tông kệ nhà mình — ngăn giữ nhiệt bình sữa, khoang riêng đồ ướt, cổng USB.</p>
+      <h2 class="section-title" id="featured-title">Túi bỉm sữa bán chạy 🎒</h2>
+      <p class="section-sub" id="featured-sub">4 màu pastel đúng tông kệ nhà mình — ngăn giữ nhiệt bình sữa, khoang riêng đồ ướt, cổng USB.</p>
 
       <div class="product-grid" id="featured-grid"></div>
 
@@ -164,14 +123,14 @@
     <div class="container">
       <div class="live-band">
         <div>
-          <span class="live-dot">WIHA HOME LIVE!</span>
-          <h2>Xem live — hỏi trực tiếp, chốt deal riêng 🔴</h2>
-          <p>
-            Tối <b>thứ 3 · 5 · 7 lúc 20h</b> trên TikTok, tụi mình mở túi cho xem từng ngăn,
+          <span class="live-dot" id="live-badge">WIHA HOME LIVE!</span>
+          <h2 id="live-title">Xem live — hỏi trực tiếp, chốt deal riêng 🔴</h2>
+          <p id="live-text">
+            Tối thứ 3 · 5 · 7 lúc 20h trên TikTok, tụi mình mở túi cho xem từng ngăn,
             test chống thấm tại chỗ và trả lời mọi câu hỏi của mẹ. Giá trong live luôn tốt hơn giá web.
           </p>
         </div>
-        <a class="btn btn-primary" href="https://www.tiktok.com/" target="_blank" rel="noopener">Theo dõi kênh TikTok</a>
+        <a class="btn btn-primary" id="live-btn" href="https://www.tiktok.com/" target="_blank" rel="noopener">Theo dõi kênh TikTok</a>
       </div>
     </div>
   </section>
@@ -179,8 +138,8 @@
   <!-- ======================= COMBO ======================= -->
   <section class="section" id="combo" style="padding-top:0">
     <div class="container">
-      <h2 class="section-title">Combo quà tặng 🎁</h2>
-      <p class="section-sub">Đi thăm em bé mới sinh mà chưa biết mua gì? Tụi mình gói sẵn — đẹp từ hộp đến từng món bên trong.</p>
+      <h2 class="section-title" id="combo-title">Combo quà tặng 🎁</h2>
+      <p class="section-sub" id="combo-sub">Đi thăm em bé mới sinh mà chưa biết mua gì? Tụi mình gói sẵn — đẹp từ hộp đến từng món bên trong.</p>
 
       <div class="product-grid" id="combo-grid" style="grid-template-columns: repeat(3, 1fr)"></div>
     </div>
@@ -191,17 +150,17 @@
     <div class="container">
       <div class="checklist-wrap">
         <div>
-          <h2 class="section-title" style="text-align:left">Cẩm nang mẹ bỉm 📖</h2>
-          <p style="color:var(--ink-soft); margin-bottom:20px">
+          <h2 class="section-title" style="text-align:left" id="guide-title">Cẩm nang mẹ bỉm 📖</h2>
+          <p style="color:var(--ink-soft); margin-bottom:20px" id="guide-text">
             Kinh nghiệm thật từ các mẹ đi trước — không lý thuyết suông. Mỗi bài đều gắn
             checklist tải về được, tick từng món cho khỏi sót.
           </p>
-          <a class="btn btn-sage" href="cam-nang.html">Đọc cẩm nang →</a>
+          <a class="btn btn-sage" id="guide-btn" href="cam-nang.html">Đọc cẩm nang →</a>
         </div>
 
         <div class="checklist-card">
-          <h3>🧺 Checklist đi sinh — trong túi cần có:</h3>
-          <ul>
+          <h3 id="guide-card-title">🧺 Checklist đi sinh — trong túi cần có:</h3>
+          <ul id="guide-items">
             <li>Giấy tờ: sổ khám thai, CCCD, BHYT (ngăn khoá kéo trên cùng)</li>
             <li>Đồ bé: 5 bộ sơ sinh, mũ, bao tay chân, khăn quấn</li>
             <li>Bỉm sơ sinh 1 bịch + khăn sữa 10 cái</li>
@@ -215,63 +174,28 @@
   </section>
 
   <!-- ======================= MỜI ĐĂNG KÝ ======================= -->
-  <section class="section" style="padding-top:0">
+  <section class="section" id="join" style="padding-top:0">
     <div class="container">
       <div class="join-band">
-        <div style="font-size:2.4rem">🎁</div>
-        <h2>Thành viên WIHA HOME — giảm 10% đơn đầu tiên</h2>
-        <p>
+        <div style="font-size:2.4rem" id="join-icon">🎁</div>
+        <h2 id="join-title">Thành viên WIHA HOME — giảm 10% đơn đầu tiên</h2>
+        <p id="join-text">
           Đăng ký một lần để nhận ưu đãi riêng, biết trước hàng mới và có quà
           sinh nhật cho bé. Miễn phí, chỉ mất 30 giây.
         </p>
-        <a class="btn btn-primary" href="dang-ky.html">Đăng ký thành viên →</a>
+        <a class="btn btn-primary" id="join-btn" href="dang-ky.html">Đăng ký thành viên →</a>
       </div>
     </div>
   </section>
 
-  <!-- ======================= ĐÁNH GIÁ ======================= -->
-  <section class="section" style="padding-top:0">
+  <!-- ======================= ĐÁNH GIÁ (đánh giá thật của khách, đã được duyệt) ======================= -->
+  <!-- Chưa có đánh giá nào được duyệt thì JS ẩn cả phần này — không hiện nội dung mẫu -->
+  <section class="section" id="reviews" style="padding-top:0; display:none">
     <div class="container">
-      <h2 class="section-title">Các mẹ nói gì? 💬</h2>
-      <p class="section-sub">Hơn 4.800 mẹ đã tin tưởng — đây là những dòng tụi mình quý nhất.</p>
+      <h2 class="section-title" id="reviews-title">Các mẹ nói gì? 💬</h2>
+      <p class="section-sub" id="reviews-sub">Những dòng tụi mình quý nhất từ các mẹ đã mua hàng.</p>
 
-      <div class="review-grid">
-        <div class="review-card">
-          <div class="review-stars">★★★★★</div>
-          <p>
-            "Balo hồng phấn xinh hơn ảnh luôn á. Ngăn giữ nhiệt để 2 bình sữa vẫn ấm sau
-            3 tiếng đi chơi. Khoá kéo trơn, một tay bế con một tay mở được."
-          </p>
-          <div class="review-author">
-            <span class="review-avatar">👩</span>
-            <div><b>Mẹ Bống — Hà Nội</b><small>Mua Balo Mommy hồng phấn</small></div>
-          </div>
-        </div>
-
-        <div class="review-card">
-          <div class="review-stars">★★★★★</div>
-          <p>
-            "Mua set đi sinh tặng em gái, mở hộp ra em khóc luôn vì xúc động. Từng món
-            đều có nhãn ghi công dụng, người lần đầu làm mẹ như em đỡ bỡ ngỡ hẳn."
-          </p>
-          <div class="review-author">
-            <span class="review-avatar">👩‍🦰</span>
-            <div><b>Chị Thu — Đà Nẵng</b><small>Mua Set đi sinh 12 món</small></div>
-          </div>
-        </div>
-
-        <div class="review-card">
-          <div class="review-stars">★★★★★</div>
-          <p>
-            "Chồng mình đeo balo olive đi làm luôn vì nhìn như balo laptop 😂 Nhà có
-            2 màu, ai đưa bé đi thì xách. Đáng tiền nhất trong mấy món đồ bé nhà mình."
-          </p>
-          <div class="review-author">
-            <span class="review-avatar">👱‍♀️</span>
-            <div><b>Mẹ Su — TP.HCM</b><small>Mua Balo Mommy xám + olive</small></div>
-          </div>
-        </div>
-      </div>
+      <div class="review-grid" id="home-review-grid"></div>
     </div>
   </section>
 
@@ -337,7 +261,7 @@
 
   <div class="toast" id="toast">Đã thêm vào giỏ 🧡</div>
 
-  <script src="js/main.js?v=20"></script>
-  <script src="js/tracking.js?v=20"></script>
+  <script src="js/main.js?v=22"></script>
+  <script src="js/tracking.js?v=22"></script>
 </body>
 </html>

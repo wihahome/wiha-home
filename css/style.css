@@ -1834,6 +1834,87 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 .cat-chip button:hover { background: var(--sage-soft); }
 .cat-chip .del-cat:hover { background: #f3d3cd; }
 
+/* ---- Tab 🏠 Trang chủ ---- */
+
+.hp-block {
+  border: 2px solid var(--blush-soft);
+  border-radius: 16px;
+  padding: 14px 18px 18px;
+  margin-bottom: 6px;
+  background: #fff;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.hp-block legend {
+  padding: 0 8px;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+/* Ô tick "Hiện phần này" nằm ngay trên tiêu đề từng khối */
+.hp-on {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.hp-on input { width: auto; margin: 0 }
+
+/* Một hàng cam kết: [icon] [tiêu đề] [dòng phụ] */
+.usp-row {
+  display: grid;
+  grid-template-columns: 72px 1.2fr 1.4fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.usp-row input {
+  min-width: 0;
+  padding: 9px 10px;
+  border-radius: 11px;
+  border: 2px solid var(--blush);
+  font-family: var(--font-body);
+  font-size: 0.88rem;
+}
+
+/* Danh sách sản phẩm đã chọn hiện ở trang chủ */
+.hp-list { margin-top: 10px }
+
+.hp-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 6px;
+  background: var(--cream);
+  border-radius: 12px;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.hp-item span { flex: 1; min-width: 0; overflow-wrap: anywhere }
+
+.hp-item button {
+  border: none;
+  background: #fff;
+  border-radius: 9px;
+  padding: 4px 9px;
+  cursor: pointer;
+  font-size: 0.82rem;
+}
+
+.hp-item button:disabled { opacity: 0.35; cursor: default }
+.hp-item .btn-del { background: #f6ded8 }
+
+@media (max-width: 720px) {
+  .hp-block { grid-template-columns: 1fr }
+  .usp-row { grid-template-columns: 60px 1fr }
+}
+
 /* ---- Phân loại 2 tầng trong form sản phẩm ---- */
 
 /* Một nhóm phân loại (VD "Màu sắc") — tên nhóm + danh sách lựa chọn */

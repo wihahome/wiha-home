@@ -264,6 +264,172 @@ async function loadCategoryChips() {
   }
 }
 
+/* ================== CÁC PHẦN TRÊN TRANG CHỦ ==================
+   Shop tự bật/tắt và sửa chữ từng phần ở tab 🏠 Trang chủ trong quản trị.
+   Nạp lỗi thì giữ nguyên nội dung tĩnh có sẵn trong index.html. */
+
+let homeCfg = null;
+
+/** Đặt chữ cho một thẻ, bỏ qua nếu trang này không có thẻ đó. */
+function setText(id, value) {
+  const el = document.getElementById(id);
+  if (el && value) el.textContent = value;
+}
+
+function showSection(id, on) {
+  const el = document.getElementById(id);
+  if (el) el.style.display = on ? "" : "none";
+}
+
+function hideSectionIfEmpty(id, count) {
+  if (!count) showSection(id, false);
+}
+
+async function loadHomeConfig() {
+  if (!document.getElementById("sec-usp")) return; // Không phải trang chủ
+  try {
+    homeCfg = await (await fetch("/api/homepage")).json();
+  } catch {
+    /* Giữ nội dung tĩnh sẵn có */
+  }
+}
+
+function applyHomeConfig() {
+  if (!homeCfg) return;
+  const c = homeCfg;
+
+  // 4 ô cam kết. {freeship} tự thay bằng mức miễn phí ship shop đang đặt.
+  showSection("sec-usp", c.usp.on);
+  if (c.usp.on && (c.usp.items || []).length) {
+    document.getElementById("usp-grid").innerHTML = c.usp.items
+      .map(
+        (it) => `
+        <div class="usp-item">
+          <span class="usp-icon">${esc(it.icon || "")}</span>
+          <div>
+            <b>${esc(String(it.title || "").replace(/\{freeship\}/g, freeshipBadge()))}</b>
+            ${it.sub ? `<small>${esc(it.sub)}</small>` : ""}
+          </div>
+        </div>`
+      )
+      .join("");
+  }
+
+  showSection("danh-muc", c.cats.on);
+  setText("cats-title", c.cats.title);
+  setText("cats-sub", c.cats.sub);
+
+  showSection("noi-bat", c.featured.on);
+  setText("featured-title", c.featured.title);
+  setText("featured-sub", c.featured.sub);
+
+  showSection("live", c.live.on);
+  setText("live-badge", c.live.badge);
+  setText("live-title", c.live.title);
+  setText("live-text", c.live.text);
+  const liveBtn = document.getElementById("live-btn");
+  if (liveBtn) {
+    liveBtn.textContent = c.live.btnText || liveBtn.textContent;
+    if (c.live.btnLink) liveBtn.href = c.live.btnLink;
+    liveBtn.style.display = c.live.btnText ? "" : "none";
+  }
+
+  showSection("combo", c.combo.on);
+  setText("combo-title", c.combo.title);
+  setText("combo-sub", c.combo.sub);
+
+  showSection("cam-nang", c.guide.on);
+  setText("guide-title", c.guide.title);
+  setText("guide-text", c.guide.text);
+  setText("guide-card-title", c.guide.cardTitle);
+  const guideBtn = document.getElementById("guide-btn");
+  if (guideBtn) {
+    guideBtn.textContent = c.guide.btnText || guideBtn.textContent;
+    if (c.guide.btnLink) guideBtn.href = c.guide.btnLink;
+    guideBtn.style.display = c.guide.btnText ? "" : "none";
+  }
+  if ((c.guide.items || []).length) {
+    document.getElementById("guide-items").innerHTML = c.guide.items
+      .map((x) => `<li>${esc(x)}</li>`)
+      .join("");
+  }
+
+  showSection("join", c.join.on);
+  setText("join-icon", c.join.icon);
+  setText("join-title", c.join.title);
+  setText("join-text", c.join.text);
+  const joinBtn = document.getElementById("join-btn");
+  if (joinBtn) {
+    joinBtn.textContent = c.join.btnText || joinBtn.textContent;
+    if (c.join.btnLink) joinBtn.href = c.join.btnLink;
+    joinBtn.style.display = c.join.btnText ? "" : "none";
+  }
+
+  setText("reviews-title", c.reviews.title);
+  setText("reviews-sub", c.reviews.sub);
+}
+
+/** Lưới danh mục ở trang chủ — lấy đúng danh mục shop đang có, không ghi cứng. */
+async function loadHomeCats() {
+  const grid = document.getElementById("cat-grid");
+  if (!grid) return;
+  let cats = [];
+  try {
+    cats = await (await fetch("/api/categories")).json();
+  } catch {
+    /* Bỏ qua, khối danh mục sẽ tự ẩn bên dưới */
+  }
+  grid.innerHTML = cats
+    .map(
+      (c) => `
+      <a class="cat-card" href="san-pham.html?cat=${encodeURIComponent(c.id)}">
+        <div class="cat-icon">${esc(c.icon)}</div>
+        <h3>${esc(c.label)}</h3>
+      </a>`
+    )
+    .join("");
+  // Luôn có lối vào cẩm nang như trước
+  grid.insertAdjacentHTML(
+    "beforeend",
+    `<a class="cat-card" href="cam-nang.html">
+       <div class="cat-icon">📖</div>
+       <h3>Cẩm nang mẹ</h3>
+       <small>Checklist &amp; kinh nghiệm thật</small>
+     </a>`
+  );
+}
+
+/** Đánh giá thật của khách (đã được duyệt). Chưa có thì ẩn hẳn phần này. */
+async function loadHomeReviews() {
+  const grid = document.getElementById("home-review-grid");
+  if (!grid) return;
+  if (homeCfg && !homeCfg.reviews.on) return; // Đang tắt, giữ display:none sẵn
+
+  let reviews = [];
+  try {
+    reviews = await (await fetch("/api/reviews")).json();
+  } catch {
+    return;
+  }
+  if (!reviews.length) return;
+
+  grid.innerHTML = reviews
+    .slice(0, 3)
+    .map(
+      (r) => `
+      <div class="review-card">
+        <div class="review-stars">${"★".repeat(r.stars || 5)}</div>
+        <p>${esc(r.content)}</p>
+        <div class="review-author">
+          <span class="review-avatar">👩</span>
+          <div><b>${esc(r.name)}</b><small>${esc((r.ts || "").slice(0, 10))}</small></div>
+        </div>
+      </div>`
+    )
+    .join("");
+  showSection("reviews", true);
+}
+
 async function loadProducts() {
   // Trang không có lưới sản phẩm nào thì khỏi gọi API cho nhẹ
   if (!document.querySelector("#featured-grid, #combo-grid, #product-grid")) return;
@@ -278,23 +444,27 @@ async function loadProducts() {
     console.error("Không tải được danh sách sản phẩm");
   }
 
-  // Trang chủ: túi nổi bật + combo
+  // Trang chủ: sản phẩm nổi bật + combo, theo cấu hình shop đặt ở tab 🏠
   const featuredGrid = document.getElementById("featured-grid");
   if (featuredGrid) {
-    featuredGrid.innerHTML = products
-      .filter((p) => p.featured)
-      .slice(0, 4)
-      .map(productCardHtml)
-      .join("");
+    const cfg = homeCfg?.featured || {};
+    const chosen = (cfg.ids || [])
+      .map((id) => products.find((p) => p.id === id))
+      .filter(Boolean);
+    // Chưa chọn tay sản phẩm nào thì lấy các sản phẩm có tick "Hiện ở trang chủ"
+    const list = chosen.length ? chosen : products.filter((p) => p.featured);
+    featuredGrid.innerHTML = list.slice(0, cfg.limit || 4).map(productCardHtml).join("");
+    hideSectionIfEmpty("noi-bat", list.length);
   }
 
   const comboGrid = document.getElementById("combo-grid");
   if (comboGrid) {
-    comboGrid.innerHTML = products
-      .filter((p) => p.cat === "combo")
-      .slice(0, 3)
-      .map(productCardHtml)
-      .join("");
+    const cfg = homeCfg?.combo || {};
+    const cat = cfg.cat ?? "combo";
+    const list = products.filter((p) => p.cat === cat);
+    comboGrid.innerHTML = list.slice(0, cfg.limit || 3).map(productCardHtml).join("");
+    // Danh mục đã bị xoá / chưa có sản phẩm nào thì ẩn hẳn, khỏi để khối trống
+    hideSectionIfEmpty("combo", list.length);
   }
 
   // Trang sản phẩm: toàn bộ + lọc
@@ -745,7 +915,13 @@ document.getElementById("menu-toggle").addEventListener("click", () => {
 
 /* ---------- Khởi tạo ---------- */
 renderCart();
-loadShipping();
-loadProducts();
 loadSlides();
 loadLogo();
+
+(async () => {
+  // Phí ship phải có trước để nhãn {freeship} trong ô cam kết hiện đúng số,
+  // và cấu hình trang chủ phải có trước khi vẽ lưới sản phẩm nổi bật/combo.
+  await Promise.all([loadShipping(), loadHomeConfig()]);
+  applyHomeConfig();
+  await Promise.all([loadProducts(), loadHomeCats(), loadHomeReviews()]);
+})();

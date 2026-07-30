@@ -1245,6 +1245,200 @@ def update_branding(body: dict = Body(...), x_auth_token: str | None = Header(No
     return {"logo": logo}
 
 
+# ---------------- Các phần trên trang chủ (đọc: công khai, sửa: cai-dat) ----------------
+
+# Mặc định = đúng nội dung đang có sẵn trong index.html, để lần đầu mở tab quản
+# trị là thấy y hệt web đang chạy, sửa tới đâu đổi tới đó.
+HOMEPAGE_DEFAULT = {
+    "usp": {
+        "on": True,
+        "items": [
+            {"icon": "🚚", "title": "{freeship}", "sub": "Giao nhanh toàn quốc"},
+            {"icon": "🔄", "title": "Đổi trả 30 ngày", "sub": "Lỗi là đổi, không hỏi nhiều"},
+            {"icon": "🌿", "title": "Chất liệu an toàn", "sub": "Chọn lọc kỹ cho làn da bé"},
+            {"icon": "💬", "title": "Tư vấn mẹ bỉm", "sub": "Nhắn là rep, kể cả nửa đêm"},
+        ],
+    },
+    "cats": {
+        "on": True,
+        "title": "Mẹ cần gì cho bé hôm nay?",
+        "sub": "Chọn theo nhu cầu — tụi mình xếp sẵn từng góc như xếp kệ trong phòng bé.",
+    },
+    "featured": {
+        "on": True,
+        "title": "Túi bỉm sữa bán chạy 🎒",
+        "sub": "4 màu pastel đúng tông kệ nhà mình — ngăn giữ nhiệt bình sữa, khoang riêng đồ ướt, cổng USB.",
+        "ids": [],  # Rỗng = tự lấy các sản phẩm có tick "Hiện ở trang chủ"
+        "limit": 4,
+    },
+    "live": {
+        "on": True,
+        "badge": "WIHA HOME LIVE!",
+        "title": "Xem live — hỏi trực tiếp, chốt deal riêng 🔴",
+        "text": (
+            "Tối thứ 3 · 5 · 7 lúc 20h trên TikTok, tụi mình mở túi cho xem từng ngăn, "
+            "test chống thấm tại chỗ và trả lời mọi câu hỏi của mẹ. Giá trong live luôn tốt hơn giá web."
+        ),
+        "btnText": "Theo dõi kênh TikTok",
+        "btnLink": "https://www.tiktok.com/",
+    },
+    "combo": {
+        "on": True,
+        "title": "Combo quà tặng 🎁",
+        "sub": "Đi thăm em bé mới sinh mà chưa biết mua gì? Tụi mình gói sẵn — đẹp từ hộp đến từng món bên trong.",
+        "cat": "combo",
+        "limit": 3,
+    },
+    "guide": {
+        "on": True,
+        "title": "Cẩm nang mẹ bỉm 📖",
+        "text": (
+            "Kinh nghiệm thật từ các mẹ đi trước — không lý thuyết suông. Mỗi bài đều gắn "
+            "checklist tải về được, tick từng món cho khỏi sót."
+        ),
+        "btnText": "Đọc cẩm nang →",
+        "btnLink": "cam-nang.html",
+        "cardTitle": "🧺 Checklist đi sinh — trong túi cần có:",
+        "items": [
+            "Giấy tờ: sổ khám thai, CCCD, BHYT (ngăn khoá kéo trên cùng)",
+            "Đồ bé: 5 bộ sơ sinh, mũ, bao tay chân, khăn quấn",
+            "Bỉm sơ sinh 1 bịch + khăn sữa 10 cái",
+            "Bình sữa + hộp sữa công thức nhỏ (phòng khi sữa chưa về)",
+            "Đồ mẹ: 2 bộ sau sinh, bỉm mẹ, tất chân",
+            "Sạc dự phòng + ít đồ ăn vặt cho bố 😄",
+        ],
+    },
+    "join": {
+        "on": True,
+        "icon": "🎁",
+        "title": "Thành viên WIHA HOME — giảm 10% đơn đầu tiên",
+        "text": (
+            "Đăng ký một lần để nhận ưu đãi riêng, biết trước hàng mới và có quà "
+            "sinh nhật cho bé. Miễn phí, chỉ mất 30 giây."
+        ),
+        "btnText": "Đăng ký thành viên →",
+        "btnLink": "dang-ky.html",
+    },
+    "reviews": {
+        "on": True,
+        "title": "Các mẹ nói gì? 💬",
+        "sub": "Những dòng tụi mình quý nhất từ các mẹ đã mua hàng.",
+    },
+}
+
+MAX_USP_ITEMS = 4
+MAX_GUIDE_ITEMS = 10
+
+
+def homepage_config() -> dict:
+    """Ghép cấu hình đã lưu lên trên mặc định, theo từng phần một, để khi thêm
+    phần mới vào code thì shop không phải khai lại từ đầu."""
+    saved = storage.read("homepage", {}) or {}
+    return {key: {**base, **(saved.get(key) or {})} for key, base in HOMEPAGE_DEFAULT.items()}
+
+
+@app.get("/api/homepage")
+def get_homepage():
+    return homepage_config()
+
+
+@app.put("/api/homepage")
+def update_homepage(body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "cai-dat")
+
+    def txt(section: str, key: str, limit: int) -> str:
+        raw = (body.get(section) or {}).get(key)
+        if raw is None:
+            raw = HOMEPAGE_DEFAULT[section][key]
+        return str(raw).strip()[:limit]
+
+    def on(section: str) -> bool:
+        return bool((body.get(section) or {}).get("on", True))
+
+    def link(section: str, key: str) -> str:
+        return clean_link((body.get(section) or {}).get(key, HOMEPAGE_DEFAULT[section][key]))
+
+    def limit_num(section: str, lo: int, hi: int) -> int:
+        try:
+            n = int((body.get(section) or {}).get("limit") or HOMEPAGE_DEFAULT[section]["limit"])
+        except (TypeError, ValueError):
+            n = HOMEPAGE_DEFAULT[section]["limit"]
+        return max(lo, min(hi, n))
+
+    usp_items = []
+    for it in ((body.get("usp") or {}).get("items") or [])[:MAX_USP_ITEMS]:
+        title = str(it.get("title") or "").strip()[:60]
+        if not title:
+            continue  # Ô trống thì bỏ luôn, khỏi hiện ô rỗng trên web
+        usp_items.append({
+            "icon": str(it.get("icon") or "").strip()[:8],
+            "title": title,
+            "sub": str(it.get("sub") or "").strip()[:80],
+        })
+
+    # Chỉ nhận id sản phẩm có thật, giữ đúng thứ tự shop xếp
+    known = {p["id"] for p in storage.read("products", [])}
+    picked, seen = [], set()
+    for pid in ((body.get("featured") or {}).get("ids") or [])[:12]:
+        pid = str(pid)
+        if pid in known and pid not in seen:
+            seen.add(pid)
+            picked.append(pid)
+
+    cfg = {
+        "usp": {"on": on("usp"), "items": usp_items or HOMEPAGE_DEFAULT["usp"]["items"]},
+        "cats": {"on": on("cats"), "title": txt("cats", "title", 120), "sub": txt("cats", "sub", 300)},
+        "featured": {
+            "on": on("featured"),
+            "title": txt("featured", "title", 120),
+            "sub": txt("featured", "sub", 300),
+            "ids": picked,
+            "limit": limit_num("featured", 1, 12),
+        },
+        "live": {
+            "on": on("live"),
+            "badge": txt("live", "badge", 60),
+            "title": txt("live", "title", 160),
+            "text": txt("live", "text", 600),
+            "btnText": txt("live", "btnText", 60),
+            "btnLink": link("live", "btnLink"),
+        },
+        "combo": {
+            "on": on("combo"),
+            "title": txt("combo", "title", 120),
+            "sub": txt("combo", "sub", 300),
+            # Thiếu ô này thì lấy mặc định, giống mọi ô chữ khác — không để rơi
+            # về rỗng, vì rỗng nghĩa là không khớp danh mục nào và khối tự ẩn
+            "cat": txt("combo", "cat", 60),
+            "limit": limit_num("combo", 1, 12),
+        },
+        "guide": {
+            "on": on("guide"),
+            "title": txt("guide", "title", 120),
+            "text": txt("guide", "text", 600),
+            "btnText": txt("guide", "btnText", 60),
+            "btnLink": link("guide", "btnLink"),
+            "cardTitle": txt("guide", "cardTitle", 160),
+            "items": [
+                str(x).strip()[:200]
+                for x in ((body.get("guide") or {}).get("items") or [])[:MAX_GUIDE_ITEMS]
+                if str(x).strip()
+            ],
+        },
+        "join": {
+            "on": on("join"),
+            "icon": txt("join", "icon", 8),
+            "title": txt("join", "title", 160),
+            "text": txt("join", "text", 600),
+            "btnText": txt("join", "btnText", 60),
+            "btnLink": link("join", "btnLink"),
+        },
+        "reviews": {"on": on("reviews"), "title": txt("reviews", "title", 120), "sub": txt("reviews", "sub", 300)},
+    }
+    storage.write("homepage", cfg)
+    return cfg
+
+
 # ---------------- Mã theo dõi / Pixel (đọc: công khai, sửa: cai-dat) ----------------
 
 TRACKING_DEFAULT = {
