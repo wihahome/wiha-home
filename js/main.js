@@ -326,6 +326,20 @@ async function loadShipping() {
   renderCart();
 }
 
+/* ---------- Logo thương hiệu (tuỳ chọn — mặc định dùng emoji 🧸) ---------- */
+async function loadLogo() {
+  let logo = "";
+  try {
+    ({ logo } = await (await fetch("/api/branding")).json());
+  } catch {
+    return; // Giữ logo emoji mặc định đang có sẵn trong HTML
+  }
+  if (!logo) return;
+  document.querySelectorAll(".logo .logo-badge").forEach((el) => {
+    el.innerHTML = `<img src="${esc(logo)}" alt="" />`;
+  });
+}
+
 /* ---------- Giỏ hàng ---------- */
 const cartItemsEl = document.getElementById("cart-items");
 const cartTotalEl = document.getElementById("cart-total");
@@ -602,3 +616,4 @@ renderCart();
 loadShipping();
 loadProducts();
 loadSlides();
+loadLogo();

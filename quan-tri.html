@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=13" />
+  <link rel="stylesheet" href="css/style.css?v=14" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -352,6 +352,23 @@
 
     <!-- Tab cài đặt & pixel -->
     <div class="admin-panel hidden" id="tab-tracking">
+      <h3 style="margin-bottom:6px">🖼️ Logo thương hiệu</h3>
+      <p style="color:var(--ink-soft); font-size:0.93rem; margin-bottom:20px">
+        Tải ảnh logo riêng của shop lên đây — thay cho biểu tượng 🧸 mặc định.
+        Hiện ở đầu trang và cuối trang, trên mọi trang bán hàng.
+      </p>
+
+      <form class="admin-form" id="branding-form">
+        <div class="span2 upload-box">
+          <p class="upload-hint">Nên chọn ảnh vuông, nền trong suốt (PNG) để đẹp nhất. Không chọn thì web dùng lại 🧸 mặc định.</p>
+          <input type="file" id="branding-logo-input" accept="image/*" />
+          <div class="upload-preview" id="branding-logo-preview"></div>
+        </div>
+        <button type="submit" class="btn btn-primary span2">Lưu logo</button>
+      </form>
+
+      <hr style="margin:28px 0; border:none; border-top:2px dashed var(--blush)" />
+
       <h3 style="margin-bottom:6px">Mã theo dõi (Pixel) &amp; mã chèn thêm</h3>
       <p style="color:var(--ink-soft); font-size:0.93rem; margin-bottom:20px">
         Dán mã ở đây là tự động chạy trên <b>toàn bộ trang bán hàng</b> (không chạy ở trang quản trị,
@@ -741,6 +758,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=13"></script>
+  <script src="js/admin.js?v=14"></script>
 </body>
 </html>

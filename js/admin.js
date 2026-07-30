@@ -364,6 +364,12 @@ const slideImage = createImagePicker({
   max: 1,
 });
 
+const brandingLogo = createImagePicker({
+  inputId: "branding-logo-input",
+  previewId: "branding-logo-preview",
+  max: 1,
+});
+
 /* ---------- Toast ---------- */
 const toastEl = document.getElementById("toast");
 let toastTimer;
@@ -452,7 +458,8 @@ async function boot() {
   if (hasPerm("danh-gia")) jobs.push(refreshReviews());
   if (hasPerm("quan-tri")) jobs.push(refreshUsers());
   if (hasPerm("cai-dat"))
-    jobs.push(refreshTracking(), refreshSlides(), refreshShipping(), refreshAi(), refreshSocial());
+    jobs.push(refreshBranding(), refreshTracking(), refreshSlides(), refreshShipping(), refreshAi(), refreshSocial());
+  jobs.push(loadLogoBadge());
 
   // Khung nhờ AI chỉ hiện với người có quyền viết blog
   document.getElementById("ai-panel").classList.toggle("hidden", !hasPerm("blog"));
@@ -1838,6 +1845,50 @@ shippingForm.addEventListener("submit", async (e) => {
   } finally {
     btn.disabled = false;
     btn.textContent = "Lưu phí giao hàng";
+  }
+});
+
+/* ================== LOGO THƯƠNG HIỆU ================== */
+const brandingForm = document.getElementById("branding-form");
+
+/** Hiện logo (hoặc để nguyên 🧸 mặc định) ở góc trên trang quản trị. */
+function applyLogoBadge(logo) {
+  document.querySelectorAll(".logo .logo-badge").forEach((el) => {
+    el.innerHTML = logo ? `<img src="${esc(logo)}" alt="" />` : "🧸";
+  });
+}
+
+async function loadLogoBadge() {
+  try {
+    const { logo } = await api("/api/branding");
+    applyLogoBadge(logo);
+  } catch {
+    // Chưa đăng nhập hoặc lỗi mạng — giữ nguyên logo mặc định trong HTML
+  }
+}
+
+async function refreshBranding() {
+  const { logo } = await api("/api/branding");
+  brandingLogo.set(logo ? [logo] : []);
+}
+
+brandingForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = brandingForm.querySelector('button[type="submit"]');
+  btn.disabled = true;
+  btn.textContent = "Đang lưu…";
+  try {
+    const { logo } = await api("/api/branding", {
+      method: "PUT",
+      body: JSON.stringify({ logo: brandingLogo.get()[0] || "" }),
+    });
+    applyLogoBadge(logo);
+    showToast(logo ? "Đã lưu logo mới ✓" : "Đã bỏ logo — dùng lại 🧸 mặc định");
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Lưu logo";
   }
 });
 

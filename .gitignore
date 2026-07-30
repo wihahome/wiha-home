@@ -11,6 +11,7 @@ data/slides.json
 data/tracking.json
 data/shipping.json
 data/categories.json
+data/branding.json
 
 # Chứa khoá API và token mạng xã hội — TUYỆT ĐỐI không đưa lên git
 data/ai.json

@@ -385,12 +385,12 @@ def delete_user(username: str, x_auth_token: str | None = Header(None)):
     return {"ok": True}
 
 
-# ---------------- Kho ảnh (tải lên: san-pham hoặc blog, xem: công khai) ----------------
+# ---------------- Kho ảnh (tải lên: san-pham, blog hoặc cai-dat, xem: công khai) ----------------
 
 @app.post("/api/images")
 def upload_image(body: dict = Body(...), x_auth_token: str | None = Header(None)):
     user = current_user(x_auth_token)
-    if not ({"san-pham", "blog"} & set(user["perms"])):
+    if not ({"san-pham", "blog", "cai-dat"} & set(user["perms"])):
         raise HTTPException(403, "Tài khoản của bạn không có quyền tải ảnh")
 
     m = DATA_URL_RE.match((body.get("data") or "").strip())
@@ -1060,6 +1060,24 @@ def reorder_slides(body: dict = Body(...), x_auth_token: str | None = Header(Non
         raise HTTPException(400, "Danh sách thứ tự không khớp với slide hiện có")
     storage.write("slides", [by_id[i] for i in order])
     return {"ok": True}
+
+
+# ---------------- Logo thương hiệu (đọc: công khai, sửa: cai-dat) ----------------
+
+@app.get("/api/branding")
+def get_branding():
+    """Công khai — logo hiện thẳng trên trang nên không phải bí mật."""
+    return {"logo": (storage.read("branding", {}) or {}).get("logo", "")}
+
+
+@app.put("/api/branding")
+def update_branding(body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "cai-dat")
+    logo = str(body.get("logo") or "").strip()
+    if logo and not (logo.startswith("/api/images/") or logo.startswith("https://")):
+        raise HTTPException(400, "Logo không hợp lệ")
+    storage.write("branding", {"logo": logo})
+    return {"logo": logo}
 
 
 # ---------------- Mã theo dõi / Pixel (đọc: công khai, sửa: cai-dat) ----------------
