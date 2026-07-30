@@ -9,7 +9,16 @@
     "bag": "#a9a49c",
     "thumb": "cream",
     "tag": "Bán chạy nhất",
-    "featured": true
+    "featured": true,
+    "active": true,
+    "images": [],
+    "shortDesc": "",
+    "desc": "",
+    "contentImages": [],
+    "usp": [],
+    "video": "",
+    "variantGroups": [],
+    "variants": []
   },
   {
     "id": "bag-pink",

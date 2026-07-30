@@ -823,7 +823,6 @@ function openProductModal(p) {
     productForm.elements.cat.value = p.cat;
     productForm.elements.tag.value = p.tag || "";
     productForm.elements.emoji.value = p.emoji || "";
-    productForm.elements.bag.value = p.bag || "";
     productForm.elements.thumb.value = p.thumb || "cream";
     productForm.elements.featured.checked = !!p.featured;
     productForm.elements.active.checked = p.active !== false;
@@ -851,7 +850,6 @@ productForm.addEventListener("submit", async (e) => {
     cat: f.cat.value,
     tag: f.tag.value,
     emoji: f.emoji.value || "🛍️",
-    bag: f.bag.value || null,
     thumb: f.thumb.value,
     featured: f.featured.checked,
     active: f.active.checked,

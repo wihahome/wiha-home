@@ -679,7 +679,6 @@ def create_product(body: dict = Body(...), x_auth_token: str | None = Header(Non
         "oldPrice": int(body["oldPrice"]) if body.get("oldPrice") else None,
         "cat": body.get("cat", "tui"),
         "emoji": body.get("emoji") or "🛍️",
-        "bag": body.get("bag") or None,
         "thumb": body.get("thumb") or "cream",
         "tag": body.get("tag") or "",
         "featured": bool(body.get("featured")),
@@ -711,7 +710,9 @@ def update_product(pid: str, body: dict = Body(...), x_auth_token: str | None = 
             p["oldPrice"] = int(body["oldPrice"]) if body.get("oldPrice") else None
             p["cat"] = body.get("cat", p["cat"])
             p["emoji"] = body.get("emoji") or p["emoji"]
-            p["bag"] = body.get("bag") or None
+            # "bag" (ảnh balo vẽ bằng SVG) không còn khai được trong form nữa,
+            # nhưng vài sản phẩm cũ chưa có ảnh thật vẫn đang dùng — để nguyên,
+            # đừng xoá khi lưu, kẻo chúng mất hình.
             p["thumb"] = body.get("thumb") or p["thumb"]
             p["tag"] = body.get("tag") or ""
             p["featured"] = bool(body.get("featured"))
