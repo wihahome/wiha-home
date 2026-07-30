@@ -221,6 +221,15 @@ ensure_seed()
 migrate()
 
 
+# ---------------- Kiểm tra sống (dùng cho ping giữ web thức) ----------------
+
+@app.get("/api/health")
+def health():
+    """Endpoint siêu nhẹ — không đọc database, chỉ để dịch vụ ping gọi vào
+    cho web không bị Render cho ngủ."""
+    return {"ok": True}
+
+
 # ---------------- Đăng nhập ----------------
 
 @app.post("/api/auth/login")
