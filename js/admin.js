@@ -260,88 +260,251 @@ const contentImages = createImagePicker({
   formId: "product-form",
 });
 
-/**
- * Bộ soạn phân loại sản phẩm (màu/size…) — mỗi hàng có tên, giá, giá gạch,
- * ảnh riêng tuỳ chọn. DOM là nguồn dữ liệu chính cho tên/giá (đọc trực tiếp
- * lúc lưu, không đồng bộ theo từng phím gõ để khỏi mất con trỏ đang gõ).
- */
-function createVariantEditor(containerId) {
-  const container = document.getElementById(containerId);
-  const images = new Map(); // vid -> url ảnh (rỗng nếu không có)
-  let seq = 0;
+const MAX_VGROUPS = 2;
 
-  function rowHtml(v) {
-    const img = images.get(v.id) || "";
+/**
+ * Bộ soạn phân loại kiểu Shopee: tối đa 2 nhóm (VD "Màu sắc" × "Kích cỡ"), tên
+ * nhóm do người bán tự đặt. Nhóm 1 mỗi lựa chọn gắn được ảnh riêng. Bảng giá
+ * từng tổ hợp tự sinh lại khi thêm/bớt lựa chọn, giá đã điền vẫn giữ nguyên.
+ *
+ * Người dùng đang gõ ở khung nhóm thì chỉ vẽ lại bảng tổ hợp (khung nhóm không
+ * bị dựng lại) nên con trỏ đang gõ không bị nhảy.
+ */
+function createVariantEditor() {
+  const groupsBox = document.getElementById("variant-groups");
+  const combosBox = document.getElementById("variant-combos");
+  const addGroupBtn = document.getElementById("add-vgroup-btn");
+
+  let groups = [];          // [{ name, options: [{ id, name, image }] }]
+  const prices = new Map(); // "oid1|oid2" -> { id, price, oldPrice }
+  let seq = 0;
+  const newId = () => `n${++seq}`;
+  const keyOf = (ids) => ids.join("|");
+
+  /** Nhóm dùng được: có tên và có ít nhất một lựa chọn đã đặt tên. */
+  const usableGroups = () => groups.filter((g) => g.name && g.options.some((o) => o.name));
+
+  /** Mọi tổ hợp của các nhóm dùng được (nhân chéo tầng 1 × tầng 2). */
+  function allCombos() {
+    const lists = usableGroups().map((g) => g.options.filter((o) => o.name));
+    if (!lists.length) return [];
+    return lists.reduce((acc, opts) => acc.flatMap((row) => opts.map((o) => [...row, o])), [[]]);
+  }
+
+  /** Hút những gì đang gõ trên DOM về state, trước khi vẽ lại. */
+  function harvest() {
+    groups.forEach((g, gi) => {
+      const box = groupsBox.querySelector(`.vgroup[data-gi="${gi}"]`);
+      if (!box) return;
+      g.name = box.querySelector("[data-gname]").value.trim();
+      g.options.forEach((o) => {
+        const field = box.querySelector(`.variant-row[data-oid="${o.id}"] [data-oname]`);
+        if (field) o.name = field.value.trim();
+      });
+    });
+    combosBox.querySelectorAll("[data-ckey]").forEach((row) => {
+      const key = row.dataset.ckey;
+      prices.set(key, {
+        id: prices.get(key)?.id,
+        price: Number(row.querySelector("[data-cprice]").value) || 0,
+        oldPrice: Number(row.querySelector("[data-cold]").value) || null,
+      });
+    });
+  }
+
+  function optionRowHtml(o, gi) {
+    // Chỉ nhóm 1 mới có ảnh — giống Shopee, ảnh gắn theo màu chứ không theo size
+    const thumb = gi === 0
+      ? `<label class="variant-thumb" title="Ảnh riêng cho lựa chọn này">
+           ${o.image ? `<img src="${esc(o.image)}" alt="" />` : "<span>Ảnh</span>"}
+           <input type="file" accept="image/*" data-oimg />
+         </label>`
+      : "";
     return `
-      <div class="variant-row" data-vid="${esc(v.id)}">
-        <label class="variant-thumb" title="Chọn ảnh riêng cho phân loại này">
-          ${img ? `<img src="${esc(img)}" alt="" />` : "<span>Ảnh</span>"}
-          <input type="file" accept="image/*" data-vimg />
-        </label>
-        <input type="text" data-vname placeholder="Tên — VD: Xám khói" value="${esc(v.name || "")}" />
-        <input type="number" min="1000" step="1000" data-vprice placeholder="Giá" value="${v.price || ""}" />
-        <input type="number" min="0" step="1000" data-voldprice placeholder="Giá gạch" value="${v.oldPrice || ""}" />
-        <button type="button" class="btn-sm btn-del" data-vdel title="Xoá phân loại">✕</button>
+      <div class="variant-row" data-oid="${esc(o.id)}">
+        ${thumb}
+        <input type="text" data-oname maxlength="60"
+               placeholder="${gi === 0 ? "VD: Xám khói" : "VD: Size M"}" value="${esc(o.name)}" />
+        <button type="button" class="btn-sm btn-del" data-odel title="Xoá lựa chọn">✕</button>
       </div>`;
   }
 
-  function addRow(v) {
-    images.set(v.id, v.image || "");
-    container.insertAdjacentHTML("beforeend", rowHtml(v));
+  function renderGroups() {
+    groupsBox.innerHTML = groups
+      .map((g, gi) => `
+        <div class="vgroup" data-gi="${gi}">
+          <div class="vgroup-head">
+            <input type="text" data-gname maxlength="40"
+                   placeholder="${gi === 0 ? "Tên nhóm 1 — VD: Màu sắc" : "Tên nhóm 2 — VD: Kích cỡ"}"
+                   value="${esc(g.name)}" />
+            <button type="button" class="btn-sm btn-del" data-gdel>Xoá nhóm</button>
+          </div>
+          <div class="vgroup-opts">${g.options.map((o) => optionRowHtml(o, gi)).join("")}</div>
+          <button type="button" class="btn-sm btn-edit" data-oadd>+ Thêm lựa chọn</button>
+        </div>`)
+      .join("");
+    addGroupBtn.classList.toggle("hidden", groups.length >= MAX_VGROUPS);
   }
 
-  container.addEventListener("click", (e) => {
-    if (e.target.closest("[data-vdel]")) {
-      const row = e.target.closest(".variant-row");
-      images.delete(row.dataset.vid);
-      row.remove();
+  function renderCombos() {
+    const rows = allCombos();
+    const cols = usableGroups();
+    if (!rows.length) {
+      combosBox.innerHTML = "";
+      return;
+    }
+    combosBox.innerHTML = `
+      <div class="vcombo-note">
+        Điền giá cho từng tổ hợp. <b>Để trống giá</b> thì tổ hợp đó coi như không bán.
+      </div>
+      <div class="vcombo-table" style="--vcombo-cols:${cols.length + 2}">
+        <div class="vcombo-row vcombo-head">
+          ${cols.map((g) => `<span>${esc(g.name)}</span>`).join("")}
+          <span>Giá *</span><span>Giá gạch</span>
+        </div>
+        ${rows
+          .map((row) => {
+            const key = keyOf(row.map((o) => o.id));
+            const saved = prices.get(key) || {};
+            return `
+              <div class="vcombo-row" data-ckey="${esc(key)}">
+                ${row.map((o) => `<span data-olabel="${esc(o.id)}">${esc(o.name)}</span>`).join("")}
+                <input type="number" min="1000" step="1000" data-cprice placeholder="Giá" value="${saved.price || ""}" />
+                <input type="number" min="0" step="1000" data-cold placeholder="Giá gạch" value="${saved.oldPrice || ""}" />
+              </div>`;
+          })
+          .join("")}
+      </div>`;
+  }
+
+  function renderAll() {
+    renderGroups();
+    renderCombos();
+  }
+
+  // Gõ tên nhóm / tên lựa chọn: chỉ vẽ lại bảng tổ hợp, khung nhóm để yên
+  groupsBox.addEventListener("input", () => {
+    harvest();
+    renderCombos();
+  });
+
+  groupsBox.addEventListener("click", (e) => {
+    const gBox = e.target.closest(".vgroup");
+    if (!gBox) return;
+    const gi = Number(gBox.dataset.gi);
+
+    if (e.target.closest("[data-oadd]")) {
+      harvest();
+      groups[gi].options.push({ id: newId(), name: "", image: "" });
+      renderAll();
+    } else if (e.target.closest("[data-odel]")) {
+      harvest();
+      const oid = e.target.closest(".variant-row").dataset.oid;
+      groups[gi].options = groups[gi].options.filter((o) => o.id !== oid);
+      renderAll();
+    } else if (e.target.closest("[data-gdel]")) {
+      harvest();
+      groups.splice(gi, 1);
+      renderAll();
     }
   });
 
-  container.addEventListener("change", async (e) => {
-    const fileInput = e.target.closest("[data-vimg]");
+  groupsBox.addEventListener("change", async (e) => {
+    const fileInput = e.target.closest("[data-oimg]");
     if (!fileInput || !fileInput.files[0]) return;
-    const row = fileInput.closest(".variant-row");
-    const thumb = row.querySelector(".variant-thumb");
-    const oldLabel = thumb.innerHTML;
+    const gi = Number(fileInput.closest(".vgroup").dataset.gi);
+    const oid = fileInput.closest(".variant-row").dataset.oid;
+    const thumb = fileInput.closest(".variant-thumb");
+    const before = thumb.innerHTML;
     thumb.innerHTML = "<span>…</span>";
     try {
       const res = await uploadImage(fileInput.files[0]);
-      images.set(row.dataset.vid, res.url);
-      thumb.innerHTML = `<img src="${esc(res.url)}" alt="" /><input type="file" accept="image/*" data-vimg />`;
+      harvest();
+      const opt = groups[gi].options.find((o) => o.id === oid);
+      if (opt) opt.image = res.url;
+      renderAll();
     } catch (err) {
-      thumb.innerHTML = oldLabel;
+      thumb.innerHTML = before;
       if (err.message !== "unauthorized") showToast(`Lỗi ảnh: ${err.message}`);
     }
   });
 
+  addGroupBtn.addEventListener("click", () => {
+    if (groups.length >= MAX_VGROUPS) return;
+    harvest();
+    groups.push({ name: "", options: [{ id: newId(), name: "", image: "" }] });
+    renderAll();
+  });
+
   return {
+    /** Dữ liệu gửi lên server: { variantGroups, variants }. */
     get() {
-      return [...container.querySelectorAll(".variant-row")].map((row) => ({
-        id: row.dataset.vid,
-        name: row.querySelector("[data-vname]").value.trim(),
-        price: Number(row.querySelector("[data-vprice]").value) || 0,
-        oldPrice: Number(row.querySelector("[data-voldprice]").value) || null,
-        image: images.get(row.dataset.vid) || "",
-      }));
+      harvest();
+      const cols = usableGroups();
+      if (!cols.length) return { variantGroups: [], variants: [] };
+
+      const variants = [];
+      allCombos().forEach((row) => {
+        const saved = prices.get(keyOf(row.map((o) => o.id)));
+        if (!saved?.price) return; // Bỏ trống giá = không bán tổ hợp này
+        variants.push({
+          id: saved.id,
+          optIds: row.map((o) => o.id),
+          price: saved.price,
+          oldPrice: saved.oldPrice,
+        });
+      });
+
+      return {
+        variantGroups: cols.map((g) => ({
+          name: g.name,
+          options: g.options
+            .filter((o) => o.name)
+            .map((o) => ({ id: o.id, name: o.name, image: o.image || "" })),
+        })),
+        variants,
+      };
     },
-    set(list) {
-      container.innerHTML = "";
-      images.clear();
-      (list || []).forEach(addRow);
+
+    /** Nạp từ sản phẩm đang sửa. Dữ liệu phẳng cũ gom thành một nhóm để sửa tiếp. */
+    set(product) {
+      prices.clear();
+      seq = 0;
+      const pGroups = product?.variantGroups || [];
+      const pVariants = product?.variants || [];
+
+      if (pGroups.length) {
+        groups = pGroups.map((g) => ({
+          name: g.name,
+          options: g.options.map((o) => ({ id: o.id, name: o.name, image: o.image || "" })),
+        }));
+        pVariants.forEach((v) =>
+          prices.set(keyOf(v.optIds || []), { id: v.id, price: v.price, oldPrice: v.oldPrice })
+        );
+      } else if (pVariants.length) {
+        groups = [{
+          name: "Phân loại",
+          options: pVariants.map((v) => ({ id: v.id, name: v.name, image: v.image || "" })),
+        }];
+        pVariants.forEach((v) =>
+          prices.set(keyOf([v.id]), { id: v.id, price: v.price, oldPrice: v.oldPrice })
+        );
+      } else {
+        groups = [];
+      }
+      renderAll();
     },
-    add() {
-      addRow({ id: `new${++seq}`, name: "", price: "", oldPrice: "", image: "" });
-    },
+
     clear() {
-      container.innerHTML = "";
-      images.clear();
+      groups = [];
+      prices.clear();
+      seq = 0;
+      renderAll();
     },
   };
 }
 
-const productVariants = createVariantEditor("variant-rows");
-document.getElementById("add-variant-btn").addEventListener("click", () => productVariants.add());
+const productVariants = createVariantEditor();
 
 const postCover = createImagePicker({
   inputId: "post-cover-input",
@@ -670,7 +833,7 @@ function openProductModal(p) {
     productForm.elements.video.value = p.video || "";
     productImages.set(p.images);
     contentImages.set(p.contentImages);
-    productVariants.set(p.variants);
+    productVariants.set(p);
   }
   productModal.classList.add("open");
 }
@@ -680,9 +843,6 @@ document.getElementById("add-product-btn").addEventListener("click", () => openP
 productForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = productForm.elements;
-
-  // Hàng phân loại lỡ để trống tên/giá thì bỏ qua thay vì chặn lưu cả form
-  const variants = productVariants.get().filter((v) => v.name && v.price > 0);
 
   const body = {
     name: f.name.value,
@@ -701,7 +861,9 @@ productForm.addEventListener("submit", async (e) => {
     contentImages: contentImages.get(),
     usp: f.usp.value,
     video: f.video.value,
-    variants,
+    // Nhóm nào chưa đặt tên, tổ hợp nào chưa điền giá thì tự bỏ qua,
+    // không chặn lưu cả form
+    ...productVariants.get(),
   };
   try {
     if (f.editId.value) {

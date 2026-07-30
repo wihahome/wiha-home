@@ -1249,6 +1249,31 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   color: #fff;
 }
 
+/* Lựa chọn tầng 1 có ảnh riêng — ảnh nhỏ nằm cạnh tên, giống Shopee */
+.variant-pill.has-img {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 15px 5px 6px;
+}
+
+.variant-pill.has-img img {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  object-fit: cover;
+  display: block;
+}
+
+/* Tổ hợp chưa khai giá — vẫn bấm được, hệ thống tự kéo tầng khác về loại bán được */
+.variant-pill.sold-out {
+  opacity: 0.45;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.variant-pill.sold-out.active { opacity: 1; text-decoration: none; }
+
 .star-picker { display: flex; gap: 4px; margin: 0 0 14px; }
 
 .star-picker button {
@@ -1755,17 +1780,96 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 .cat-chip button:hover { background: var(--sage-soft); }
 .cat-chip .del-cat:hover { background: #f3d3cd; }
 
-/* Hàng phân loại (màu/size…) trong form sản phẩm */
-.variant-row {
+/* ---- Phân loại 2 tầng trong form sản phẩm ---- */
+
+/* Một nhóm phân loại (VD "Màu sắc") — tên nhóm + danh sách lựa chọn */
+.vgroup {
+  border: 2px solid var(--blush-soft);
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 12px;
+  background: #fff;
+}
+
+.vgroup-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.vgroup-head input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: 11px;
+  border: 2px solid var(--blush);
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.vgroup-opts { margin-bottom: 8px; }
+
+/* Bảng giá từng tổ hợp — tự sinh từ các lựa chọn ở trên */
+.vcombo-note {
+  margin: 16px 0 8px;
+  font-size: 0.86rem;
+  color: var(--ink-soft);
+}
+
+.vcombo-table {
+  border: 2px solid var(--blush-soft);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.vcombo-row {
   display: grid;
-  grid-template-columns: 52px 1.4fr 1fr 1fr auto;
+  grid-template-columns: repeat(var(--vcombo-cols), 1fr);
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  border-top: 1px solid var(--blush-soft);
+}
+
+.vcombo-row:first-child { border-top: none; }
+
+.vcombo-head {
+  background: var(--cream);
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 0.86rem;
+  color: var(--ink-soft);
+}
+
+.vcombo-row > span {
+  font-size: 0.88rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.vcombo-row input {
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 2px solid var(--blush);
+  font-family: var(--font-body);
+  font-size: 0.86rem;
+}
+
+/* Hàng lựa chọn: [ảnh] [tên] [✕] — nhóm 2 không có ô ảnh */
+.variant-row {
+  display: flex;
   gap: 8px;
   align-items: center;
   margin-bottom: 8px;
 }
 
-.variant-row input[type="text"],
-.variant-row input[type="number"] {
+.variant-row input[type="text"] {
+  flex: 1;
+  min-width: 0;
   padding: 9px 10px;
   border-radius: 11px;
   border: 2px solid var(--blush);
@@ -1775,6 +1879,7 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 
 .variant-thumb {
   position: relative;
+  flex: 0 0 auto;
   width: 52px;
   height: 52px;
   border-radius: 12px;
@@ -1797,8 +1902,9 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 }
 
 @media (max-width: 720px) {
-  .variant-row { grid-template-columns: 1fr 1fr; grid-template-areas: "img img" "name name" "price old" "del del"; }
-  .variant-thumb { grid-area: img; }
+  /* Bảng tổ hợp hẹp quá thì cho cuộn ngang trong khung, khỏi vỡ layout */
+  .vcombo-table { overflow-x: auto; }
+  .vcombo-row { grid-template-columns: repeat(var(--vcombo-cols), minmax(86px, 1fr)); }
 }
 
 /* Khung tải ảnh trong quản trị */

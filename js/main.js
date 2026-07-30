@@ -82,6 +82,46 @@ function cardPriceHtml(price, oldPrice, prefix = "") {
   return prefix + formatVnd(price) + old;
 }
 
+/**
+ * Các ô trên dải phân loại của thẻ sản phẩm.
+ *  - Có nhóm (2 tầng kiểu Shopee): mỗi ô là một lựa chọn của tầng 1 (VD từng
+ *    màu), giá là mức thấp nhất trong các tổ hợp của màu đó.
+ *  - Không có nhóm: mỗi ô là một phân loại phẳng (dữ liệu cũ).
+ */
+function cardVariantChoices(p) {
+  const variants = p.variants || [];
+  const tier1 = (p.variantGroups || [])[0];
+
+  if (!tier1) {
+    return variants.map((v) => ({
+      param: `v=${encodeURIComponent(v.id)}`,
+      label: v.name,
+      image: v.image || "",
+      price: v.price,
+      oldPrice: v.oldPrice || null,
+      from: false,
+    }));
+  }
+
+  return tier1.options
+    .map((o) => {
+      const combos = variants.filter((v) => (v.optIds || [])[0] === o.id);
+      if (!combos.length) return null; // Lựa chọn chưa điền giá tổ hợp nào
+      const prices = combos.map((v) => v.price);
+      const low = Math.min(...prices);
+      return {
+        param: `o=${encodeURIComponent(o.id)}`,
+        label: o.name,
+        image: o.image || "",
+        price: low,
+        // Nhiều size cùng một màu mà giá khác nhau thì hiện "Từ …"
+        oldPrice: combos.length === 1 ? combos[0].oldPrice || null : null,
+        from: Math.max(...prices) !== low,
+      };
+    })
+    .filter(Boolean);
+}
+
 function productCardHtml(p) {
   const link = `san-pham-chi-tiet.html?id=${encodeURIComponent(p.id)}`;
   const cover = (p.images || [])[0];
@@ -94,8 +134,9 @@ function productCardHtml(p) {
 
   // Có phân loại (màu/size…) thì hiện giá thấp nhất kiểu "Từ 245.000đ"
   const variants = p.variants || [];
+  const lowest = variants.length ? Math.min(...variants.map((v) => v.price)) : 0;
   const priceHtml = variants.length
-    ? cardPriceHtml(Math.min(...variants.map((v) => v.price)), null, "Từ ")
+    ? cardPriceHtml(lowest, null, "Từ ")
     : cardPriceHtml(p.price, p.oldPrice);
 
   const tag = p.tag ? `<div class="product-tag">${esc(p.tag)}</div>` : "";
@@ -104,18 +145,19 @@ function productCardHtml(p) {
   // Dải phân loại ngay trên thẻ — bấm để xem nhanh giá & ảnh của từng loại mà
   // không phải mở trang chi tiết. Loại chưa có ảnh riêng thì hiện nhãn chữ, để
   // dải không thành mấy ô ảnh bìa giống hệt nhau.
-  const variantStrip = variants.length
+  const choices = cardVariantChoices(p);
+  const variantStrip = choices.length
     ? `<div class="card-variants" role="group" aria-label="Phân loại">
-         ${variants
-           .map((v) => {
-             const inner = v.image
-               ? `<img src="${esc(v.image)}" alt="" loading="lazy" />`
-               : `<span>${esc(v.name)}</span>`;
-             return `<button type="button" class="card-variant${v.image ? "" : " is-text"}"
-                       data-vid="${escAttr(v.id)}" data-img="${escAttr(v.image || "")}"
-                       data-price="${v.price}" data-old="${v.oldPrice || ""}"
-                       data-vname="${escAttr(v.name)}"
-                       title="${escAttr(v.name)}" aria-label="${escAttr(v.name)}">${inner}</button>`;
+         ${choices
+           .map((c) => {
+             const inner = c.image
+               ? `<img src="${esc(c.image)}" alt="" loading="lazy" />`
+               : `<span>${esc(c.label)}</span>`;
+             return `<button type="button" class="card-variant${c.image ? "" : " is-text"}"
+                       data-param="${escAttr(c.param)}" data-img="${escAttr(c.image)}"
+                       data-price="${c.price}" data-old="${c.oldPrice || ""}"
+                       data-from="${c.from ? "1" : ""}" data-vname="${escAttr(c.label)}"
+                       title="${escAttr(c.label)}" aria-label="${escAttr(c.label)}">${inner}</button>`;
            })
            .join("")}
        </div>`
@@ -131,7 +173,7 @@ function productCardHtml(p) {
     <div class="product-card" data-cat="${esc(p.cat)}" data-id="${esc(p.id)}"
          data-name="${esc(p.name)}" data-price="${p.price}" data-emoji="${esc(p.emoji || "🛍️")}"
          data-cover="${escAttr(cover || "")}" data-link="${escAttr(link)}"
-         data-from="${variants.length ? Math.min(...variants.map((v) => v.price)) : ""}">
+         data-from="${lowest || ""}">
       <a class="product-thumb thumb-${esc(p.thumb || "cream")}${cover ? " has-photo" : ""}" href="${link}">
         ${thumbInner}${hasVideo}
       </a>
@@ -172,12 +214,17 @@ document.addEventListener("click", (e) => {
   }
 
   btn.classList.add("active");
-  priceEl.innerHTML = cardPriceHtml(Number(btn.dataset.price), Number(btn.dataset.old) || null);
+  priceEl.innerHTML = cardPriceHtml(
+    Number(btn.dataset.price),
+    Number(btn.dataset.old) || null,
+    btn.dataset.from ? "Từ " : ""
+  );
   if (mainImg && btn.dataset.img) mainImg.src = btn.dataset.img;
   else if (mainImg && cover) mainImg.src = cover;
   if (cta) {
-    cta.href = `${card.dataset.link}&v=${encodeURIComponent(btn.dataset.vid)}`;
-    cta.textContent = `Mua ${btn.dataset.vname}`;
+    cta.href = `${card.dataset.link}&${btn.dataset.param}`;
+    // Còn tầng 2 phải chọn (giá còn dải "Từ …") thì đừng hứa "Mua" ngay
+    cta.textContent = btn.dataset.from ? `Chọn tiếp — ${btn.dataset.vname}` : `Mua ${btn.dataset.vname}`;
   }
 });
 

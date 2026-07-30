@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=16" />
+  <link rel="stylesheet" href="css/style.css?v=17" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -517,14 +517,16 @@
         </label>
 
         <div class="span2 upload-box">
-          <b>🎨 Phân loại <small style="font-weight:600; color:var(--ink-soft)">(tuỳ chọn — chỉ cần khi sản phẩm có nhiều màu/size)</small></b>
+          <b>🎨 Phân loại <small style="font-weight:600; color:var(--ink-soft)">(tuỳ chọn — tối đa 2 tầng, VD Màu sắc × Kích cỡ)</small></b>
           <p class="upload-hint">
-            Có phân loại thì khách sẽ chọn ngay trên trang chi tiết, mỗi loại giá riêng, ảnh riêng
-            (không bắt buộc ảnh). <b>Bỏ trống hết</b> thì sản phẩm dùng đúng giá &amp; ảnh gốc phía trên
-            như bình thường, không có gì đổi.
+            Tên nhóm bạn tự đặt theo ý. <b>Nhóm 1</b> mỗi lựa chọn gắn được một ảnh riêng —
+            ảnh đó hiện luôn ngoài lưới sản phẩm cho khách xem nhanh. Thêm <b>nhóm 2</b> thì
+            bảng giá từng tổ hợp tự sinh bên dưới.
+            <b>Bỏ trống hết</b> thì sản phẩm dùng đúng giá &amp; ảnh gốc phía trên như bình thường.
           </p>
-          <div id="variant-rows"></div>
-          <button type="button" class="btn btn-sage" id="add-variant-btn" style="margin-top:8px">+ Thêm phân loại</button>
+          <div id="variant-groups"></div>
+          <button type="button" class="btn btn-sage" id="add-vgroup-btn" style="margin-top:8px">+ Thêm nhóm phân loại</button>
+          <div id="variant-combos"></div>
         </div>
 
         <button type="submit" class="btn btn-primary span2">Lưu sản phẩm</button>
@@ -758,6 +760,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=16"></script>
+  <script src="js/admin.js?v=17"></script>
 </body>
 </html>

@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=16" />
+  <link rel="stylesheet" href="css/style.css?v=17" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧸</text></svg>" />
 </head>
 <body>
@@ -100,8 +100,8 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/main.js?v=16"></script>
-  <script src="js/tracking.js?v=16"></script>
+  <script src="js/main.js?v=17"></script>
+  <script src="js/tracking.js?v=17"></script>
   <script>
     (async () => {
       const box = document.getElementById("detail");
@@ -120,11 +120,40 @@
 
       document.title = `${p.name} — WIHA HOME`;
 
-      // Phân loại (màu/size…) — tuỳ sản phẩm, không phải sản phẩm nào cũng có.
-      // ?v=<id> là loại khách đã bấm ở lưới sản phẩm, chọn sẵn cho khỏi bấm lại.
+      /* ---------- Phân loại ----------
+         Tuỳ sản phẩm, không phải sản phẩm nào cũng có. Hai dạng dữ liệu:
+          - Có variantGroups: kiểu Shopee, tối đa 2 tầng (VD Màu sắc × Kích cỡ),
+            mỗi tổ hợp là một variant có optIds trỏ tới lựa chọn của từng tầng.
+          - Không có: danh sách phẳng (dữ liệu cũ) — mỗi variant là một loại.
+         Từ lưới sản phẩm khách bấm sẵn một loại: ?v=<variantId> (phẳng) hoặc
+         ?o=<optionId> (tầng 1), chọn sẵn cho khỏi phải bấm lại. */
       const variants = p.variants || [];
-      const wantVid = new URLSearchParams(location.search).get("v");
-      let selectedVariant = variants.find((v) => v.id === wantVid) || variants[0] || null;
+      const groups = p.variantGroups || [];
+      const params = new URLSearchParams(location.search);
+
+      // Lựa chọn đang chọn của từng tầng, theo thứ tự nhóm
+      let picked = [];
+      if (groups.length) {
+        const wantOid = params.get("o");
+        const seed = variants.find((v) => (v.optIds || [])[0] === wantOid) || variants[0];
+        picked = seed ? [...seed.optIds] : [];
+      }
+
+      /** Tổ hợp khớp đúng các lựa chọn đang chọn (null nếu tổ hợp đó chưa có giá). */
+      function findCombo(ids = picked) {
+        return variants.find((v) => (v.optIds || []).every((o, i) => o === ids[i])) || null;
+      }
+
+      /** Tầng `gi` còn lựa chọn nào bán được, khi các tầng khác giữ nguyên? */
+      function optAvailable(gi, oid) {
+        const test = [...picked];
+        test[gi] = oid;
+        return !!findCombo(test);
+      }
+
+      let selectedVariant = groups.length
+        ? findCombo()
+        : variants.find((v) => v.id === params.get("v")) || variants[0] || null;
 
       const images = p.images || [];
       // Loại đang chọn có ảnh riêng thì mở trang là thấy đúng ảnh đó luôn
@@ -145,18 +174,45 @@
         ? `<ul class="detail-usp">${p.usp.map((u) => `<li>${escHtml(u)}</li>`).join("")}</ul>`
         : "";
 
-      const variantHtml = variants.length
-        ? `<div class="variant-picker" id="variant-picker">
-             <b class="variant-label">Chọn phân loại:</b>
-             <div class="variant-options">
-               ${variants
-                 .map(
-                   (v) => `<button type="button" class="variant-pill${v === selectedVariant ? " active" : ""}" data-vid="${escAttr(v.id)}">${escHtml(v.name)}</button>`
-                 )
-                 .join("")}
-             </div>
-           </div>`
-        : "";
+      /** Một tầng chọn: tên nhóm + các lựa chọn (ảnh nhỏ nếu tầng 1 có ảnh). */
+      function groupPickerHtml(g, gi) {
+        return `
+          <div class="variant-picker" data-gi="${gi}">
+            <b class="variant-label">${escHtml(g.name)}:</b>
+            <div class="variant-options">
+              ${g.options
+                .map((o) => {
+                  const cls = [
+                    "variant-pill",
+                    o.id === picked[gi] ? "active" : "",
+                    optAvailable(gi, o.id) ? "" : "sold-out",
+                    o.image ? "has-img" : "",
+                  ].filter(Boolean).join(" ");
+                  const img = o.image ? `<img src="${escAttr(o.image)}" alt="" />` : "";
+                  return `<button type="button" class="${cls}" data-oid="${escAttr(o.id)}"
+                            title="${escAttr(o.name)}">${img}${escHtml(o.name)}</button>`;
+                })
+                .join("")}
+            </div>
+          </div>`;
+      }
+
+      const variantHtml = groups.length
+        ? `<div id="variant-picker">${groups.map(groupPickerHtml).join("")}</div>`
+        : variants.length
+          ? `<div id="variant-picker">
+               <div class="variant-picker">
+                 <b class="variant-label">Chọn phân loại:</b>
+                 <div class="variant-options">
+                   ${variants
+                     .map(
+                       (v) => `<button type="button" class="variant-pill${v === selectedVariant ? " active" : ""}" data-vid="${escAttr(v.id)}">${escHtml(v.name)}</button>`
+                     )
+                     .join("")}
+                 </div>
+               </div>
+             </div>`
+          : "";
 
       // Mô tả + ảnh: ảnh chèn đúng chỗ có [anh1] [anh2]…, còn lại xếp lưới ở cuối
       const infoHtml =
@@ -255,27 +311,53 @@
         });
       });
 
-      // Chọn phân loại (màu/size…) — đổi giá hiện thị, đổi ảnh nếu phân loại có ảnh riêng
+      // Chọn phân loại — đổi giá hiển thị, đổi ảnh nếu phân loại có ảnh riêng
       const variantPicker = document.getElementById("variant-picker");
+
+      /** Vẽ lại giá + ảnh lớn theo tổ hợp đang chọn. */
+      function paintSelection() {
+        if (!selectedVariant) return;
+        document.getElementById("detail-price").innerHTML = priceBlockHtml(
+          selectedVariant.price,
+          selectedVariant.oldPrice
+        );
+        if (selectedVariant.image) {
+          const mainImg = document.getElementById("main-img");
+          if (mainImg) mainImg.src = selectedVariant.image;
+          box.querySelectorAll(".gallery-thumb").forEach((b) => b.classList.remove("active"));
+        }
+      }
+
       if (variantPicker) {
         variantPicker.addEventListener("click", (e) => {
           const btn = e.target.closest(".variant-pill");
           if (!btn) return;
-          selectedVariant = variants.find((v) => v.id === btn.dataset.vid) || null;
 
-          variantPicker.querySelectorAll(".variant-pill").forEach((b) => b.classList.remove("active"));
-          btn.classList.add("active");
-
-          document.getElementById("detail-price").innerHTML = priceBlockHtml(
-            selectedVariant.price,
-            selectedVariant.oldPrice
-          );
-
-          if (selectedVariant.image) {
-            const mainImg = document.getElementById("main-img");
-            if (mainImg) mainImg.src = selectedVariant.image;
-            box.querySelectorAll(".gallery-thumb").forEach((b) => b.classList.remove("active"));
+          if (!groups.length) {
+            // Danh sách phẳng (dữ liệu cũ) — mỗi nút là một phân loại
+            selectedVariant = variants.find((v) => v.id === btn.dataset.vid) || selectedVariant;
+            variantPicker.querySelectorAll(".variant-pill").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            paintSelection();
+            return;
           }
+
+          const gi = Number(btn.closest(".variant-picker").dataset.gi);
+          const oid = btn.dataset.oid;
+          picked[gi] = oid;
+
+          // Tổ hợp vừa chọn chưa có giá thì tự kéo các tầng còn lại về
+          // tổ hợp bán được gần nhất, thay vì để khách kẹt ở ô "hết hàng"
+          if (!findCombo()) {
+            const fallback = variants.find((v) => (v.optIds || [])[gi] === oid);
+            if (!fallback) return;
+            picked = [...fallback.optIds];
+          }
+
+          selectedVariant = findCombo();
+          // Nút nào bán được / đang chọn đều đổi theo, nên vẽ lại cả bộ chọn
+          variantPicker.innerHTML = groups.map(groupPickerHtml).join("");
+          paintSelection();
         });
       }
 

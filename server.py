@@ -50,7 +50,9 @@ IMAGE_ID_RE = re.compile(r"^[a-f0-9]{16}$")
 
 MAX_IMAGE_BYTES = 3_000_000  # ~3MB sau khi trình duyệt đã nén
 MAX_IMAGES_PER_PRODUCT = 9
-MAX_VARIANTS_PER_PRODUCT = 20
+MAX_VARIANTS_PER_PRODUCT = 100  # số tổ hợp, VD 10 màu × 8 size
+MAX_VARIANT_GROUPS = 2          # tối đa 2 tầng, giống Shopee
+MAX_OPTIONS_PER_GROUP = 15
 
 CATEGORY_SEED = [
     {"id": "tui", "label": "Túi bỉm sữa", "icon": "🎒"},
@@ -456,40 +458,118 @@ def clean_usp(raw) -> list:
     return [str(x).strip() for x in (raw or []) if str(x).strip()][:8]
 
 
-def clean_variants(raw) -> list:
-    """Phân loại (màu/size…) của sản phẩm — mỗi cái có giá riêng, ảnh riêng
-    tuỳ chọn. Bỏ trống danh sách này thì sản phẩm dùng đúng giá/ảnh gốc như
-    trước giờ, không có gì đổi."""
+SAFE_ID_RE = re.compile(r"[A-Za-z0-9_-]{1,16}")
+
+
+def safe_id(raw, used: set) -> str:
+    """Giữ nguyên id cũ nếu đang sửa (để giỏ hàng/đơn cũ không bị lệch), còn
+    lại thì sinh id mới. Trùng nhau cũng sinh mới cho khỏi lẫn."""
+    sid = str(raw or "").strip()
+    if not SAFE_ID_RE.fullmatch(sid) or sid in used:
+        sid = secrets.token_hex(4)
+        while sid in used:
+            sid = secrets.token_hex(4)
+    used.add(sid)
+    return sid
+
+
+def money_or_none(raw):
+    if not raw:
+        return None
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return None
+
+
+def clean_variant_groups(raw) -> list:
+    """Nhóm phân loại kiểu Shopee — tối đa 2 tầng, tên nhóm do người bán tự đặt
+    (VD "Màu sắc" × "Kích cỡ"). Chỉ tầng 1 mới gắn ảnh riêng cho từng lựa chọn,
+    giống Shopee. Nhóm thiếu tên hoặc không có lựa chọn nào thì bỏ."""
     out = []
+    used_ids = set()
+    for gi, g in enumerate((raw or [])[:MAX_VARIANT_GROUPS]):
+        name = (g.get("name") or "").strip()[:40]
+        options, seen_names = [], set()
+        for o in (g.get("options") or [])[:MAX_OPTIONS_PER_GROUP]:
+            oname = (o.get("name") or "").strip()[:60]
+            if not oname or oname.lower() in seen_names:
+                continue
+            seen_names.add(oname.lower())
+            opt = {"id": safe_id(o.get("id"), used_ids), "name": oname}
+            if gi == 0:
+                opt["image"] = (clean_images([o.get("image")]) or [""])[0]
+            options.append(opt)
+        if not name or not options:
+            continue
+        out.append({"name": name, "options": options})
+    return out
+
+
+def clean_variants(raw, groups=None) -> list:
+    """Các tổ hợp phân loại kèm giá riêng.
+
+    Có nhóm thì mỗi tổ hợp phải chọn đúng 1 lựa chọn của từng nhóm (optIds),
+    tên và ảnh suy ra từ chính các lựa chọn đó. Không có nhóm thì mỗi dòng là
+    một phân loại phẳng (dữ liệu cũ trước khi có 2 tầng vẫn dùng được).
+
+    Bỏ trống hết thì sản phẩm dùng đúng giá/ảnh gốc như thường, không đổi gì.
+    """
+    groups = groups or []
+    # Tra cứu lựa chọn theo id, kèm nhóm của nó để chặn kiểu chọn 2 màu cùng lúc
+    opt_of = {o["id"]: (gi, o) for gi, g in enumerate(groups) for o in g["options"]}
+
+    out, used_ids, seen_combos = [], set(), set()
     for v in (raw or [])[:MAX_VARIANTS_PER_PRODUCT]:
-        name = (v.get("name") or "").strip()[:60]
-        if not name:
+        price = money_or_none(v.get("price"))
+        if not price or price <= 0:
             continue
-        try:
-            price = int(v.get("price") or 0)
-        except (TypeError, ValueError):
-            price = 0
-        if price <= 0:
+        old_price = money_or_none(v.get("oldPrice"))
+        vid = safe_id(v.get("id"), used_ids)
+
+        if not groups:
+            name = (v.get("name") or "").strip()[:60]
+            if not name:
+                continue
+            out.append({
+                "id": vid,
+                "name": name,
+                "price": price,
+                "oldPrice": old_price,
+                "image": (clean_images([v.get("image")]) or [""])[0],
+            })
             continue
-        old_price = None
-        if v.get("oldPrice"):
-            try:
-                old_price = int(v["oldPrice"])
-            except (TypeError, ValueError):
-                old_price = None
-        # Giữ nguyên id cũ nếu đang sửa (để giỏ hàng/đơn cũ không bị lệch),
-        # sản phẩm mới thì sinh id ngẫu nhiên
-        vid = str(v.get("id") or "").strip()
-        if not re.fullmatch(r"[a-f0-9]{1,16}", vid):
-            vid = secrets.token_hex(4)
+
+        opt_ids = [str(x) for x in (v.get("optIds") or [])]
+        if len(opt_ids) != len(groups) or tuple(opt_ids) in seen_combos:
+            continue
+        picked = []
+        for gi, oid in enumerate(opt_ids):
+            found = opt_of.get(oid)
+            if not found or found[0] != gi:
+                picked = None
+                break
+            picked.append(found[1])
+        if not picked:
+            continue
+        seen_combos.add(tuple(opt_ids))
         out.append({
             "id": vid,
-            "name": name,
+            "optIds": opt_ids,
+            "name": " / ".join(o["name"] for o in picked),
             "price": price,
             "oldPrice": old_price,
-            "image": (clean_images([v.get("image")]) or [""])[0],
+            "image": picked[0].get("image", ""),
         })
     return out
+
+
+def clean_variant_payload(body: dict) -> tuple[list, list]:
+    """Nhóm + tổ hợp phải khớp nhau. Khai nhóm mà chưa điền giá tổ hợp nào thì
+    coi như sản phẩm không có phân loại, khỏi hiện bộ chọn rỗng cho khách."""
+    groups = clean_variant_groups(body.get("variantGroups"))
+    variants = clean_variants(body.get("variants"), groups)
+    return ([], []) if not variants else (groups, variants)
 
 
 # ---------------- Danh mục sản phẩm (đọc: công khai, sửa: san-pham) ----------------
@@ -610,8 +690,8 @@ def create_product(body: dict = Body(...), x_auth_token: str | None = Header(Non
         "contentImages": clean_images(body.get("contentImages")),
         "usp": clean_usp(body.get("usp")),
         "video": clean_youtube(body.get("video")),
-        "variants": clean_variants(body.get("variants")),
     }
+    product["variantGroups"], product["variants"] = clean_variant_payload(body)
     if not product["name"] or product["price"] <= 0:
         raise HTTPException(400, "Cần tên sản phẩm và giá > 0")
 
@@ -642,7 +722,7 @@ def update_product(pid: str, body: dict = Body(...), x_auth_token: str | None = 
             p["contentImages"] = clean_images(body.get("contentImages"))
             p["usp"] = clean_usp(body.get("usp"))
             p["video"] = clean_youtube(body.get("video"))
-            p["variants"] = clean_variants(body.get("variants"))
+            p["variantGroups"], p["variants"] = clean_variant_payload(body)
             storage.write("products", products)
             return p
     raise HTTPException(404, "Không tìm thấy sản phẩm")
