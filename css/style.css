@@ -1477,6 +1477,69 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   text-align: center;
 }
 
+/* Ảnh trong khung upload cần chỗ cho hàng nút bên dưới */
+.upload-item:has(.img-tools) { width: 96px; height: auto; background: transparent; }
+.upload-item:has(.img-tools) img { height: 84px; border-radius: 14px 14px 0 0; }
+
+.img-no {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 7px;
+  background: rgba(74, 59, 46, 0.78);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+.img-tools {
+  display: flex;
+  gap: 3px;
+  background: var(--card);
+  border-radius: 0 0 14px 14px;
+  padding: 4px;
+  box-shadow: var(--shadow-soft);
+}
+
+.img-tools button {
+  flex: 1;
+  border: none;
+  border-radius: 8px;
+  background: var(--sage-soft);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 4px 2px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.img-tools button:hover:not(:disabled) { background: var(--sage); }
+.img-tools button:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.img-tools-note {
+  flex-basis: 100%;
+  order: 99;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  line-height: 1.5;
+}
+
+/* Ảnh chèn giữa nội dung bài viết / mô tả sản phẩm */
+.content-img {
+  display: block;
+  width: 100%;
+  border-radius: 16px;
+  box-shadow: var(--shadow-soft);
+  margin: 6px 0 18px;
+}
+
 /* Hàng slide trong quản trị */
 .slide-row { display: flex; gap: 14px; align-items: flex-start; }
 

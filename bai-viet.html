@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=3" />
+  <link rel="stylesheet" href="css/style.css?v=4" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧸</text></svg>" />
 </head>
 <body>
@@ -74,8 +74,8 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/main.js?v=3"></script>
-  <script src="js/tracking.js?v=3"></script>
+  <script src="js/main.js?v=4"></script>
+  <script src="js/tracking.js?v=4"></script>
   <script>
     (async () => {
       const body = document.getElementById("post-body");
@@ -88,10 +88,8 @@
         if (!res.ok) throw new Error();
         const p = await res.json();
         document.title = `${p.title} — WIHA HOME`;
-        const paragraphs = p.content
-          .split(/\n\s*\n/)
-          .map((para) => `<p style="margin-bottom:16px">${escText(para).replace(/\n/g, "<br>")}</p>`)
-          .join("");
+        // Ảnh chèn đúng chỗ có [anh1] [anh2]… trong nội dung
+        const paragraphs = richTextHtml(p.content, p.images || []);
 
         const cover = p.cover
           ? `<img class="post-cover" src="${escText(p.cover)}" alt="${escText(p.title)}" />`

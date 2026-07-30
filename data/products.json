@@ -43,7 +43,13 @@
     "bag": "#7e8a5a",
     "thumb": "sage",
     "tag": "Cho bố địu bé",
-    "featured": true
+    "featured": true,
+    "images": [],
+    "shortDesc": "",
+    "desc": "",
+    "contentImages": [],
+    "usp": [],
+    "video": ""
   },
   {
     "id": "bag-navy",

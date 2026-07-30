@@ -37,6 +37,43 @@ function youtubeId(url) {
   return m ? m[1] : "";
 }
 
+/* Dựng nội dung có ảnh chèn giữa chữ.
+   Trong đoạn văn, viết [anh1] [anh2]… để đặt ảnh đúng chỗ mình muốn.
+   Ảnh nào không được nhắc tới thì xếp thành lưới ở cuối. */
+function richTextHtml(text, images = []) {
+  const used = new Set();
+
+  const body = String(text || "")
+    .split(/\n\s*\n/)
+    .filter((b) => b.trim())
+    .map((block) => {
+      const inner = block
+        .split(/(\[anh\d+\])/g)
+        .map((part) => {
+          const m = part.match(/^\[anh(\d+)\]$/);
+          if (!m) return esc(part).replace(/\n/g, "<br>");
+          const i = Number(m[1]) - 1;
+          if (!images[i]) return ""; // Nhắc ảnh không tồn tại thì bỏ qua
+          used.add(i);
+          return `<img class="content-img" src="${esc(images[i])}" alt="" loading="lazy" />`;
+        })
+        .join("");
+
+      // Đoạn chỉ có ảnh thì không bọc trong <p>
+      return /^(\s*<img[^>]*>\s*)+$/.test(inner) ? inner : `<p>${inner}</p>`;
+    })
+    .join("");
+
+  const rest = images.filter((_, i) => !used.has(i));
+  const restHtml = rest.length
+    ? `<div class="content-images">${rest
+        .map((src) => `<img src="${esc(src)}" alt="" loading="lazy" />`)
+        .join("")}</div>`
+    : "";
+
+  return body + restHtml;
+}
+
 /* ---------- Render thẻ sản phẩm ---------- */
 function productCardHtml(p) {
   const link = `san-pham-chi-tiet.html?id=${encodeURIComponent(p.id)}`;

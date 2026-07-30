@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=3" />
+  <link rel="stylesheet" href="css/style.css?v=4" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧸</text></svg>" />
 </head>
 <body>
@@ -97,8 +97,8 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/main.js?v=3"></script>
-  <script src="js/tracking.js?v=3"></script>
+  <script src="js/main.js?v=4"></script>
+  <script src="js/tracking.js?v=4"></script>
   <script>
     (async () => {
       const box = document.getElementById("detail");
@@ -134,16 +134,11 @@
         ? `<ul class="detail-usp">${p.usp.map((u) => `<li>${escHtml(u)}</li>`).join("")}</ul>`
         : "";
 
-      const descHtml = p.desc
-        ? p.desc.split(/\n\s*\n/).map((t) => `<p>${escHtml(t).replace(/\n/g, "<br>")}</p>`).join("")
-        : "";
-
-      // Ảnh minh hoạ trong phần "Thông tin sản phẩm"
-      const contentImgs = (p.contentImages || []).length
-        ? `<div class="content-images">${p.contentImages
-            .map((src) => `<img src="${escAttr(src)}" alt="${escAttr(p.name)}" loading="lazy" />`)
-            .join("")}</div>`
-        : "";
+      // Mô tả + ảnh: ảnh chèn đúng chỗ có [anh1] [anh2]…, còn lại xếp lưới ở cuối
+      const infoHtml =
+        p.desc || (p.contentImages || []).length
+          ? richTextHtml(p.desc, p.contentImages || [])
+          : "";
 
       const ytId = youtubeId(p.video);
       const videoHtml = ytId
@@ -183,8 +178,8 @@
           </div>
         </div>
 
-        ${descHtml || contentImgs
-          ? `<div class="detail-block"><h3>Thông tin sản phẩm</h3>${descHtml}${contentImgs}</div>`
+        ${infoHtml
+          ? `<div class="detail-block"><h3>Thông tin sản phẩm</h3>${infoHtml}</div>`
           : ""}
         ${videoHtml}
 

@@ -117,8 +117,33 @@ function kb(bytes) {
   return Math.round(bytes / 1024) + " KB";
 }
 
-/** Gắn bộ chọn ảnh vào một khung upload. Trả về đối tượng quản lý danh sách ảnh. */
-function createImagePicker({ inputId, previewId, max = 1, coverLabel = "" }) {
+/** Chèn đoạn chữ vào đúng vị trí con trỏ trong ô nhập. */
+function insertAtCursor(field, snippet) {
+  const start = field.selectionStart ?? field.value.length;
+  const end = field.selectionEnd ?? field.value.length;
+  const before = field.value.slice(0, start);
+  const after = field.value.slice(end);
+
+  // Tự thêm dòng trống để ảnh nằm riêng một hàng
+  const pad = (s, side) => (s === "" || /\n\s*\n$/.test(s) ? "" : side === "before" ? "\n\n" : "");
+  const text = pad(before, "before") + snippet + (after.startsWith("\n") ? "" : "\n\n");
+
+  field.value = before + text + after;
+  const pos = (before + text).length;
+  field.focus();
+  field.setSelectionRange(pos, pos);
+}
+
+/**
+ * Gắn bộ chọn ảnh vào một khung upload.
+ *  reorder     — hiện nút ↑ ↓ để đổi thứ tự ảnh
+ *  insertField — tên ô textarea để chèn mã [anhN] vào đúng chỗ con trỏ
+ *  formId      — id của form chứa ô textarea đó
+ */
+function createImagePicker({
+  inputId, previewId, max = 1, coverLabel = "",
+  reorder = false, insertField = "", formId = "",
+}) {
   const input = document.getElementById(inputId);
   const preview = document.getElementById(previewId);
   let urls = [];
@@ -129,16 +154,58 @@ function createImagePicker({ inputId, previewId, max = 1, coverLabel = "" }) {
         (u, i) => `
         <div class="upload-item" data-i="${i}">
           <img src="${esc(u)}" alt="" />
-          <button type="button" class="remove-img" title="Bỏ ảnh">✕</button>
+          <button type="button" class="remove-img" data-act="del" title="Bỏ ảnh">✕</button>
+          ${max > 1 ? `<span class="img-no">${i + 1}</span>` : ""}
           ${coverLabel && i === 0 ? `<span class="cover-flag">${coverLabel}</span>` : ""}
         </div>`
       )
       .join("");
+
+    if (!urls.length) return;
+
+    // Hàng nút điều khiển dưới mỗi ảnh
+    if (reorder || insertField) {
+      preview.insertAdjacentHTML(
+        "beforeend",
+        `<div class="img-tools-note">
+           ${insertField ? "Bấm <b>Chèn</b> để đặt ảnh vào đúng chỗ con trỏ trong ô mô tả." : ""}
+           ${reorder ? "Dùng <b>◀ ▶</b> để đổi thứ tự." : ""}
+         </div>`
+      );
+      urls.forEach((_, i) => {
+        const item = preview.querySelector(`.upload-item[data-i="${i}"]`);
+        item.insertAdjacentHTML(
+          "beforeend",
+          `<div class="img-tools">
+             ${reorder ? `<button type="button" data-act="left" ${i === 0 ? "disabled" : ""} title="Chuyển lên trước">◀</button>` : ""}
+             ${insertField ? `<button type="button" data-act="insert" title="Chèn vào mô tả">Chèn</button>` : ""}
+             ${reorder ? `<button type="button" data-act="right" ${i === urls.length - 1 ? "disabled" : ""} title="Chuyển xuống sau">▶</button>` : ""}
+           </div>`
+        );
+      });
+    }
   }
 
   preview.addEventListener("click", (e) => {
-    if (!e.target.classList.contains("remove-img")) return;
-    urls.splice(Number(e.target.closest(".upload-item").dataset.i), 1);
+    const btn = e.target.closest("[data-act]");
+    if (!btn) return;
+    const i = Number(btn.closest(".upload-item").dataset.i);
+    const act = btn.dataset.act;
+
+    if (act === "del") {
+      urls.splice(i, 1);
+    } else if (act === "left" && i > 0) {
+      [urls[i - 1], urls[i]] = [urls[i], urls[i - 1]];
+    } else if (act === "right" && i < urls.length - 1) {
+      [urls[i], urls[i + 1]] = [urls[i + 1], urls[i]];
+    } else if (act === "insert") {
+      const field = document.getElementById(formId)?.elements[insertField];
+      if (field) {
+        insertAtCursor(field, `[anh${i + 1}]`);
+        showToast(`Đã chèn [anh${i + 1}] vào mô tả ✓`);
+      }
+      return; // Không cần vẽ lại
+    }
     render();
   });
 
@@ -186,18 +253,31 @@ const productImages = createImagePicker({
   previewId: "product-images-preview",
   max: 6,
   coverLabel: "ẢNH BÌA",
+  reorder: true,
 });
 
 const contentImages = createImagePicker({
   inputId: "content-images-input",
   previewId: "content-images-preview",
   max: 6,
+  reorder: true,
+  insertField: "desc",
+  formId: "product-form",
 });
 
 const postCover = createImagePicker({
   inputId: "post-cover-input",
   previewId: "post-cover-preview",
   max: 1,
+});
+
+const postImages = createImagePicker({
+  inputId: "post-images-input",
+  previewId: "post-images-preview",
+  max: 6,
+  reorder: true,
+  insertField: "content",
+  formId: "post-form",
 });
 
 const slideImage = createImagePicker({
@@ -541,12 +621,14 @@ function openPostModal(p) {
   postForm.reset();
   postForm.elements.editId.value = p ? p.id : "";
   postCover.clear();
+  postImages.clear();
   if (p) {
     postForm.elements.title.value = p.title;
     postForm.elements.content.value = p.content;
     postForm.elements.status.value = p.status;
     postForm.elements.video.value = p.video || "";
     postCover.set([p.cover]);
+    postImages.set(p.images);
   }
   postModal.classList.add("open");
 }
@@ -561,6 +643,7 @@ postForm.addEventListener("submit", async (e) => {
     content: f.content.value,
     status: f.status.value,
     cover: postCover.get()[0] || "",
+    images: postImages.get(),
     video: f.video.value,
   };
   try {

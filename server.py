@@ -945,6 +945,7 @@ def create_post(body: dict = Body(...), x_auth_token: str | None = Header(None))
         "author": user["name"],
         "ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "cover": (clean_images([body.get("cover")]) or [""])[0],
+        "images": clean_images(body.get("images")),
         "video": clean_youtube(body.get("video")),
     }
     posts.append(post)
@@ -963,6 +964,7 @@ def update_post(pid: str, body: dict = Body(...), x_auth_token: str | None = Hea
             if body.get("status") in ("draft", "published"):
                 p["status"] = body["status"]
             p["cover"] = (clean_images([body.get("cover")]) or [""])[0]
+            p["images"] = clean_images(body.get("images"))
             p["video"] = clean_youtube(body.get("video"))
             storage.write("posts", posts)
             return p

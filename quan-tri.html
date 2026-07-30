@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=3" />
+  <link rel="stylesheet" href="css/style.css?v=4" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -291,8 +291,13 @@
         </label>
 
         <div class="span2 upload-box">
-          <b>🖼️ Ảnh trong phần thông tin <small style="font-weight:600; color:var(--ink-soft)">(tối đa 6 ảnh — hiện dưới phần mô tả)</small></b>
-          <p class="upload-hint">Ảnh chi tiết từng ngăn, ảnh mẹ dùng thực tế, bảng kích thước… Cũng tự nén như ảnh sản phẩm.</p>
+          <b>🖼️ Ảnh trong phần thông tin <small style="font-weight:600; color:var(--ink-soft)">(tối đa 6 ảnh)</small></b>
+          <p class="upload-hint">
+            Ảnh chi tiết từng ngăn, ảnh dùng thực tế, bảng kích thước…
+            Muốn ảnh nằm đúng chỗ nào trong <b>Mô tả chi tiết</b>: đặt con trỏ vào chỗ đó
+            rồi bấm <b>Chèn</b> dưới ảnh — mã <code>[anh1]</code> sẽ được thêm vào.
+            Ảnh không chèn sẽ xếp thành lưới ở cuối.
+          </p>
           <input type="file" id="content-images-input" accept="image/*" multiple />
           <div class="upload-preview" id="content-images-preview"></div>
         </div>
@@ -378,9 +383,20 @@
 
         <div class="span2 upload-box">
           <b>📷 Ảnh bìa bài viết</b>
-          <p class="upload-hint">Ảnh tự động thu nhỏ &amp; nén nhẹ trước khi tải lên.</p>
+          <p class="upload-hint">Hiện ở đầu bài và trên thẻ bài viết ngoài trang Cẩm nang.</p>
           <input type="file" id="post-cover-input" accept="image/*" />
           <div class="upload-preview" id="post-cover-preview"></div>
+        </div>
+
+        <div class="span2 upload-box">
+          <b>🖼️ Ảnh trong bài <small style="font-weight:600; color:var(--ink-soft)">(tối đa 6 ảnh)</small></b>
+          <p class="upload-hint">
+            Đặt con trỏ vào chỗ muốn có ảnh trong ô <b>Nội dung</b> ở trên, rồi bấm
+            <b>Chèn</b> dưới ảnh — hệ thống tự thêm mã <code>[anh1]</code> vào đúng chỗ đó.
+            Ảnh không chèn sẽ xếp thành lưới ở cuối bài.
+          </p>
+          <input type="file" id="post-images-input" accept="image/*" multiple />
+          <div class="upload-preview" id="post-images-preview"></div>
         </div>
 
         <label class="span2">🎥 Video YouTube <small style="font-weight:600; color:var(--ink-soft)">(dán link nếu bài có video)</small>
@@ -442,6 +458,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=3"></script>
+  <script src="js/admin.js?v=4"></script>
 </body>
 </html>
