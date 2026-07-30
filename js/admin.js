@@ -36,6 +36,7 @@ let posts = [];
 let users = [];
 let customers = [];
 let reviews = [];
+let slides = [];
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({
@@ -199,6 +200,12 @@ const postCover = createImagePicker({
   max: 1,
 });
 
+const slideImage = createImagePicker({
+  inputId: "slide-image-input",
+  previewId: "slide-image-preview",
+  max: 1,
+});
+
 /* ---------- Toast ---------- */
 const toastEl = document.getElementById("toast");
 let toastTimer;
@@ -286,7 +293,7 @@ async function boot() {
   if (hasPerm("khach-hang")) jobs.push(refreshCustomers());
   if (hasPerm("danh-gia")) jobs.push(refreshReviews());
   if (hasPerm("quan-tri")) jobs.push(refreshUsers());
-  if (hasPerm("cai-dat")) jobs.push(refreshTracking());
+  if (hasPerm("cai-dat")) jobs.push(refreshTracking(), refreshSlides());
   await Promise.allSettled(jobs);
 
   // Mở tab đầu tiên được phép
@@ -299,7 +306,7 @@ function activateTab(tab) {
   document.querySelectorAll("#admin-tabs .chip").forEach((c) =>
     c.classList.toggle("active", c.dataset.tab === tab)
   );
-  ["products", "orders", "blog", "customers", "reviews", "users", "tracking"].forEach((t) => {
+  ["products", "orders", "blog", "customers", "reviews", "users", "slides", "tracking"].forEach((t) => {
     document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
   });
 }
@@ -859,6 +866,137 @@ document.getElementById("user-rows").addEventListener("click", async (e) => {
   }
 });
 
+/* ================== BANNER TRANG CHỦ (SLIDE) ================== */
+function renderSlides() {
+  const list = document.getElementById("slide-list");
+
+  if (!slides.length) {
+    list.innerHTML =
+      '<p style="color:var(--ink-soft); text-align:center; padding:30px 0">' +
+      'Chưa có slide nào — bấm <b>+ Thêm slide</b>. Khi chưa có slide, trang chủ dùng nội dung mặc định.</p>';
+    return;
+  }
+
+  list.innerHTML = slides
+    .map(
+      (s, i) => `
+      <div class="order-card slide-row" data-id="${esc(s.id)}">
+        <div class="slide-thumb">${
+          s.image
+            ? `<img src="${esc(s.image)}" alt="" />`
+            : '<span title="Slide chỉ có chữ">Aa</span>'
+        }</div>
+
+        <div style="flex:1; min-width:0">
+          <div class="order-head" style="margin-bottom:4px">
+            <div>
+              <b>${esc(s.title || "(không tiêu đề)")}</b>
+              <small style="color:var(--ink-soft)"> · slide ${i + 1}/${slides.length}</small>
+            </div>
+            <span class="order-status ${s.active ? "status-xac-nhan" : "status-moi"}">
+              ${s.active ? "✅ Đang bật" : "⏸ Đang tắt"}
+            </span>
+          </div>
+          ${s.subtitle ? `<div style="font-size:0.9rem; color:var(--ink-soft)">${esc(s.subtitle)}</div>` : ""}
+          ${s.btnText ? `<div style="font-size:0.85rem; color:var(--ink-soft); margin-top:4px">🔗 ${esc(s.btnText)} → ${esc(s.btnLink)}</div>` : ""}
+          <div class="order-actions" style="margin-top:10px">
+            <button class="btn-sm btn-edit" data-move="-1" ${i === 0 ? "disabled" : ""}>↑</button>
+            <button class="btn-sm btn-edit" data-move="1" ${i === slides.length - 1 ? "disabled" : ""}>↓</button>
+            <button class="btn-sm btn-edit" data-edit="1">Sửa</button>
+            <button class="btn-sm btn-del" data-del="1">Xoá</button>
+          </div>
+        </div>
+      </div>`
+    )
+    .join("");
+}
+
+const slideModal = document.getElementById("slide-modal");
+const slideForm = document.getElementById("slide-form");
+
+function openSlideModal(s) {
+  document.getElementById("slide-modal-title").textContent = s ? "Sửa slide" : "Thêm slide";
+  slideForm.reset();
+  slideForm.elements.editId.value = s ? s.id : "";
+  slideImage.clear();
+  if (s) {
+    slideForm.elements.title.value = s.title || "";
+    slideForm.elements.subtitle.value = s.subtitle || "";
+    slideForm.elements.text.value = s.text || "";
+    slideForm.elements.btnText.value = s.btnText || "";
+    slideForm.elements.btnLink.value = s.btnLink || "";
+    slideForm.elements.btn2Text.value = s.btn2Text || "";
+    slideForm.elements.btn2Link.value = s.btn2Link || "";
+    slideForm.elements.active.checked = !!s.active;
+    slideImage.set([s.image]);
+  } else {
+    slideForm.elements.active.checked = true;
+  }
+  slideModal.classList.add("open");
+}
+
+document.getElementById("add-slide-btn").addEventListener("click", () => openSlideModal(null));
+
+slideForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = slideForm.elements;
+  const body = {
+    image: slideImage.get()[0] || "",
+    title: f.title.value,
+    subtitle: f.subtitle.value,
+    text: f.text.value,
+    btnText: f.btnText.value,
+    btnLink: f.btnLink.value,
+    btn2Text: f.btn2Text.value,
+    btn2Link: f.btn2Link.value,
+    active: f.active.checked,
+  };
+  try {
+    if (f.editId.value) {
+      await api(`/api/slides/${encodeURIComponent(f.editId.value)}`, {
+        method: "PUT",
+        body: JSON.stringify(body),
+      });
+      showToast("Đã lưu slide ✓");
+    } else {
+      await api("/api/slides", { method: "POST", body: JSON.stringify(body) });
+      showToast("Đã thêm slide mới 🎉");
+    }
+    slideModal.classList.remove("open");
+    await refreshSlides();
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  }
+});
+
+document.getElementById("slide-list").addEventListener("click", async (e) => {
+  const row = e.target.closest(".slide-row");
+  if (!row) return;
+  const idx = slides.findIndex((x) => x.id === row.dataset.id);
+  if (idx < 0) return;
+  const s = slides[idx];
+
+  try {
+    if (e.target.dataset.edit) {
+      openSlideModal(s);
+    } else if (e.target.dataset.del) {
+      if (!confirm(`Xoá slide "${s.title || s.id}"?`)) return;
+      await api(`/api/slides/${encodeURIComponent(s.id)}`, { method: "DELETE" });
+      showToast("Đã xoá slide");
+      await refreshSlides();
+    } else if (e.target.dataset.move) {
+      const to = idx + Number(e.target.dataset.move);
+      if (to < 0 || to >= slides.length) return;
+      const ids = slides.map((x) => x.id);
+      [ids[idx], ids[to]] = [ids[to], ids[idx]];
+      await api("/api/slides/reorder", { method: "POST", body: JSON.stringify({ ids }) });
+      await refreshSlides();
+    }
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  }
+});
+
 /* ================== CÀI ĐẶT & PIXEL ================== */
 const trackingForm = document.getElementById("tracking-form");
 
@@ -969,6 +1107,11 @@ async function refreshReviews() {
   reviews = await api("/api/reviews?all=1");
   renderReviews();
   renderStats();
+}
+
+async function refreshSlides() {
+  slides = await api("/api/slides?all=1");
+  renderSlides();
 }
 
 async function refreshTracking() {

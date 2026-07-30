@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=2" />
+  <link rel="stylesheet" href="css/style.css?v=3" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -67,6 +67,7 @@
       <button class="chip hidden" data-tab="customers" data-perm="khach-hang">🧡 Khách hàng</button>
       <button class="chip hidden" data-tab="reviews" data-perm="danh-gia">⭐ Đánh giá</button>
       <button class="chip hidden" data-tab="users" data-perm="quan-tri">👥 Tài khoản</button>
+      <button class="chip hidden" data-tab="slides" data-perm="cai-dat">🖼️ Banner trang chủ</button>
       <button class="chip hidden" data-tab="tracking" data-perm="cai-dat">⚙️ Cài đặt &amp; Pixel</button>
     </div>
 
@@ -158,6 +159,19 @@
           <tbody id="user-rows"></tbody>
         </table>
       </div>
+    </div>
+
+    <!-- Tab banner trang chủ -->
+    <div class="admin-panel hidden" id="tab-slides">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:8px">
+        <h3>Banner trang chủ (slide)</h3>
+        <button class="btn btn-primary" id="add-slide-btn">+ Thêm slide</button>
+      </div>
+      <p style="color:var(--ink-soft); font-size:0.92rem; margin-bottom:18px">
+        Các slide tự chạy vòng, đổi sau <b>6 giây</b>. Mỗi slide dùng <b>ảnh</b> hoặc chỉ <b>chữ</b>
+        (không ảnh thì lấy nền pastel 3 mảng). Dùng nút ↑ ↓ để đổi thứ tự — slide trên cùng hiện trước.
+      </p>
+      <div id="slide-list"></div>
     </div>
 
     <!-- Tab cài đặt & pixel -->
@@ -296,6 +310,60 @@
     </div>
   </div>
 
+  <!-- ====== Modal thêm/sửa slide ====== -->
+  <div class="modal-overlay" id="slide-modal">
+    <div class="modal" style="width:min(580px,100%)">
+      <div class="modal-head">
+        <h3 id="slide-modal-title">Thêm slide</h3>
+        <button class="cart-close modal-close-btn" data-modal="slide-modal" aria-label="Đóng">✕</button>
+      </div>
+      <form class="admin-form" id="slide-form">
+        <input type="hidden" name="editId" />
+
+        <div class="span2 upload-box">
+          <b>🖼️ Ảnh banner <small style="font-weight:600; color:var(--ink-soft)">(không bắt buộc)</small></b>
+          <p class="upload-hint">
+            Có ảnh → dùng ảnh làm nền, chữ hiện trên lớp phủ tối nhẹ.
+            Không ảnh → dùng nền pastel 3 mảng như hiện tại.
+            Nên chọn ảnh ngang, khoảng 1600×900.
+          </p>
+          <input type="file" id="slide-image-input" accept="image/*" />
+          <div class="upload-preview" id="slide-image-preview"></div>
+        </div>
+
+        <label class="span2">Tiêu đề lớn
+          <input name="title" maxlength="120" placeholder="VD: WIHA HOME  /  Sale tháng 8" />
+        </label>
+
+        <label class="span2">Dòng phụ dưới tiêu đề
+          <input name="subtitle" maxlength="250" placeholder="VD: Túi bỉm sữa &amp; đồ yêu cho bé" />
+        </label>
+
+        <label class="span2">Đoạn mô tả
+          <textarea name="text" rows="3" maxlength="400" placeholder="Vài câu giới thiệu ngắn cho slide này"></textarea>
+        </label>
+
+        <label>Nút 1 — chữ<input name="btnText" maxlength="60" placeholder="Mua sắm ngay" /></label>
+        <label>Nút 1 — link<input name="btnLink" maxlength="300" placeholder="san-pham.html" /></label>
+
+        <label>Nút 2 — chữ<input name="btn2Text" maxlength="60" placeholder="Bỏ trống nếu không cần" /></label>
+        <label>Nút 2 — link<input name="btn2Link" maxlength="300" placeholder="cam-nang.html" /></label>
+
+        <div class="span2" style="font-size:0.84rem; color:var(--ink-soft)">
+          Link dùng được: <code>san-pham.html</code> · <code>san-pham.html?cat=tui</code> ·
+          <code>dang-ky.html</code> · <code>#live</code> · hoặc link https đầy đủ
+        </div>
+
+        <label class="span2" style="display:flex; align-items:center; gap:10px; background:var(--sage-soft); padding:12px 16px; border-radius:14px">
+          <input type="checkbox" name="active" style="width:auto; margin:0" checked />
+          <span>Đang bật <small style="font-weight:600; color:var(--ink-soft)">(bỏ tick để tạm ẩn slide này khỏi web)</small></span>
+        </label>
+
+        <button type="submit" class="btn btn-primary span2">Lưu slide</button>
+      </form>
+    </div>
+  </div>
+
   <!-- ====== Modal viết bài ====== -->
   <div class="modal-overlay" id="post-modal">
     <div class="modal" style="width:min(640px,100%)">
@@ -374,6 +442,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=2"></script>
+  <script src="js/admin.js?v=3"></script>
 </body>
 </html>

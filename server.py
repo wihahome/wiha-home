@@ -203,6 +203,28 @@ def migrate():
         meta["v_cai_dat"] = 1
         storage.write("meta", meta)
 
+    # Tạo slide trang chủ đầu tiên từ nội dung hero cũ, để có sẵn cái mà sửa
+    if meta.get("v_slides") != 1:
+        if storage.read("slides", None) is None:
+            storage.write("slides", [{
+                "id": "SL0001",
+                "image": "",
+                "title": "WIHA HOME",
+                "subtitle": "Túi bỉm sữa & đồ yêu cho bé — đồng hành cùng mẹ trên mọi hành trình",
+                "text": (
+                    "Từ chiếc balo bỉm sữa gọn gàng cho ngày đầu ra ngoài, đến từng "
+                    "chiếc khăn sữa mềm mại — tụi mình chọn từng món như chọn cho "
+                    "con của chính mình."
+                ),
+                "btnText": "Mua sắm ngay",
+                "btnLink": "san-pham.html",
+                "btn2Text": "",
+                "btn2Link": "",
+                "active": True,
+            }])
+        meta["v_slides"] = 1
+        storage.write("meta", meta)
+
     # Thêm quyền duyệt đánh giá cho tài khoản quản trị
     if meta.get("v_danh_gia") != 1:
         users = storage.read("users", [])
@@ -720,6 +742,104 @@ def delete_review(rid: str, x_auth_token: str | None = Header(None)):
     if len(remaining) == len(reviews):
         raise HTTPException(404, "Không tìm thấy đánh giá")
     storage.write("reviews", remaining)
+    return {"ok": True}
+
+
+# ---------------- Slide trang chủ (đọc: công khai, sửa: cai-dat) ----------------
+
+def clean_link(raw) -> str:
+    """Chỉ nhận link nội bộ (trang.html, #muc) hoặc https — chặn javascript:."""
+    u = (raw or "").strip()
+    if not u:
+        return ""
+    if re.match(r"^(javascript|data|vbscript):", u, re.I):
+        raise HTTPException(400, "Đường dẫn không hợp lệ")
+    if u.startswith(("http://", "https://", "/", "#")) or re.match(r"^[\w.-]+\.html", u):
+        return u[:300]
+    raise HTTPException(400, "Đường dẫn phải là trang trong web hoặc link https")
+
+
+def slide_from_body(body: dict, sid: str) -> dict:
+    return {
+        "id": sid,
+        "image": (clean_images([body.get("image")]) or [""])[0],
+        "title": (body.get("title") or "").strip()[:120],
+        "subtitle": (body.get("subtitle") or "").strip()[:250],
+        "text": (body.get("text") or "").strip()[:400],
+        "btnText": (body.get("btnText") or "").strip()[:60],
+        "btnLink": clean_link(body.get("btnLink")),
+        "btn2Text": (body.get("btn2Text") or "").strip()[:60],
+        "btn2Link": clean_link(body.get("btn2Link")),
+        "active": bool(body.get("active", True)),
+    }
+
+
+@app.get("/api/slides")
+def list_slides(all: int = 0, x_auth_token: str | None = Header(None)):
+    slides = storage.read("slides", [])
+    if all:
+        require_perm(x_auth_token, "cai-dat")
+        return slides
+    return [s for s in slides if s.get("active")]
+
+
+@app.post("/api/slides")
+def create_slide(body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "cai-dat")
+    slides = storage.read("slides", [])
+    if len(slides) >= 10:
+        raise HTTPException(400, "Tối đa 10 slide — xoá slide cũ trước nhé")
+
+    # Mã tăng dần, không trùng dù đã xoá slide giữa
+    used = {s["id"] for s in slides}
+    n = 1
+    while f"SL{n:04d}" in used:
+        n += 1
+
+    slide = slide_from_body(body, f"SL{n:04d}")
+    if not slide["title"] and not slide["image"]:
+        raise HTTPException(400, "Slide cần ít nhất tiêu đề hoặc ảnh")
+
+    slides.append(slide)
+    storage.write("slides", slides)
+    return slide
+
+
+@app.put("/api/slides/{sid}")
+def update_slide(sid: str, body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "cai-dat")
+    slides = storage.read("slides", [])
+    for i, s in enumerate(slides):
+        if s["id"] == sid:
+            updated = slide_from_body(body, sid)
+            if not updated["title"] and not updated["image"]:
+                raise HTTPException(400, "Slide cần ít nhất tiêu đề hoặc ảnh")
+            slides[i] = updated
+            storage.write("slides", slides)
+            return updated
+    raise HTTPException(404, "Không tìm thấy slide")
+
+
+@app.delete("/api/slides/{sid}")
+def delete_slide(sid: str, x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "cai-dat")
+    slides = storage.read("slides", [])
+    remaining = [s for s in slides if s["id"] != sid]
+    if len(remaining) == len(slides):
+        raise HTTPException(404, "Không tìm thấy slide")
+    storage.write("slides", remaining)
+    return {"ok": True}
+
+
+@app.post("/api/slides/reorder")
+def reorder_slides(body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "cai-dat")
+    slides = storage.read("slides", [])
+    order = body.get("ids") or []
+    by_id = {s["id"]: s for s in slides}
+    if sorted(order) != sorted(by_id.keys()):
+        raise HTTPException(400, "Danh sách thứ tự không khớp với slide hiện có")
+    storage.write("slides", [by_id[i] for i in order])
     return {"ok": True}
 
 

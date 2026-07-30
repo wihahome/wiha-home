@@ -106,6 +106,106 @@ async function loadProducts() {
   }
 }
 
+/* ---------- Slide trang chủ ---------- */
+function slideHtml(s, index) {
+  const bg = s.image
+    ? `<div class="slide-photo" style="background-image:url('${esc(s.image)}')"></div><div class="slide-shade"></div>`
+    : `<div class="hero-walls"></div>`;
+
+  const btns = [
+    s.btnText && s.btnLink ? `<a class="btn btn-primary" href="${esc(s.btnLink)}">${esc(s.btnText)}</a>` : "",
+    s.btn2Text && s.btn2Link ? `<a class="btn btn-outline" href="${esc(s.btn2Link)}">${esc(s.btn2Text)}</a>` : "",
+  ].filter(Boolean).join("");
+
+  return `
+    <div class="hero-slide${index === 0 ? " active" : ""}${s.image ? " has-photo" : ""}"
+         data-i="${index}" ${index === 0 ? "" : 'aria-hidden="true"'}>
+      ${bg}
+      <div class="hero-inner">
+        ${s.image ? "" : '<div class="hero-garland">☁️ ☁️ ☁️</div>'}
+        ${s.title ? `<h1 class="hero-neon">${esc(s.title)}${s.subtitle ? `<small>${esc(s.subtitle)}</small>` : ""}</h1>` : ""}
+        ${s.text ? `<p class="lead">${esc(s.text)}</p>` : ""}
+        ${btns ? `<div class="hero-ctas">${btns}</div>` : ""}
+      </div>
+    </div>`;
+}
+
+async function loadSlides() {
+  const hero = document.getElementById("hero");
+  if (!hero) return;
+
+  let slides = [];
+  try {
+    slides = await (await fetch("/api/slides")).json();
+  } catch {
+    return; // Giữ nội dung dự phòng đang có sẵn trong HTML
+  }
+  if (!slides.length) return;
+
+  const dots = slides.length > 1
+    ? `<div class="slider-dots">${slides
+        .map((_, i) => `<button class="slider-dot${i === 0 ? " active" : ""}" data-go="${i}"
+                        aria-label="Slide ${i + 1}"></button>`)
+        .join("")}</div>`
+    : "";
+
+  const arrows = slides.length > 1
+    ? `<button class="slider-arrow prev" data-step="-1" aria-label="Slide trước">‹</button>
+       <button class="slider-arrow next" data-step="1" aria-label="Slide sau">›</button>`
+    : "";
+
+  hero.innerHTML = `
+    <div class="hero-slider">
+      ${slides.map(slideHtml).join("")}
+      ${arrows}
+      ${dots}
+    </div>`;
+
+  if (slides.length < 2) return;
+
+  const slideEls = [...hero.querySelectorAll(".hero-slide")];
+  const dotEls = [...hero.querySelectorAll(".slider-dot")];
+  let current = 0;
+  let timer;
+
+  function show(i) {
+    current = (i + slideEls.length) % slideEls.length;
+    slideEls.forEach((el, n) => {
+      const on = n === current;
+      el.classList.toggle("active", on);
+      el.toggleAttribute("aria-hidden", !on);
+    });
+    dotEls.forEach((d, n) => d.classList.toggle("active", n === current));
+  }
+
+  // Người dùng tắt hiệu ứng chuyển động thì không tự chạy
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function play() {
+    if (reduceMotion) return;
+    stop();
+    timer = setInterval(() => show(current + 1), 6000);
+  }
+  function stop() {
+    clearInterval(timer);
+  }
+
+  hero.addEventListener("click", (e) => {
+    const arrow = e.target.closest("[data-step]");
+    const dot = e.target.closest("[data-go]");
+    if (arrow) show(current + Number(arrow.dataset.step));
+    else if (dot) show(Number(dot.dataset.go));
+    else return;
+    play(); // Bấm tay thì đếm lại từ đầu
+  });
+
+  // Dừng khi mẹ đang đọc, chạy lại khi rời chuột
+  hero.addEventListener("mouseenter", stop);
+  hero.addEventListener("mouseleave", play);
+
+  play();
+}
+
 /* ---------- Giỏ hàng ---------- */
 const cartItemsEl = document.getElementById("cart-items");
 const cartTotalEl = document.getElementById("cart-total");
@@ -330,3 +430,4 @@ document.getElementById("menu-toggle").addEventListener("click", () => {
 /* ---------- Khởi tạo ---------- */
 renderCart();
 loadProducts();
+loadSlides();

@@ -220,6 +220,121 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   text-align: center;
 }
 
+/* ---------- Hero dạng slide ---------- */
+.hero-slider {
+  position: relative;
+  min-height: clamp(430px, 56vh, 620px);
+}
+
+.hero-slide {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.6s ease, visibility 0.6s;
+}
+
+.hero-slide.active { opacity: 1; visibility: visible; }
+
+/* Slide đầu hiện ngay, không chờ hiệu ứng khi mới vào trang */
+.hero-slide:first-child { transition-delay: 0s; }
+
+.hero-slide .hero-inner { position: relative; z-index: 2; width: 100%; }
+
+/* Slide dùng ảnh */
+.slide-photo {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+}
+
+.slide-shade {
+  position: absolute;
+  inset: 0;
+  /* Lớp phủ nhẹ cho chữ luôn đọc được trên mọi ảnh */
+  background: linear-gradient(
+    100deg,
+    rgba(74, 59, 46, 0.55) 0%,
+    rgba(74, 59, 46, 0.28) 55%,
+    rgba(74, 59, 46, 0.12) 100%
+  );
+}
+
+.hero-slide.has-photo .hero-neon { color: #fff; }
+.hero-slide.has-photo .hero-neon small { color: #fff6ec; }
+.hero-slide.has-photo p.lead { color: #fdf3e8; }
+
+.hero-slide.has-photo .btn-outline {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.85);
+}
+.hero-slide.has-photo .btn-outline:hover { background: #fff; color: var(--ink); }
+
+/* Mũi tên qua slide */
+.slider-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 5;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 253, 248, 0.8);
+  color: var(--ink);
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+  transition: background 0.15s, transform 0.15s;
+}
+
+.slider-arrow:hover { background: #fff; transform: translateY(-50%) scale(1.08); }
+
+.slider-arrow.prev { left: 16px; }
+.slider-arrow.next { right: 16px; }
+
+/* Chấm chỉ slide */
+.slider-dots {
+  position: absolute;
+  bottom: 20px;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+}
+
+.slider-dot {
+  width: 11px;
+  height: 11px;
+  padding: 0;
+  border: 2px solid rgba(74, 59, 46, 0.45);
+  border-radius: 50%;
+  background: rgba(255, 253, 248, 0.7);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.slider-dot:hover { transform: scale(1.2); }
+
+.slider-dot.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  width: 30px;
+  border-radius: 999px;
+}
+
+@media (max-width: 640px) {
+  .slider-arrow { width: 36px; height: 36px; font-size: 1.3rem; }
+  .slider-arrow.prev { left: 8px; }
+  .slider-arrow.next { right: 8px; }
+}
+
 .hero-garland { font-size: 1.4rem; letter-spacing: 12px; margin-bottom: 14px; }
 
 .hero-neon {
@@ -1360,6 +1475,32 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   font-size: 0.72rem;
   color: var(--ink-soft);
   text-align: center;
+}
+
+/* Hàng slide trong quản trị */
+.slide-row { display: flex; gap: 14px; align-items: flex-start; }
+
+.slide-thumb {
+  width: 110px;
+  height: 64px;
+  flex: none;
+  border-radius: 12px;
+  overflow: hidden;
+  background: linear-gradient(90deg, var(--cream) 0 33%, var(--blush) 33% 66%, var(--sage) 66% 100%);
+  display: grid;
+  place-items: center;
+  font-family: var(--font-head);
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
+.slide-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+.btn-sm:disabled { opacity: 0.4; cursor: not-allowed; }
+
+@media (max-width: 640px) {
+  .slide-row { flex-direction: column; }
+  .slide-thumb { width: 100%; height: 100px; }
 }
 
 .order-card {
