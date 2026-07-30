@@ -75,6 +75,13 @@ function richTextHtml(text, images = []) {
 }
 
 /* ---------- Render thẻ sản phẩm ---------- */
+
+/** Nhãn giá của thẻ: "Từ 245.000đ" khi chưa chọn, "320.000đ 350.000đ" khi đã chọn. */
+function cardPriceHtml(price, oldPrice, prefix = "") {
+  const old = oldPrice ? ` <small>${formatVnd(oldPrice)}</small>` : "";
+  return prefix + formatVnd(price) + old;
+}
+
 function productCardHtml(p) {
   const link = `san-pham-chi-tiet.html?id=${encodeURIComponent(p.id)}`;
   const cover = (p.images || [])[0];
@@ -87,12 +94,32 @@ function productCardHtml(p) {
 
   // Có phân loại (màu/size…) thì hiện giá thấp nhất kiểu "Từ 245.000đ"
   const variants = p.variants || [];
-  const priceNow = variants.length ? Math.min(...variants.map((v) => v.price)) : p.price;
-  const priceLabel = (variants.length ? "Từ " : "") + formatVnd(priceNow);
-  const oldPrice = !variants.length && p.oldPrice ? ` <small>${formatVnd(p.oldPrice)}</small>` : "";
+  const priceHtml = variants.length
+    ? cardPriceHtml(Math.min(...variants.map((v) => v.price)), null, "Từ ")
+    : cardPriceHtml(p.price, p.oldPrice);
 
   const tag = p.tag ? `<div class="product-tag">${esc(p.tag)}</div>` : "";
   const hasVideo = youtubeId(p.video) ? '<span class="card-video-badge">🎥</span>' : "";
+
+  // Dải phân loại ngay trên thẻ — bấm để xem nhanh giá & ảnh của từng loại mà
+  // không phải mở trang chi tiết. Loại chưa có ảnh riêng thì hiện nhãn chữ, để
+  // dải không thành mấy ô ảnh bìa giống hệt nhau.
+  const variantStrip = variants.length
+    ? `<div class="card-variants" role="group" aria-label="Phân loại">
+         ${variants
+           .map((v) => {
+             const inner = v.image
+               ? `<img src="${esc(v.image)}" alt="" loading="lazy" />`
+               : `<span>${esc(v.name)}</span>`;
+             return `<button type="button" class="card-variant${v.image ? "" : " is-text"}"
+                       data-vid="${escAttr(v.id)}" data-img="${escAttr(v.image || "")}"
+                       data-price="${v.price}" data-old="${v.oldPrice || ""}"
+                       data-vname="${escAttr(v.name)}"
+                       title="${escAttr(v.name)}" aria-label="${escAttr(v.name)}">${inner}</button>`;
+           })
+           .join("")}
+       </div>`
+    : "";
 
   // Có phân loại thì bắt khách vào trang chi tiết để chọn màu/size trước,
   // không cho thêm giỏ thẳng từ lưới (không biết chọn cái nào)
@@ -102,18 +129,57 @@ function productCardHtml(p) {
 
   return `
     <div class="product-card" data-cat="${esc(p.cat)}" data-id="${esc(p.id)}"
-         data-name="${esc(p.name)}" data-price="${p.price}" data-emoji="${esc(p.emoji || "🛍️")}">
+         data-name="${esc(p.name)}" data-price="${p.price}" data-emoji="${esc(p.emoji || "🛍️")}"
+         data-cover="${escAttr(cover || "")}" data-link="${escAttr(link)}"
+         data-from="${variants.length ? Math.min(...variants.map((v) => v.price)) : ""}">
       <a class="product-thumb thumb-${esc(p.thumb || "cream")}${cover ? " has-photo" : ""}" href="${link}">
         ${thumbInner}${hasVideo}
       </a>
       <div class="product-info">
         ${tag}
         <h3><a href="${link}">${esc(p.name)}</a></h3>
-        <div class="product-price">${priceLabel}${oldPrice}</div>
+        <div class="product-price">${priceHtml}</div>
+        ${variantStrip}
         ${actionBtn}
       </div>
     </div>`;
 }
+
+/* Chọn nhanh phân loại ngay trên thẻ: đổi ảnh + giá, và mang lựa chọn đó
+   sang trang chi tiết. Bấm lại loại đang chọn thì bỏ chọn, về "Từ …". */
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest(".card-variant");
+  if (!btn) return;
+
+  const card = btn.closest(".product-card");
+  const strip = btn.closest(".card-variants");
+  const priceEl = card.querySelector(".product-price");
+  const mainImg = card.querySelector(".product-thumb img");
+  const cta = card.querySelector(".choose-variant");
+  const cover = card.dataset.cover;
+
+  const wasActive = btn.classList.contains("active");
+  strip.querySelectorAll(".card-variant").forEach((b) => b.classList.remove("active"));
+
+  if (wasActive) {
+    priceEl.innerHTML = cardPriceHtml(Number(card.dataset.from), null, "Từ ");
+    if (mainImg && cover) mainImg.src = cover;
+    if (cta) {
+      cta.href = card.dataset.link;
+      cta.textContent = "Chọn phân loại";
+    }
+    return;
+  }
+
+  btn.classList.add("active");
+  priceEl.innerHTML = cardPriceHtml(Number(btn.dataset.price), Number(btn.dataset.old) || null);
+  if (mainImg && btn.dataset.img) mainImg.src = btn.dataset.img;
+  else if (mainImg && cover) mainImg.src = cover;
+  if (cta) {
+    cta.href = `${card.dataset.link}&v=${encodeURIComponent(btn.dataset.vid)}`;
+    cta.textContent = `Mua ${btn.dataset.vname}`;
+  }
+});
 
 /** Nạp danh mục từ server và vẽ chip lọc trên trang sản phẩm (nếu có). */
 async function loadCategoryChips() {

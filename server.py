@@ -49,7 +49,7 @@ DATA_URL_RE = re.compile(r"^data:(image/(?:jpeg|png|webp));base64,(.+)$", re.S)
 IMAGE_ID_RE = re.compile(r"^[a-f0-9]{16}$")
 
 MAX_IMAGE_BYTES = 3_000_000  # ~3MB sau khi trình duyệt đã nén
-MAX_IMAGES_PER_PRODUCT = 6
+MAX_IMAGES_PER_PRODUCT = 9
 MAX_VARIANTS_PER_PRODUCT = 20
 
 CATEGORY_SEED = [

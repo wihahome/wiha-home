@@ -246,7 +246,7 @@ function createImagePicker({
 const productImages = createImagePicker({
   inputId: "product-images-input",
   previewId: "product-images-preview",
-  max: 6,
+  max: 9,
   coverLabel: "ẢNH BÌA",
   reorder: true,
 });
