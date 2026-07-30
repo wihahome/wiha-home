@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=7" />
+  <link rel="stylesheet" href="css/style.css?v=8" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -69,6 +69,7 @@
       <button class="chip hidden" data-tab="users" data-perm="quan-tri">👥 Tài khoản</button>
       <button class="chip hidden" data-tab="slides" data-perm="cai-dat">🖼️ Banner trang chủ</button>
       <button class="chip hidden" data-tab="shipping" data-perm="cai-dat">🚚 Phí giao hàng</button>
+      <button class="chip hidden" data-tab="ai" data-perm="cai-dat">🤖 AI viết bài</button>
       <button class="chip hidden" data-tab="tracking" data-perm="cai-dat">⚙️ Cài đặt &amp; Pixel</button>
     </div>
 
@@ -202,6 +203,77 @@
         <div class="span2" id="ship-preview" style="background:var(--sage-soft); border-radius:14px; padding:14px 18px; font-size:0.92rem; line-height:1.7"></div>
 
         <button type="submit" class="btn btn-primary span2">Lưu phí giao hàng</button>
+      </form>
+    </div>
+
+    <!-- Tab AI -->
+    <div class="admin-panel hidden" id="tab-ai">
+      <h3 style="margin-bottom:6px">Kết nối AI để viết bài &amp; sinh ảnh</h3>
+      <p style="color:var(--ink-soft); font-size:0.93rem; margin-bottom:20px">
+        Khai khoá API một lần ở đây. Sau đó trong tab <b>📝 Blog</b>, khi viết bài mới sẽ có
+        nút <b>✨ Sinh bài bằng AI</b> và <b>🎨 Sinh ảnh bìa</b>.
+      </p>
+
+      <form class="admin-form" id="ai-form">
+        <label class="span2">Nhà cung cấp dùng mặc định
+          <select name="provider">
+            <option value="openai">🟢 ChatGPT (OpenAI)</option>
+            <option value="gemini">🔵 Gemini (Google)</option>
+          </select>
+          <small class="field-hint">Lúc viết bài vẫn chọn lại được từng lần</small>
+        </label>
+
+        <fieldset class="span2 ai-box">
+          <legend>🟢 ChatGPT (OpenAI)</legend>
+          <label>Khoá API
+            <input name="openaiKey" type="password" autocomplete="off"
+                   placeholder="sk-..." />
+            <small class="field-hint" id="openai-status"></small>
+          </label>
+          <div class="ai-models">
+            <label>Model viết chữ<input name="openaiTextModel" placeholder="gpt-4o-mini" /></label>
+            <label>Model sinh ảnh<input name="openaiImageModel" placeholder="gpt-image-1" /></label>
+          </div>
+          <div class="ai-actions">
+            <button type="button" class="btn-sm btn-edit" data-test="openai">Kiểm tra kết nối</button>
+            <button type="button" class="btn-sm btn-del" data-clear="openai">Xoá khoá</button>
+            <a class="btn-sm btn-edit" style="text-decoration:none" href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">Lấy khoá ↗</a>
+          </div>
+        </fieldset>
+
+        <fieldset class="span2 ai-box">
+          <legend>🔵 Gemini (Google)</legend>
+          <label>Khoá API
+            <input name="geminiKey" type="password" autocomplete="off"
+                   placeholder="AIza..." />
+            <small class="field-hint" id="gemini-status"></small>
+          </label>
+          <div class="ai-models">
+            <label>Model viết chữ<input name="geminiTextModel" placeholder="gemini-2.5-flash" /></label>
+            <label>Model sinh ảnh<input name="geminiImageModel" placeholder="gemini-2.5-flash-image" /></label>
+          </div>
+          <div class="ai-actions">
+            <button type="button" class="btn-sm btn-edit" data-test="gemini">Kiểm tra kết nối</button>
+            <button type="button" class="btn-sm btn-del" data-clear="gemini">Xoá khoá</button>
+            <a class="btn-sm btn-edit" style="text-decoration:none" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Lấy khoá ↗</a>
+          </div>
+        </fieldset>
+
+        <label class="span2">🎨 Giọng văn thương hiệu
+          <textarea name="brandVoice" rows="3" maxlength="1000"
+                    placeholder="Mô tả cách viết bạn muốn — AI sẽ viết theo giọng này"></textarea>
+          <small class="field-hint">Càng cụ thể càng ra đúng giọng shop bạn</small>
+        </label>
+
+        <div class="span2 warn-box">
+          🔒 <b>Khoá API được lưu trên server, không bao giờ gửi về trình duyệt</b> — kể cả
+          bạn cũng không đọc lại được sau khi lưu (chỉ thấy “đã có khoá”).<br>
+          💰 <b>Lưu ý chi phí:</b> mỗi lần sinh bài/ảnh là một lần gọi API có phí, tính vào
+          tài khoản OpenAI/Google của bạn. Sinh ảnh đắt hơn sinh chữ khá nhiều.<br>
+          👤 Người có quyền <b>📝 Blog</b> đều bấm sinh được (tốn tiền của bạn) — cân nhắc khi cấp quyền.
+        </div>
+
+        <button type="submit" class="btn btn-primary span2">Lưu cài đặt AI</button>
       </form>
     </div>
 
@@ -407,6 +479,36 @@
         <h3 id="post-modal-title">Viết bài mới</h3>
         <button class="cart-close modal-close-btn" data-modal="post-modal" aria-label="Đóng">✕</button>
       </div>
+      <div class="ai-panel" id="ai-panel">
+        <div class="ai-panel-head">
+          <b>✨ Nhờ AI viết giúp</b>
+          <select id="ai-pick-provider" title="Chọn AI">
+            <option value="">Mặc định</option>
+            <option value="openai">🟢 ChatGPT</option>
+            <option value="gemini">🔵 Gemini</option>
+          </select>
+        </div>
+
+        <input id="ai-topic" placeholder="Chủ đề bài viết — VD: cách chọn túi bỉm sữa cho mẹ đi làm lại" />
+
+        <div class="ai-panel-row">
+          <label style="margin:0; font-weight:600; font-size:0.85rem; color:var(--ink-soft)">
+            Số đoạn
+            <input id="ai-paragraphs" type="number" min="3" max="12" value="6" style="width:64px; margin-left:6px" />
+          </label>
+          <button type="button" class="btn btn-sage" id="ai-write-btn">Sinh bài viết</button>
+        </div>
+
+        <div class="ai-panel-row" style="border-top:1px dashed var(--blush); padding-top:10px">
+          <input id="ai-image-prompt" placeholder="🎨 Mô tả ảnh bìa — VD: balo bỉm sữa hồng phấn đặt cạnh giỏ đồ sơ sinh" />
+          <button type="button" class="btn btn-sage" id="ai-image-btn">Sinh ảnh bìa</button>
+        </div>
+
+        <p class="ai-note" id="ai-note">
+          AI viết nháp để bạn sửa lại — <b>luôn đọc kỹ trước khi đăng</b>, đừng để AI bịa thông tin về sản phẩm.
+        </p>
+      </div>
+
       <form class="admin-form" id="post-form">
         <input type="hidden" name="editId" />
         <label class="span2">Tiêu đề *<input name="title" required placeholder="VD: 5 mẹo xếp túi bỉm sữa gọn gàng" /></label>
@@ -489,6 +591,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=7"></script>
+  <script src="js/admin.js?v=8"></script>
 </body>
 </html>

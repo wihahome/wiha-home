@@ -27,6 +27,8 @@ import json
 import re
 import secrets
 import unicodedata
+import urllib.error
+import urllib.request
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -962,6 +964,331 @@ def update_tracking(body: dict = Body(...), x_auth_token: str | None = Header(No
 
     storage.write("tracking", cfg)
     return cfg
+
+
+# ============================================================================
+#  AI viết bài & sinh ảnh — dùng ChatGPT (OpenAI) hoặc Gemini (Google)
+#  Khoá API chỉ nằm trên server, KHÔNG bao giờ trả về cho trình duyệt.
+# ============================================================================
+
+AI_DEFAULT = {
+    "provider": "openai",              # openai | gemini
+    "openaiKey": "",
+    "geminiKey": "",
+    "openaiTextModel": "gpt-4o-mini",
+    "openaiImageModel": "gpt-image-1",
+    "geminiTextModel": "gemini-2.5-flash",
+    "geminiImageModel": "gemini-2.5-flash-image",
+    "brandVoice": (
+        "Thân thiện, gần gũi như người rành nghề nói chuyện với bạn bè. "
+        "Xưng 'tụi mình' - gọi 'mẹ'. Câu ngắn, dễ đọc. Emoji tiết chế."
+    ),
+}
+
+AI_TIMEOUT_TEXT = 90
+AI_TIMEOUT_IMAGE = 90
+
+
+def ai_settings() -> dict:
+    return {**AI_DEFAULT, **(storage.read("ai", {}) or {})}
+
+
+def public_ai_settings() -> dict:
+    """Bản gửi ra ngoài — chỉ cho biết ĐÃ có khoá hay chưa, không gửi khoá."""
+    cfg = ai_settings()
+    return {
+        "provider": cfg["provider"],
+        "hasOpenaiKey": bool(cfg["openaiKey"]),
+        "hasGeminiKey": bool(cfg["geminiKey"]),
+        "openaiTextModel": cfg["openaiTextModel"],
+        "openaiImageModel": cfg["openaiImageModel"],
+        "geminiTextModel": cfg["geminiTextModel"],
+        "geminiImageModel": cfg["geminiImageModel"],
+        "brandVoice": cfg["brandVoice"],
+    }
+
+
+def http_post_json(url: str, payload: dict, headers: dict, timeout: int) -> dict:
+    body = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        url, data=body, method="POST",
+        headers={"Content-Type": "application/json", **headers},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as res:
+            return json.loads(res.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode("utf-8", "replace")[:400]
+        low = detail.lower()
+
+        # Gemini trả 400 khi khoá sai, OpenAI trả 401 — gộp về một thông báo dễ hiểu
+        if e.code in (401, 403) or "api key not valid" in low or "api_key_invalid" in low:
+            raise HTTPException(400, "Khoá API bị từ chối — kiểm tra lại khoá trong tab 🤖 AI")
+        if e.code == 429 or "quota" in low or "insufficient_quota" in low:
+            raise HTTPException(400, "Nhà cung cấp báo hết hạn mức hoặc hết credit — kiểm tra tài khoản AI của bạn")
+        if e.code == 404 or "not found" in low or "is not found" in low:
+            raise HTTPException(400, "Không tìm thấy model — kiểm tra lại tên model trong tab 🤖 AI")
+
+        # Cố lấy đúng câu mô tả lỗi thay vì đổ cả khối JSON ra cho người dùng
+        try:
+            body_json = json.loads(detail)
+            msg = (body_json.get("error") or {}).get("message") or detail
+        except (json.JSONDecodeError, AttributeError):
+            msg = detail
+        raise HTTPException(400, f"AI báo lỗi ({e.code}): {str(msg)[:200]}")
+    except urllib.error.URLError as e:
+        raise HTTPException(400, f"Không kết nối được tới AI: {e.reason}")
+    except TimeoutError:
+        raise HTTPException(400, "AI phản hồi quá lâu, thử lại nhé")
+
+
+def require_ai_key(cfg: dict, provider: str) -> str:
+    key = cfg["openaiKey"] if provider == "openai" else cfg["geminiKey"]
+    if not key:
+        ten = "ChatGPT (OpenAI)" if provider == "openai" else "Gemini (Google)"
+        raise HTTPException(400, f"Chưa khai khoá API cho {ten} — vào tab 🤖 AI để điền")
+    return key
+
+
+def pick_provider(raw, cfg: dict) -> str:
+    p = (raw or "").strip().lower() or cfg["provider"]
+    if p not in ("openai", "gemini"):
+        raise HTTPException(400, "Chỉ chọn được openai hoặc gemini")
+    return p
+
+
+# ---------------- Gọi AI: sinh chữ ----------------
+
+def ai_text(provider: str, cfg: dict, system: str, user: str) -> str:
+    key = require_ai_key(cfg, provider)
+
+    if provider == "openai":
+        data = http_post_json(
+            "https://api.openai.com/v1/chat/completions",
+            {
+                "model": cfg["openaiTextModel"],
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": user},
+                ],
+                "response_format": {"type": "json_object"},
+            },
+            {"Authorization": f"Bearer {key}"},
+            AI_TIMEOUT_TEXT,
+        )
+        try:
+            return data["choices"][0]["message"]["content"]
+        except (KeyError, IndexError):
+            raise HTTPException(400, "OpenAI trả về dữ liệu không đọc được")
+
+    model = cfg["geminiTextModel"]
+    data = http_post_json(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+        {
+            "systemInstruction": {"parts": [{"text": system}]},
+            "contents": [{"role": "user", "parts": [{"text": user}]}],
+            "generationConfig": {"responseMimeType": "application/json"},
+        },
+        {"x-goog-api-key": key},
+        AI_TIMEOUT_TEXT,
+    )
+    try:
+        parts = data["candidates"][0]["content"]["parts"]
+        return "".join(p.get("text", "") for p in parts)
+    except (KeyError, IndexError):
+        raise HTTPException(400, "Gemini trả về dữ liệu không đọc được")
+
+
+# ---------------- Gọi AI: sinh ảnh ----------------
+
+def ai_image(provider: str, cfg: dict, prompt: str, landscape: bool) -> tuple[str, str]:
+    """Trả về (mime, base64)."""
+    key = require_ai_key(cfg, provider)
+
+    if provider == "openai":
+        model = cfg["openaiImageModel"]
+        payload = {"model": model, "prompt": prompt, "n": 1}
+        if model.startswith("dall-e"):
+            payload["size"] = "1792x1024" if landscape else "1024x1024"
+            payload["response_format"] = "b64_json"
+        else:
+            payload["size"] = "1536x1024" if landscape else "1024x1024"
+
+        data = http_post_json(
+            "https://api.openai.com/v1/images/generations",
+            payload, {"Authorization": f"Bearer {key}"}, AI_TIMEOUT_IMAGE,
+        )
+        try:
+            return "image/png", data["data"][0]["b64_json"]
+        except (KeyError, IndexError):
+            raise HTTPException(400, "OpenAI không trả về ảnh")
+
+    model = cfg["geminiImageModel"]
+    data = http_post_json(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+        {"contents": [{"role": "user", "parts": [{"text": prompt}]}]},
+        {"x-goog-api-key": key},
+        AI_TIMEOUT_IMAGE,
+    )
+    try:
+        for part in data["candidates"][0]["content"]["parts"]:
+            inline = part.get("inlineData") or part.get("inline_data")
+            if inline and inline.get("data"):
+                return inline.get("mimeType") or inline.get("mime_type") or "image/png", inline["data"]
+    except (KeyError, IndexError):
+        pass
+    raise HTTPException(400, "Gemini không trả về ảnh — model này có sinh ảnh được không?")
+
+
+def save_ai_image(mime: str, b64: str) -> dict:
+    if mime not in ("image/png", "image/jpeg", "image/webp"):
+        mime = "image/png"
+    try:
+        size = len(base64.b64decode(b64, validate=True))
+    except Exception:
+        raise HTTPException(400, "Ảnh AI trả về bị lỗi")
+    if size > 8_000_000:
+        raise HTTPException(400, "Ảnh AI quá nặng, thử lại với kích thước nhỏ hơn")
+    iid = secrets.token_hex(8)
+    storage.write(f"img_{iid}", {"mime": mime, "b64": b64})
+    return {"url": f"/api/images/{iid}", "size": size}
+
+
+# ---------------- API cấu hình AI (quyền: cai-dat) ----------------
+
+@app.get("/api/ai/settings")
+def get_ai_settings(x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "cai-dat")
+    return public_ai_settings()
+
+
+@app.put("/api/ai/settings")
+def update_ai_settings(body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "cai-dat")
+    cfg = ai_settings()
+
+    provider = (body.get("provider") or cfg["provider"]).strip().lower()
+    if provider not in ("openai", "gemini"):
+        raise HTTPException(400, "Chỉ chọn được ChatGPT hoặc Gemini")
+    cfg["provider"] = provider
+
+    # Khoá để trống = giữ khoá cũ (khỏi phải dán lại mỗi lần sửa cài đặt)
+    for field, clear_flag in (("openaiKey", "clearOpenai"), ("geminiKey", "clearGemini")):
+        if body.get(clear_flag):
+            cfg[field] = ""
+        else:
+            new = (body.get(field) or "").strip()
+            if new:
+                cfg[field] = new[:300]
+
+    for field in ("openaiTextModel", "openaiImageModel", "geminiTextModel", "geminiImageModel"):
+        v = (body.get(field) or "").strip()
+        if v:
+            if not re.fullmatch(r"[A-Za-z0-9._\-]{1,80}", v):
+                raise HTTPException(400, f"Tên model '{v}' không hợp lệ")
+            cfg[field] = v
+
+    if body.get("brandVoice") is not None:
+        cfg["brandVoice"] = (body.get("brandVoice") or "").strip()[:1000]
+
+    storage.write("ai", cfg)
+    return public_ai_settings()
+
+
+@app.post("/api/ai/test")
+def test_ai(body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "cai-dat")
+    cfg = ai_settings()
+    provider = pick_provider(body.get("provider"), cfg)
+    out = ai_text(
+        provider, cfg,
+        'Bạn trả lời bằng JSON. Chỉ trả về đúng {"ok": true}.',
+        "Kiểm tra kết nối.",
+    )
+    return {
+        "ok": True,
+        "provider": provider,
+        "model": cfg["openaiTextModel"] if provider == "openai" else cfg["geminiTextModel"],
+        "raw": out[:200],
+    }
+
+
+# ---------------- API sinh nội dung (quyền: blog) ----------------
+
+@app.post("/api/ai/write")
+def ai_write(body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "blog")
+    cfg = ai_settings()
+    provider = pick_provider(body.get("provider"), cfg)
+
+    topic = (body.get("topic") or "").strip()
+    if len(topic) < 5:
+        raise HTTPException(400, "Cho tụi mình biết chủ đề bài viết (ít nhất 5 ký tự)")
+    if len(topic) > 500:
+        raise HTTPException(400, "Chủ đề dài quá, rút gọn giúp nhé")
+
+    try:
+        paragraphs = max(3, min(12, int(body.get("paragraphs") or 6)))
+    except (TypeError, ValueError):
+        paragraphs = 6
+
+    system = (
+        "Bạn là người viết nội dung cho WIHA HOME — shop bán túi bỉm sữa và đồ cho bé "
+        "tại Việt Nam. Viết TIẾNG VIỆT tự nhiên, đúng chính tả, không dùng markdown, "
+        "không dùng dấu ** hay ##.\n\n"
+        f"Giọng văn thương hiệu: {cfg['brandVoice']}\n\n"
+        "Nguyên tắc bắt buộc:\n"
+        "- KHÔNG bịa số liệu, nghiên cứu, hay cam kết y tế.\n"
+        "- KHÔNG khuyên điều trị bệnh; việc sức khoẻ thì nhắc mẹ hỏi bác sĩ.\n"
+        "- Viết thực tế, hữu ích, tránh sáo rỗng.\n\n"
+        'Trả về ĐÚNG JSON dạng: {"title": "tiêu đề", "content": "nội dung"}\n'
+        "Trong content, các đoạn cách nhau bằng hai dấu xuống dòng."
+    )
+    user = f"Viết bài blog khoảng {paragraphs} đoạn về chủ đề: {topic}"
+
+    raw = ai_text(provider, cfg, system, user)
+
+    title, content = "", ""
+    try:
+        # Có model bọc JSON trong ```json … ``` nên cắt phần rào ra
+        cleaned = re.sub(r"^\s*```(?:json)?|```\s*$", "", raw.strip())
+        parsed = json.loads(cleaned)
+        title = (parsed.get("title") or "").strip()
+        content = (parsed.get("content") or "").strip()
+    except (json.JSONDecodeError, AttributeError):
+        pass
+
+    if not content:
+        # Không đọc được JSON thì dùng nguyên văn, lấy dòng đầu làm tiêu đề
+        lines = [l.strip() for l in raw.strip().split("\n") if l.strip()]
+        if not lines:
+            raise HTTPException(400, "AI không trả về nội dung, thử lại nhé")
+        title = title or lines[0][:120]
+        content = "\n\n".join(lines[1:]) or raw.strip()
+
+    return {"ok": True, "provider": provider, "title": title[:200], "content": content}
+
+
+@app.post("/api/ai/image")
+def ai_image_endpoint(body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "blog")
+    cfg = ai_settings()
+    provider = pick_provider(body.get("provider"), cfg)
+
+    prompt = (body.get("prompt") or "").strip()
+    if len(prompt) < 5:
+        raise HTTPException(400, "Mô tả ảnh cần ít nhất 5 ký tự")
+    if len(prompt) > 1000:
+        raise HTTPException(400, "Mô tả ảnh dài quá")
+
+    style = (
+        " Ảnh chụp thực tế, ánh sáng tự nhiên dịu, tông màu pastel ấm "
+        "(kem, hồng phấn, xanh sage), gọn gàng, phong cách ảnh sản phẩm cho "
+        "shop đồ mẹ và bé. Không có chữ trong ảnh."
+    )
+    landscape = body.get("shape", "landscape") != "square"
+    saved = save_ai_image(*ai_image(provider, cfg, prompt + style, landscape))
+    return {"ok": True, "provider": provider, **saved}
 
 
 # ---------------- Blog (đọc bài đã đăng: công khai, viết: blog) ----------------

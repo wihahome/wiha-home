@@ -373,7 +373,11 @@ async function boot() {
   if (hasPerm("khach-hang")) jobs.push(refreshCustomers());
   if (hasPerm("danh-gia")) jobs.push(refreshReviews());
   if (hasPerm("quan-tri")) jobs.push(refreshUsers());
-  if (hasPerm("cai-dat")) jobs.push(refreshTracking(), refreshSlides(), refreshShipping());
+  if (hasPerm("cai-dat"))
+    jobs.push(refreshTracking(), refreshSlides(), refreshShipping(), refreshAi());
+
+  // Khung nhờ AI chỉ hiện với người có quyền viết blog
+  document.getElementById("ai-panel").classList.toggle("hidden", !hasPerm("blog"));
   await Promise.allSettled(jobs);
 
   // Mở tab đầu tiên được phép
@@ -386,7 +390,7 @@ function activateTab(tab) {
   document.querySelectorAll("#admin-tabs .chip").forEach((c) =>
     c.classList.toggle("active", c.dataset.tab === tab)
   );
-  ["products", "orders", "blog", "customers", "reviews", "users", "slides", "shipping", "tracking"].forEach((t) => {
+  ["products", "orders", "blog", "customers", "reviews", "users", "slides", "shipping", "ai", "tracking"].forEach((t) => {
     document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
   });
 }
@@ -620,12 +624,22 @@ function renderPosts() {
 const postModal = document.getElementById("post-modal");
 const postForm = document.getElementById("post-form");
 
+/** Xoá nội dung đã gõ ở khung nhờ AI (định nghĩa ở mục CÀI ĐẶT AI bên dưới). */
+function resetAiPanel() {
+  ["ai-topic", "ai-image-prompt"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.value = "";
+  });
+  if (typeof aiBusy === "function") aiBusy(null);
+}
+
 function openPostModal(p) {
   document.getElementById("post-modal-title").textContent = p ? "Sửa bài viết" : "Viết bài mới";
   postForm.reset();
   postForm.elements.editId.value = p ? p.id : "";
   postCover.clear();
   postImages.clear();
+  resetAiPanel();
   if (p) {
     postForm.elements.title.value = p.title;
     postForm.elements.content.value = p.content;
@@ -1084,6 +1098,189 @@ document.getElementById("slide-list").addEventListener("click", async (e) => {
   }
 });
 
+/* ================== CÀI ĐẶT AI ================== */
+const aiForm = document.getElementById("ai-form");
+
+function renderAi(cfg) {
+  const f = aiForm.elements;
+  f.provider.value = cfg.provider || "openai";
+  f.openaiTextModel.value = cfg.openaiTextModel || "";
+  f.openaiImageModel.value = cfg.openaiImageModel || "";
+  f.geminiTextModel.value = cfg.geminiTextModel || "";
+  f.geminiImageModel.value = cfg.geminiImageModel || "";
+  f.brandVoice.value = cfg.brandVoice || "";
+  // Không bao giờ điền lại khoá — server không gửi khoá về
+  f.openaiKey.value = "";
+  f.geminiKey.value = "";
+
+  document.getElementById("openai-status").innerHTML = cfg.hasOpenaiKey
+    ? "✅ Đã có khoá — để trống nếu không muốn đổi"
+    : "⚠️ Chưa có khoá";
+  document.getElementById("gemini-status").innerHTML = cfg.hasGeminiKey
+    ? "✅ Đã có khoá — để trống nếu không muốn đổi"
+    : "⚠️ Chưa có khoá";
+}
+
+async function saveAi(extra = {}) {
+  const f = aiForm.elements;
+  return api("/api/ai/settings", {
+    method: "PUT",
+    body: JSON.stringify({
+      provider: f.provider.value,
+      openaiKey: f.openaiKey.value,
+      geminiKey: f.geminiKey.value,
+      openaiTextModel: f.openaiTextModel.value,
+      openaiImageModel: f.openaiImageModel.value,
+      geminiTextModel: f.geminiTextModel.value,
+      geminiImageModel: f.geminiImageModel.value,
+      brandVoice: f.brandVoice.value,
+      ...extra,
+    }),
+  });
+}
+
+aiForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = aiForm.querySelector('button[type="submit"]');
+  btn.disabled = true;
+  btn.textContent = "Đang lưu…";
+  try {
+    renderAi(await saveAi());
+    showToast("Đã lưu cài đặt AI ✓");
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Lưu cài đặt AI";
+  }
+});
+
+// Xoá khoá của một nhà cung cấp
+aiForm.addEventListener("click", async (e) => {
+  const clear = e.target.dataset?.clear;
+  if (!clear) return;
+  const ten = clear === "openai" ? "ChatGPT" : "Gemini";
+  if (!confirm(`Xoá khoá API của ${ten}? Sau đó không sinh bài bằng ${ten} được nữa.`)) return;
+  try {
+    renderAi(await saveAi(clear === "openai" ? { clearOpenai: true } : { clearGemini: true }));
+    showToast(`Đã xoá khoá ${ten}`);
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  }
+});
+
+// Kiểm tra kết nối — lưu trước rồi gọi thử để khoá vừa dán được dùng ngay
+aiForm.addEventListener("click", async (e) => {
+  const test = e.target.dataset?.test;
+  if (!test) return;
+  const btn = e.target;
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Đang thử…";
+  try {
+    renderAi(await saveAi());
+    const res = await api("/api/ai/test", {
+      method: "POST",
+      body: JSON.stringify({ provider: test }),
+    });
+    showToast(`✅ Kết nối được — ${res.model}`);
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`❌ ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+});
+
+/* ================== NHỜ AI VIẾT BÀI ================== */
+const aiNote = document.getElementById("ai-note");
+const aiNoteDefault = aiNote.innerHTML;
+
+function aiBusy(msg) {
+  if (msg) {
+    aiNote.innerHTML = msg;
+    aiNote.classList.add("working");
+  } else {
+    aiNote.innerHTML = aiNoteDefault;
+    aiNote.classList.remove("working");
+  }
+}
+
+document.getElementById("ai-write-btn").addEventListener("click", async (e) => {
+  const topic = document.getElementById("ai-topic").value.trim();
+  if (topic.length < 5) {
+    showToast("Nhập chủ đề bài viết trước nhé");
+    document.getElementById("ai-topic").focus();
+    return;
+  }
+
+  const btn = e.target;
+  btn.disabled = true;
+  btn.textContent = "Đang viết…";
+  aiBusy("⏳ AI đang viết, có thể mất 10–40 giây…");
+  try {
+    const res = await api("/api/ai/write", {
+      method: "POST",
+      body: JSON.stringify({
+        topic,
+        paragraphs: Number(document.getElementById("ai-paragraphs").value) || 6,
+        provider: document.getElementById("ai-pick-provider").value,
+      }),
+    });
+    const f = postForm.elements;
+    // Chỉ ghi đè tiêu đề khi đang trống, tránh xoá mất tiêu đề bạn đã đặt
+    if (!f.title.value.trim()) f.title.value = res.title;
+    f.content.value = res.content;
+    showToast(`Đã sinh bài bằng ${res.provider === "openai" ? "ChatGPT" : "Gemini"} ✓`);
+    aiBusy("✅ Xong — đọc lại và sửa cho đúng giọng shop trước khi đăng nhé.");
+    setTimeout(() => aiBusy(null), 6000);
+  } catch (err) {
+    aiBusy(null);
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Sinh bài viết";
+  }
+});
+
+document.getElementById("ai-image-btn").addEventListener("click", async (e) => {
+  const promptEl = document.getElementById("ai-image-prompt");
+  let prompt = promptEl.value.trim();
+
+  // Chưa gõ mô tả ảnh thì lấy tiêu đề bài làm mô tả
+  if (prompt.length < 5) prompt = postForm.elements.title.value.trim();
+  if (prompt.length < 5) {
+    showToast("Nhập mô tả ảnh (hoặc điền tiêu đề bài) trước nhé");
+    promptEl.focus();
+    return;
+  }
+
+  const btn = e.target;
+  btn.disabled = true;
+  btn.textContent = "Đang vẽ…";
+  aiBusy("🎨 AI đang vẽ ảnh, có thể mất 20–60 giây…");
+  try {
+    const res = await api("/api/ai/image", {
+      method: "POST",
+      body: JSON.stringify({
+        prompt,
+        shape: "landscape",
+        provider: document.getElementById("ai-pick-provider").value,
+      }),
+    });
+    postCover.set([res.url]);
+    showToast(`Đã sinh ảnh bìa — ${Math.round(res.size / 1024)} KB ✓`);
+    aiBusy("✅ Ảnh bìa đã gắn vào bài. Không thích thì bấm ✕ rồi sinh lại.");
+    setTimeout(() => aiBusy(null), 6000);
+  } catch (err) {
+    aiBusy(null);
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Sinh ảnh bìa";
+  }
+});
+
 /* ================== PHÍ GIAO HÀNG ================== */
 const shippingForm = document.getElementById("shipping-form");
 
@@ -1264,6 +1461,10 @@ async function refreshSlides() {
 
 async function refreshShipping() {
   renderShipping(await api("/api/shipping"));
+}
+
+async function refreshAi() {
+  renderAi(await api("/api/ai/settings"));
 }
 
 async function refreshTracking() {

@@ -11,6 +11,9 @@ data/slides.json
 data/tracking.json
 data/shipping.json
 
+# Chứa khoá API OpenAI/Gemini — TUYỆT ĐỐI không đưa lên git
+data/ai.json
+
 __pycache__/
 *.pyc
 .env
