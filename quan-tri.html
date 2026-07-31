@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=29" />
+  <link rel="stylesheet" href="css/style.css?v=30" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -350,9 +350,11 @@
           </div>
           <div class="ai-actions">
             <button type="button" class="btn-sm btn-edit" data-test="openai">Kiểm tra kết nối</button>
+            <button type="button" class="btn-sm btn-edit" data-models="openai">Xem model dùng được</button>
             <button type="button" class="btn-sm btn-del" data-clear="openai">Xoá khoá</button>
             <a class="btn-sm btn-edit" style="text-decoration:none" href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">Lấy khoá ↗</a>
           </div>
+          <div class="model-list hidden" id="model-list-openai"></div>
         </fieldset>
 
         <fieldset class="span2 ai-box">
@@ -368,9 +370,11 @@
           </div>
           <div class="ai-actions">
             <button type="button" class="btn-sm btn-edit" data-test="gemini">Kiểm tra kết nối</button>
+            <button type="button" class="btn-sm btn-edit" data-models="gemini">Xem model dùng được</button>
             <button type="button" class="btn-sm btn-del" data-clear="gemini">Xoá khoá</button>
             <a class="btn-sm btn-edit" style="text-decoration:none" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Lấy khoá ↗</a>
           </div>
+          <div class="model-list hidden" id="model-list-gemini"></div>
         </fieldset>
 
         <label class="span2">🎨 Giọng văn thương hiệu
@@ -877,6 +881,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=29"></script>
+  <script src="js/admin.js?v=30"></script>
 </body>
 </html>

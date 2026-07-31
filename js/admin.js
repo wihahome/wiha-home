@@ -1727,7 +1727,7 @@ aiForm.addEventListener("click", async (e) => {
   const ok = await askDelete({
     icon: "🔑",
     title: `Xoá khoá API của ${ten}?`,
-    text: "Sau đó không sinh bài hay sinh ảnh bằng ${ten} được nữa, tới khi khai lại khoá mới.",
+    text: `Sau đó không sinh bài hay sinh ảnh bằng ${ten} được nữa, tới khi khai lại khoá mới.`,
     yes: "Xoá khoá",
   });
   if (!ok) return;
@@ -1760,6 +1760,47 @@ aiForm.addEventListener("click", async (e) => {
     btn.disabled = false;
     btn.textContent = old;
   }
+});
+
+// Xem model nào khoá này thật sự dùng được — bấm vào tên là điền thẳng vào ô,
+// khỏi phải gõ tay rồi sai chính tả
+aiForm.addEventListener("click", async (e) => {
+  const prov = e.target.dataset?.models;
+  if (!prov) return;
+  const btn = e.target;
+  const old = btn.textContent;
+  const box = document.getElementById(`model-list-${prov}`);
+  btn.disabled = true;
+  btn.textContent = "Đang hỏi…";
+  try {
+    renderAi(await saveAi()); // Lưu khoá vừa dán trước, rồi mới hỏi
+    const res = await api(`/api/ai/models?provider=${encodeURIComponent(prov)}`);
+    const nhom = (nhan, ds, oInput) =>
+      ds.length
+        ? `<b>${esc(nhan)}</b><div class="model-chips">${ds
+            .map((m) => `<button type="button" data-fill="${esc(oInput)}" data-model="${esc(m)}">${esc(m)}</button>`)
+            .join("")}</div>`
+        : `<b>${esc(nhan)}</b><p class="field-hint">Khoá này chưa dùng được model nào.</p>`;
+
+    box.innerHTML =
+      `<p class="field-hint">Bấm vào tên model để điền vào ô phía trên.</p>` +
+      nhom("Model viết chữ", res.text, `${prov}TextModel`) +
+      nhom("Model sinh ảnh", res.image, `${prov}ImageModel`);
+    box.classList.remove("hidden");
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`❌ ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+});
+
+// Bấm một tên model trong danh sách -> điền vào đúng ô
+aiForm.addEventListener("click", (e) => {
+  const oInput = e.target.dataset?.fill;
+  if (!oInput) return;
+  aiForm.elements[oInput].value = e.target.dataset.model;
+  showToast(`Đã điền ${e.target.dataset.model} — nhớ bấm Lưu cài đặt AI`);
 });
 
 /* ================== NHỜ AI VIẾT BÀI ================== */
@@ -1966,7 +2007,7 @@ socialForm.addEventListener("click", async (e) => {
   const ok = await askDelete({
     icon: "📣",
     title: `Xoá token ${ten}?`,
-    text: "Sau đó không đăng bài lên ${ten} được nữa, tới khi khai lại token mới.",
+    text: `Sau đó không đăng bài lên ${ten} được nữa, tới khi khai lại token mới.`,
     yes: "Xoá token",
   });
   if (!ok) return;

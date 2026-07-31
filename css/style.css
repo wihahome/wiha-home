@@ -2046,6 +2046,38 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 .cat-chip button:hover { background: var(--sage-soft); }
 .cat-chip .del-cat:hover { background: #f3d3cd; }
 
+/* ---- Danh sách model AI dùng được ---- */
+.model-list {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--cream);
+}
+
+.model-list b {
+  display: block;
+  font-size: 0.88rem;
+  margin: 10px 0 6px;
+}
+
+.model-list b:first-of-type { margin-top: 4px; }
+
+.model-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.model-chips button {
+  border: 2px solid var(--blush);
+  background: #fff;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  color: var(--ink);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.model-chips button:hover { background: var(--blush-soft); border-color: var(--accent); }
+
 /* ---- Hộp xác nhận xoá ---- */
 .confirm-box { text-align: center; }
 

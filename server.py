@@ -1541,6 +1541,19 @@ def public_ai_settings() -> dict:
     }
 
 
+def ai_error_message(detail: str) -> str:
+    """Lấy đúng câu mô tả lỗi trong phản hồi của nhà cung cấp.
+
+    Phải đọc trọn khối JSON rồi mới cắt ngắn — cắt trước thì JSON gãy, parse
+    hỏng và cuối cùng đổ nguyên khối {"error": {...}} ra cho người dùng đọc.
+    """
+    try:
+        msg = (json.loads(detail).get("error") or {}).get("message")
+    except (json.JSONDecodeError, AttributeError, TypeError):
+        msg = None
+    return str(msg or detail).strip()[:220]
+
+
 def http_post_json(url: str, payload: dict, headers: dict, timeout: int) -> dict:
     body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
@@ -1551,24 +1564,35 @@ def http_post_json(url: str, payload: dict, headers: dict, timeout: int) -> dict
         with urllib.request.urlopen(req, timeout=timeout) as res:
             return json.loads(res.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
-        detail = e.read().decode("utf-8", "replace")[:400]
+        detail = e.read().decode("utf-8", "replace")[:4000]
         low = detail.lower()
+        msg = ai_error_message(detail)
 
-        # Gemini trả 400 khi khoá sai, OpenAI trả 401 — gộp về một thông báo dễ hiểu
+        # Gemini trả 400 khi khoá sai, OpenAI trả 401 — gộp về một thông báo dễ hiểu.
+        # Luôn kèm câu nguyên văn của nhà cung cấp, vì nếu giấu đi thì gặp lỗi
+        # kiểu "model này khoá của bạn không dùng được" là chịu, không biết vì sao.
         if e.code in (401, 403) or "api key not valid" in low or "api_key_invalid" in low:
-            raise HTTPException(400, "Khoá API bị từ chối — kiểm tra lại khoá trong tab 🤖 AI")
+            raise HTTPException(400, f"Khoá API bị từ chối — {msg}")
         if e.code == 429 or "quota" in low or "insufficient_quota" in low:
-            raise HTTPException(400, "Nhà cung cấp báo hết hạn mức hoặc hết credit — kiểm tra tài khoản AI của bạn")
+            raise HTTPException(400, f"Hết hạn mức hoặc hết credit — {msg}")
         if e.code == 404 or "not found" in low or "is not found" in low:
-            raise HTTPException(400, "Không tìm thấy model — kiểm tra lại tên model trong tab 🤖 AI")
+            raise HTTPException(400, f"Không tìm thấy model — {msg} (bấm “Xem model dùng được” để lấy đúng tên)")
 
-        # Cố lấy đúng câu mô tả lỗi thay vì đổ cả khối JSON ra cho người dùng
-        try:
-            body_json = json.loads(detail)
-            msg = (body_json.get("error") or {}).get("message") or detail
-        except (json.JSONDecodeError, AttributeError):
-            msg = detail
-        raise HTTPException(400, f"AI báo lỗi ({e.code}): {str(msg)[:200]}")
+        raise HTTPException(400, f"AI báo lỗi ({e.code}): {msg}")
+    except urllib.error.URLError as e:
+        raise HTTPException(400, f"Không kết nối được tới AI: {e.reason}")
+    except TimeoutError:
+        raise HTTPException(400, "AI phản hồi quá lâu, thử lại nhé")
+
+
+def http_get_json(url: str, headers: dict, timeout: int) -> dict:
+    req = urllib.request.Request(url, method="GET", headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as res:
+            return json.loads(res.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode("utf-8", "replace")[:4000]
+        raise HTTPException(400, f"Không lấy được danh sách model ({e.code}): {ai_error_message(detail)}")
     except urllib.error.URLError as e:
         raise HTTPException(400, f"Không kết nối được tới AI: {e.reason}")
     except TimeoutError:
@@ -1744,6 +1768,45 @@ def test_ai(body: dict = Body(...), x_auth_token: str | None = Header(None)):
         "model": cfg["openaiTextModel"] if provider == "openai" else cfg["geminiTextModel"],
         "raw": out[:200],
     }
+
+
+@app.get("/api/ai/models")
+def list_ai_models(provider: str = "", x_auth_token: str | None = Header(None)):
+    """Danh sách model mà đúng khoá API của shop dùng được.
+
+    Tên model bên nhà cung cấp đổi liên tục, và mỗi khoá lại mở khác nhau tuỳ
+    gói. Hỏi thẳng nhà cung cấp là cách duy nhất biết chắc, khỏi phải đoán.
+    """
+    require_perm(x_auth_token, "cai-dat")
+    cfg = ai_settings()
+    provider = pick_provider(provider, cfg)
+    key = require_ai_key(cfg, provider)
+
+    if provider == "openai":
+        data = http_get_json(
+            "https://api.openai.com/v1/models",
+            {"Authorization": f"Bearer {key}"},
+            AI_TIMEOUT_TEXT,
+        )
+        names = sorted(m.get("id", "") for m in data.get("data", []))
+        text = [n for n in names if n.startswith(("gpt-", "o1", "o3", "o4", "chatgpt"))]
+        image = [n for n in names if "image" in n or n.startswith("dall-e")]
+    else:
+        data = http_get_json(
+            "https://generativelanguage.googleapis.com/v1beta/models",
+            {"x-goog-api-key": key},
+            AI_TIMEOUT_TEXT,
+        )
+        # Bỏ tiền tố "models/" cho khớp cách điền trong form
+        usable = [
+            (m.get("name", "").removeprefix("models/"), m.get("supportedGenerationMethods") or [])
+            for m in data.get("models", [])
+        ]
+        sinh = sorted(n for n, methods in usable if "generateContent" in methods and n)
+        text = [n for n in sinh if "image" not in n]
+        image = [n for n in sinh if "image" in n]
+
+    return {"provider": provider, "text": text, "image": image}
 
 
 def clean_hashtags(raw) -> list:
