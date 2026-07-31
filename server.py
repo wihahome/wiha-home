@@ -1505,13 +1505,19 @@ def update_tracking(body: dict = Body(...), x_auth_token: str | None = Header(No
 # ============================================================================
 
 AI_DEFAULT = {
-    "provider": "openai",              # openai | gemini
+    "provider": "openai",              # openai | gemini — dùng cho phần viết chữ
     "openaiKey": "",
     "geminiKey": "",
     "openaiTextModel": "gpt-4o-mini",
     "openaiImageModel": "gpt-image-1",
     "geminiTextModel": "gemini-2.5-flash",
     "geminiImageModel": "gemini-2.5-flash-image",
+    # Cloudflare Workers AI — chỉ dùng để sinh ảnh. Mỗi ngày được 10.000 neuron
+    # miễn phí (reset 00:00 UTC), một ảnh tốn ~43 neuron nên khoảng 200 ảnh/ngày.
+    "imageProvider": "openai",         # openai | gemini | cloudflare
+    "cloudflareAccountId": "",
+    "cloudflareToken": "",
+    "cloudflareImageModel": "@cf/black-forest-labs/flux-1-schnell",
     "brandVoice": (
         "Thân thiện, gần gũi như người rành nghề nói chuyện với bạn bè. "
         "Xưng 'tụi mình' - gọi 'mẹ'. Câu ngắn, dễ đọc. Emoji tiết chế."
@@ -1531,12 +1537,16 @@ def public_ai_settings() -> dict:
     cfg = ai_settings()
     return {
         "provider": cfg["provider"],
+        "imageProvider": cfg["imageProvider"],
         "hasOpenaiKey": bool(cfg["openaiKey"]),
         "hasGeminiKey": bool(cfg["geminiKey"]),
+        "hasCloudflareKey": bool(cfg["cloudflareToken"] and cfg["cloudflareAccountId"]),
         "openaiTextModel": cfg["openaiTextModel"],
         "openaiImageModel": cfg["openaiImageModel"],
         "geminiTextModel": cfg["geminiTextModel"],
         "geminiImageModel": cfg["geminiImageModel"],
+        "cloudflareAccountId": cfg["cloudflareAccountId"],
+        "cloudflareImageModel": cfg["cloudflareImageModel"],
         "brandVoice": cfg["brandVoice"],
     }
 
@@ -1548,8 +1558,12 @@ def ai_error_message(detail: str) -> str:
     hỏng và cuối cùng đổ nguyên khối {"error": {...}} ra cho người dùng đọc.
     """
     try:
-        msg = (json.loads(detail).get("error") or {}).get("message")
-    except (json.JSONDecodeError, AttributeError, TypeError):
+        data = json.loads(detail)
+        # OpenAI/Gemini dùng {"error": {...}}, Cloudflare dùng {"errors": [{...}]}
+        msg = (data.get("error") or {}).get("message")
+        if not msg:
+            msg = (data.get("errors") or [{}])[0].get("message")
+    except (json.JSONDecodeError, AttributeError, TypeError, IndexError):
         msg = None
     return str(msg or detail).strip()[:220]
 
@@ -1624,6 +1638,15 @@ def pick_provider(raw, cfg: dict) -> str:
     return p
 
 
+def pick_image_provider(raw, cfg: dict) -> str:
+    """Bên sinh ảnh chọn riêng với bên viết chữ — hay gặp cảnh viết chữ dùng
+    Gemini miễn phí, còn ảnh thì đẩy sang Cloudflare cũng miễn phí."""
+    p = (raw or "").strip().lower() or cfg["imageProvider"] or cfg["provider"]
+    if p not in ("openai", "gemini", "cloudflare"):
+        raise HTTPException(400, "Chỉ chọn được openai, gemini hoặc cloudflare")
+    return p
+
+
 # ---------------- Gọi AI: sinh chữ ----------------
 
 def ai_text(provider: str, cfg: dict, system: str, user: str) -> str:
@@ -1668,8 +1691,72 @@ def ai_text(provider: str, cfg: dict, system: str, user: str) -> str:
 
 # ---------------- Gọi AI: sinh ảnh ----------------
 
+def cloudflare_image(cfg: dict, prompt: str) -> tuple[str, str]:
+    """Sinh ảnh bằng Cloudflare Workers AI (FLUX.1 schnell).
+
+    Mỗi ngày 10.000 neuron miễn phí, một ảnh 512×512 tốn ~43 neuron nên khoảng
+    200 ảnh/ngày, hết thì ngưng chứ không tính tiền. Ảnh ra vuông 512×512.
+    """
+    account = (cfg["cloudflareAccountId"] or "").strip()
+    token = (cfg["cloudflareToken"] or "").strip()
+    if not account or not token:
+        raise HTTPException(400, "Chưa khai Account ID và API Token của Cloudflare — vào tab 🤖 AI để điền")
+    if not re.fullmatch(r"[A-Za-z0-9]{8,64}", account):
+        raise HTTPException(400, "Account ID của Cloudflare không hợp lệ (chỉ gồm chữ và số)")
+
+    model = (cfg["cloudflareImageModel"] or AI_DEFAULT["cloudflareImageModel"]).strip()
+    try:
+        data = http_post_json(
+            f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/{model}",
+            # steps 4 là mặc định của schnell — nhanh và tốn ít neuron nhất
+            {"prompt": prompt[:2048], "steps": 4, "seed": secrets.randbelow(2**31)},
+            {"Authorization": f"Bearer {token}"},
+            AI_TIMEOUT_IMAGE,
+        )
+    except HTTPException as e:
+        # Thông báo chung nói về "model" và mách nút "Xem model dùng được" —
+        # nút đó chỉ có ở ChatGPT/Gemini, với Cloudflare thì lạc đề. Nói lại
+        # cho đúng thứ shop cần kiểm tra.
+        low = str(e.detail).lower()
+        if "could not route" in low or "object identifier" in low:
+            raise HTTPException(
+                400,
+                "Cloudflare không nhận — kiểm tra lại Account ID và tên model trong tab 🤖 AI. "
+                "Account ID lấy ở trang tổng quan Cloudflare, cột bên phải.",
+            )
+        if "authentication" in low or "khoá api bị từ chối" in low:
+            raise HTTPException(
+                400,
+                "Cloudflare từ chối token — token phải có quyền Workers AI. "
+                "Tạo lại ở dash.cloudflare.com → My Profile → API Tokens.",
+            )
+        if "hạn mức" in low or "quota" in low or "capacity" in low:
+            raise HTTPException(
+                400,
+                "Hết 10.000 neuron miễn phí hôm nay rồi — hạn mức làm mới lúc 7h sáng, "
+                "hoặc tạm chuyển sang bên sinh ảnh khác.",
+            )
+        raise
+
+    # Cloudflare vẫn trả HTTP 200 khi lỗi, phải xem cờ success trong thân phản hồi
+    if not data.get("success", True):
+        loi = "; ".join(str(e.get("message", e)) for e in (data.get("errors") or []))
+        raise HTTPException(400, f"Cloudflare báo lỗi: {loi[:220] or 'không rõ lý do'}")
+
+    b64 = (data.get("result") or {}).get("image")
+    if not b64:
+        raise HTTPException(400, "Cloudflare không trả về ảnh")
+
+    # Đoán định dạng từ vài byte đầu, vì phản hồi không nói mime
+    mime = "image/png" if b64.startswith("iVBORw0KGgo") else "image/jpeg"
+    return mime, b64
+
+
 def ai_image(provider: str, cfg: dict, prompt: str, landscape: bool) -> tuple[str, str]:
     """Trả về (mime, base64)."""
+    if provider == "cloudflare":
+        return cloudflare_image(cfg, prompt)
+
     key = require_ai_key(cfg, provider)
 
     if provider == "openai":
@@ -1752,8 +1839,17 @@ def update_ai_settings(body: dict = Body(...), x_auth_token: str | None = Header
         raise HTTPException(400, "Chỉ chọn được ChatGPT hoặc Gemini")
     cfg["provider"] = provider
 
+    image_provider = (body.get("imageProvider") or cfg["imageProvider"]).strip().lower()
+    if image_provider not in ("openai", "gemini", "cloudflare"):
+        raise HTTPException(400, "Bên sinh ảnh chỉ chọn được ChatGPT, Gemini hoặc Cloudflare")
+    cfg["imageProvider"] = image_provider
+
     # Khoá để trống = giữ khoá cũ (khỏi phải dán lại mỗi lần sửa cài đặt)
-    for field, clear_flag in (("openaiKey", "clearOpenai"), ("geminiKey", "clearGemini")):
+    for field, clear_flag in (
+        ("openaiKey", "clearOpenai"),
+        ("geminiKey", "clearGemini"),
+        ("cloudflareToken", "clearCloudflare"),
+    ):
         if body.get(clear_flag):
             cfg[field] = ""
         else:
@@ -1761,12 +1857,28 @@ def update_ai_settings(body: dict = Body(...), x_auth_token: str | None = Header
             if new:
                 cfg[field] = new[:300]
 
+    if body.get("clearCloudflare"):
+        cfg["cloudflareAccountId"] = ""
+    else:
+        acc = (body.get("cloudflareAccountId") or "").strip()
+        if acc:
+            if not re.fullmatch(r"[A-Za-z0-9]{8,64}", acc):
+                raise HTTPException(400, "Account ID của Cloudflare chỉ gồm chữ và số")
+            cfg["cloudflareAccountId"] = acc
+
     for field in ("openaiTextModel", "openaiImageModel", "geminiTextModel", "geminiImageModel"):
         v = (body.get(field) or "").strip()
         if v:
             if not re.fullmatch(r"[A-Za-z0-9._\-]{1,80}", v):
                 raise HTTPException(400, f"Tên model '{v}' không hợp lệ")
             cfg[field] = v
+
+    # Tên model Cloudflare có dấu @ và / nên phải cho riêng, VD @cf/.../flux-1-schnell
+    cf_model = (body.get("cloudflareImageModel") or "").strip()
+    if cf_model:
+        if not re.fullmatch(r"@[A-Za-z0-9._/\-]{3,90}", cf_model):
+            raise HTTPException(400, f"Tên model Cloudflare '{cf_model}' không hợp lệ")
+        cfg["cloudflareImageModel"] = cf_model
 
     if body.get("brandVoice") is not None:
         cfg["brandVoice"] = (body.get("brandVoice") or "").strip()[:1000]
@@ -1978,13 +2090,46 @@ def ai_ideas(body: dict = Body(...), x_auth_token: str | None = Header(None)):
     return {"ok": True, "provider": provider, "ideas": ideas}
 
 
+def prompt_from_post(cfg: dict, title: str, content: str) -> str:
+    """Bỏ trống ô mô tả ảnh thì tự nghĩ ra mô tả từ chính bài viết.
+
+    Nhờ luôn AI viết chữ đặt mô tả cho sát nội dung. Gọi hỏng (hết credit, chưa
+    khai khoá…) thì vẫn có mô tả tạm từ tiêu đề, để nút sinh ảnh không chết hẳn.
+    """
+    tom_tat = " ".join(f"{title}. {content}".split())[:1200]
+    try:
+        got = ai_text(
+            pick_provider(None, cfg),
+            cfg,
+            'Bạn đặt mô tả ảnh bìa cho bài blog. Trả JSON đúng dạng {"prompt": "..."}. '
+            "Mô tả bằng tiếng Anh, một câu, tả cảnh vật cụ thể nhìn thấy được, "
+            "không nhắc chữ viết hay logo.",
+            f"Bài viết:\n{tom_tat}",
+        )
+        got = (json.loads(got).get("prompt") or "").strip()
+        if len(got) >= 10:
+            return got[:600]
+    except (HTTPException, json.JSONDecodeError, AttributeError, TypeError):
+        pass
+    return f"Blog cover photo about: {title}"[:600]
+
+
 @app.post("/api/ai/image")
 def ai_image_endpoint(body: dict = Body(...), x_auth_token: str | None = Header(None)):
     require_perm(x_auth_token, "blog")
     cfg = ai_settings()
-    provider = pick_provider(body.get("provider"), cfg)
+    provider = pick_image_provider(body.get("provider"), cfg)
 
     prompt = (body.get("prompt") or "").strip()
+    tu_dong = False
+    if not prompt:
+        title = (body.get("title") or "").strip()
+        content = (body.get("content") or "").strip()
+        if not title and not content:
+            raise HTTPException(400, "Chưa có nội dung bài viết để tự nghĩ mô tả ảnh — viết bài trước nhé")
+        prompt = prompt_from_post(cfg, title, content)
+        tu_dong = True
+
     if len(prompt) < 5:
         raise HTTPException(400, "Mô tả ảnh cần ít nhất 5 ký tự")
     if len(prompt) > 1000:
@@ -1997,7 +2142,8 @@ def ai_image_endpoint(body: dict = Body(...), x_auth_token: str | None = Header(
     )
     landscape = body.get("shape", "landscape") != "square"
     saved = save_ai_image(*ai_image(provider, cfg, prompt + style, landscape))
-    return {"ok": True, "provider": provider, **saved}
+    # Trả lại mô tả đã dùng để người viết thấy AI nghĩ ra gì, sửa rồi sinh lại
+    return {"ok": True, "provider": provider, "prompt": prompt, "auto": tu_dong, **saved}
 
 
 # ============================================================================

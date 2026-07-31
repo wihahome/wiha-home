@@ -1668,21 +1668,24 @@ const aiForm = document.getElementById("ai-form");
 function renderAi(cfg) {
   const f = aiForm.elements;
   f.provider.value = cfg.provider || "openai";
+  f.imageProvider.value = cfg.imageProvider || cfg.provider || "openai";
   f.openaiTextModel.value = cfg.openaiTextModel || "";
   f.openaiImageModel.value = cfg.openaiImageModel || "";
   f.geminiTextModel.value = cfg.geminiTextModel || "";
   f.geminiImageModel.value = cfg.geminiImageModel || "";
+  f.cloudflareAccountId.value = cfg.cloudflareAccountId || "";
+  f.cloudflareImageModel.value = cfg.cloudflareImageModel || "";
   f.brandVoice.value = cfg.brandVoice || "";
   // Không bao giờ điền lại khoá — server không gửi khoá về
   f.openaiKey.value = "";
   f.geminiKey.value = "";
+  f.cloudflareToken.value = "";
 
-  document.getElementById("openai-status").innerHTML = cfg.hasOpenaiKey
-    ? "✅ Đã có khoá — để trống nếu không muốn đổi"
-    : "⚠️ Chưa có khoá";
-  document.getElementById("gemini-status").innerHTML = cfg.hasGeminiKey
-    ? "✅ Đã có khoá — để trống nếu không muốn đổi"
-    : "⚠️ Chưa có khoá";
+  const daCo = "✅ Đã có khoá — để trống nếu không muốn đổi";
+  const chuaCo = "⚠️ Chưa có khoá";
+  document.getElementById("openai-status").innerHTML = cfg.hasOpenaiKey ? daCo : chuaCo;
+  document.getElementById("gemini-status").innerHTML = cfg.hasGeminiKey ? daCo : chuaCo;
+  document.getElementById("cloudflare-status").innerHTML = cfg.hasCloudflareKey ? daCo : chuaCo;
 }
 
 async function saveAi(extra = {}) {
@@ -1691,12 +1694,16 @@ async function saveAi(extra = {}) {
     method: "PUT",
     body: JSON.stringify({
       provider: f.provider.value,
+      imageProvider: f.imageProvider.value,
       openaiKey: f.openaiKey.value,
       geminiKey: f.geminiKey.value,
+      cloudflareToken: f.cloudflareToken.value,
+      cloudflareAccountId: f.cloudflareAccountId.value,
       openaiTextModel: f.openaiTextModel.value,
       openaiImageModel: f.openaiImageModel.value,
       geminiTextModel: f.geminiTextModel.value,
       geminiImageModel: f.geminiImageModel.value,
+      cloudflareImageModel: f.cloudflareImageModel.value,
       brandVoice: f.brandVoice.value,
       ...extra,
     }),
@@ -1723,7 +1730,9 @@ aiForm.addEventListener("submit", async (e) => {
 aiForm.addEventListener("click", async (e) => {
   const clear = e.target.dataset?.clear;
   if (!clear) return;
-  const ten = clear === "openai" ? "ChatGPT" : "Gemini";
+  const TEN = { openai: "ChatGPT", gemini: "Gemini", cloudflare: "Cloudflare" };
+  const CO = { openai: "clearOpenai", gemini: "clearGemini", cloudflare: "clearCloudflare" };
+  const ten = TEN[clear];
   const ok = await askDelete({
     icon: "🔑",
     title: `Xoá khoá API của ${ten}?`,
@@ -1732,7 +1741,7 @@ aiForm.addEventListener("click", async (e) => {
   });
   if (!ok) return;
   try {
-    renderAi(await saveAi(clear === "openai" ? { clearOpenai: true } : { clearGemini: true }));
+    renderAi(await saveAi({ [CO[clear]]: true }));
     showToast(`Đã xoá khoá ${ten}`);
   } catch (err) {
     if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
@@ -1857,12 +1866,13 @@ document.getElementById("ai-write-btn").addEventListener("click", async (e) => {
 
 document.getElementById("ai-image-btn").addEventListener("click", async (e) => {
   const promptEl = document.getElementById("ai-image-prompt");
-  let prompt = promptEl.value.trim();
+  const prompt = promptEl.value.trim();
+  const title = postForm.elements.title.value.trim();
+  const content = postForm.elements.content.value.trim();
 
-  // Chưa gõ mô tả ảnh thì lấy tiêu đề bài làm mô tả
-  if (prompt.length < 5) prompt = postForm.elements.title.value.trim();
-  if (prompt.length < 5) {
-    showToast("Nhập mô tả ảnh (hoặc điền tiêu đề bài) trước nhé");
+  // Bỏ trống mô tả thì để server tự nghĩ mô tả từ chính bài viết
+  if (prompt.length < 5 && !title && !content) {
+    showToast("Viết bài (hoặc gõ mô tả ảnh) trước rồi mới sinh ảnh được nhé");
     promptEl.focus();
     return;
   }
@@ -1870,19 +1880,32 @@ document.getElementById("ai-image-btn").addEventListener("click", async (e) => {
   const btn = e.target;
   btn.disabled = true;
   btn.textContent = "Đang vẽ…";
-  aiBusy("🎨 AI đang vẽ ảnh, có thể mất 20–60 giây…");
+  aiBusy(
+    prompt.length < 5
+      ? "🎨 Chưa có mô tả — AI đang đọc bài để tự nghĩ ảnh, có thể mất 20–60 giây…"
+      : "🎨 AI đang vẽ ảnh, có thể mất 20–60 giây…"
+  );
   try {
     const res = await api("/api/ai/image", {
       method: "POST",
       body: JSON.stringify({
-        prompt,
+        // Gửi rỗng khi chưa gõ, kèm bài viết để server tự đặt mô tả
+        prompt: prompt.length < 5 ? "" : prompt,
+        title,
+        content: content.slice(0, 4000),
         shape: "landscape",
-        provider: document.getElementById("ai-pick-provider").value,
+        provider: document.getElementById("ai-pick-image-provider")?.value || "",
       }),
     });
     postCover.set([res.url]);
+    // Cho thấy AI đã nghĩ ra mô tả gì, sửa lại rồi sinh lại được
+    if (res.auto && res.prompt) promptEl.value = res.prompt;
     showToast(`Đã sinh ảnh bìa — ${Math.round(res.size / 1024)} KB ✓`);
-    aiBusy("✅ Ảnh bìa đã gắn vào bài. Không thích thì bấm ✕ rồi sinh lại.");
+    aiBusy(
+      res.auto
+        ? "✅ Ảnh bìa đã gắn vào bài. Mô tả AI tự nghĩ đã điền vào ô — sửa rồi bấm sinh lại nếu chưa ưng."
+        : "✅ Ảnh bìa đã gắn vào bài. Không thích thì bấm ✕ rồi sinh lại."
+    );
     setTimeout(() => aiBusy(null), 6000);
   } catch (err) {
     aiBusy(null);

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=32" />
+  <link rel="stylesheet" href="css/style.css?v=33" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -329,12 +329,21 @@
       </p>
 
       <form class="admin-form" id="ai-form">
-        <label class="span2">Nhà cung cấp dùng mặc định
+        <label>✍️ Bên viết chữ
           <select name="provider">
             <option value="openai">🟢 ChatGPT (OpenAI)</option>
             <option value="gemini">🔵 Gemini (Google)</option>
           </select>
           <small class="field-hint">Lúc viết bài vẫn chọn lại được từng lần</small>
+        </label>
+
+        <label>🎨 Bên sinh ảnh
+          <select name="imageProvider">
+            <option value="openai">🟢 ChatGPT (OpenAI)</option>
+            <option value="gemini">🔵 Gemini (Google)</option>
+            <option value="cloudflare">🟠 Cloudflare (miễn phí)</option>
+          </select>
+          <small class="field-hint">Tách riêng với bên viết chữ — VD chữ dùng Gemini, ảnh dùng Cloudflare, cả hai đều miễn phí</small>
         </label>
 
         <fieldset class="span2 ai-box">
@@ -375,6 +384,30 @@
             <a class="btn-sm btn-edit" style="text-decoration:none" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Lấy khoá ↗</a>
           </div>
           <div class="model-list hidden" id="model-list-gemini"></div>
+        </fieldset>
+
+        <fieldset class="span2 ai-box">
+          <legend>🟠 Cloudflare Workers AI <small style="font-weight:600; color:var(--ink-soft)">— chỉ sinh ảnh, miễn phí</small></legend>
+          <p class="field-hint span2" style="margin:0 0 10px">
+            Mỗi ngày <b>10.000 neuron miễn phí</b> (làm mới lúc 7h sáng giờ VN), một ảnh tốn ~43 neuron
+            nên khoảng <b>200 ảnh/ngày</b>. Hết hạn mức thì ngưng, <b>không tính tiền</b>, không cần khai thẻ.
+            Ảnh ra vuông 512×512 nên không nét bằng ChatGPT.
+          </p>
+          <label>Account ID
+            <input name="cloudflareAccountId" autocomplete="off" placeholder="Dãy chữ và số" />
+            <small class="field-hint">Ở trang tổng quan Cloudflare, cột bên phải</small>
+          </label>
+          <label>API Token
+            <input name="cloudflareToken" type="password" autocomplete="off" placeholder="Token Workers AI" />
+            <small class="field-hint" id="cloudflare-status"></small>
+          </label>
+          <label class="span2">Model sinh ảnh
+            <input name="cloudflareImageModel" placeholder="@cf/black-forest-labs/flux-1-schnell" />
+          </label>
+          <div class="ai-actions">
+            <button type="button" class="btn-sm btn-del" data-clear="cloudflare">Xoá khoá</button>
+            <a class="btn-sm btn-edit" style="text-decoration:none" href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener">Tạo token ↗</a>
+          </div>
         </fieldset>
 
         <label class="span2">🎨 Giọng văn thương hiệu
@@ -730,7 +763,13 @@
         </div>
 
         <div class="ai-panel-row" style="border-top:1px dashed var(--blush); padding-top:10px">
-          <input id="ai-image-prompt" placeholder="🎨 Mô tả ảnh bìa — VD: balo bỉm sữa hồng phấn đặt cạnh giỏ đồ sơ sinh" />
+          <input id="ai-image-prompt" placeholder="🎨 Mô tả ảnh bìa — bỏ trống thì AI tự nghĩ theo bài viết" />
+          <select id="ai-pick-image-provider" title="Chọn bên sinh ảnh">
+            <option value="">Mặc định</option>
+            <option value="openai">🟢 ChatGPT</option>
+            <option value="gemini">🔵 Gemini</option>
+            <option value="cloudflare">🟠 Cloudflare (free)</option>
+          </select>
           <button type="button" class="btn btn-sage" id="ai-image-btn">Sinh ảnh bìa</button>
         </div>
 
@@ -881,6 +920,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=32"></script>
+  <script src="js/admin.js?v=33"></script>
 </body>
 </html>
