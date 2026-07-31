@@ -1574,6 +1574,16 @@ def http_post_json(url: str, payload: dict, headers: dict, timeout: int) -> dict
         if e.code in (401, 403) or "api key not valid" in low or "api_key_invalid" in low:
             raise HTTPException(400, f"Khoá API bị từ chối — {msg}")
         if e.code == 429 or "quota" in low or "insufficient_quota" in low:
+            # Gói ChatGPT Plus/Pro (chat.openai.com) KHÔNG cấp credit cho API —
+            # hai thứ tính tiền tách biệt. Rất nhiều người tưởng trả tiền Plus
+            # là dùng API được luôn, nên nói rõ ra.
+            if "openai" in low or "no credits" in low:
+                raise HTTPException(
+                    400,
+                    "Tài khoản API của OpenAI hết credit — gói ChatGPT Plus/Pro bạn "
+                    "đang trả không dùng cho API, hai thứ tính tiền riêng. Vào "
+                    "platform.openai.com → Settings → Billing để nạp credit.",
+                )
             raise HTTPException(400, f"Hết hạn mức hoặc hết credit — {msg}")
         if e.code == 404 or "not found" in low or "is not found" in low:
             raise HTTPException(400, f"Không tìm thấy model — {msg} (bấm “Xem model dùng được” để lấy đúng tên)")
