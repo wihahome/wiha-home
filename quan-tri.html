@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=27" />
+  <link rel="stylesheet" href="css/style.css?v=29" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -861,8 +861,22 @@
     </div>
   </div>
 
+  <!-- ====== Hộp xác nhận dùng chung cho mọi thao tác xoá ====== -->
+  <div class="modal-overlay" id="confirm-modal">
+    <div class="modal confirm-box" style="width:min(440px,100%)">
+      <div class="confirm-icon" id="confirm-icon">🗑️</div>
+      <h3 id="confirm-title">Xoá?</h3>
+      <p id="confirm-text"></p>
+      <p class="confirm-warn hidden" id="confirm-warn"></p>
+      <div class="confirm-actions">
+        <button type="button" class="btn btn-outline" id="confirm-no">Không, giữ lại</button>
+        <button type="button" class="btn btn-danger" id="confirm-yes">Xoá</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=27"></script>
+  <script src="js/admin.js?v=29"></script>
 </body>
 </html>

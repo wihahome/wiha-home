@@ -1178,6 +1178,10 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   background: rgba(74, 59, 46, 0.45);
   display: grid;
   place-items: center;
+  /* minmax(0,1fr): không có dòng này thì cột tự nong ra theo bề ngang tối thiểu
+     của form bên trong, khiến `width: min(…, 100%)` của .modal tính ra số lớn
+     hơn màn hình — trên điện thoại là tràn ngang cả trang */
+  grid-template-columns: minmax(0, 1fr);
   padding: 20px;
   opacity: 0;
   pointer-events: none;
@@ -2041,6 +2045,58 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 
 .cat-chip button:hover { background: var(--sage-soft); }
 .cat-chip .del-cat:hover { background: #f3d3cd; }
+
+/* ---- Hộp xác nhận xoá ---- */
+.confirm-box { text-align: center; }
+
+.confirm-icon {
+  font-size: 2.6rem;
+  line-height: 1;
+  margin-bottom: 10px;
+}
+
+.confirm-box h3 {
+  font-size: 1.12rem;
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+
+.confirm-box p {
+  color: var(--ink-soft);
+  font-size: 0.93rem;
+  line-height: 1.5;
+}
+
+/* Dòng hậu quả nặng — nền đỏ nhạt cho đập vào mắt */
+.confirm-warn {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #f8e3de;
+  color: #a8402f !important;
+  font-weight: 700;
+}
+
+.confirm-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.confirm-actions .btn { flex: 1; }
+
+/* Nút xoá màu đỏ — khác hẳn nút "giữ lại", khó bấm nhầm */
+.btn-danger {
+  background: #c4553f;
+  color: #fff;
+  border: 2px solid #c4553f;
+}
+
+.btn-danger:hover { background: #a8402f; border-color: #a8402f; }
+
+@media (max-width: 480px) {
+  .confirm-actions { flex-direction: column-reverse; }
+}
 
 /* ---- Tab 🏠 Trang chủ ---- */
 

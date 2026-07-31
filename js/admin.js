@@ -748,7 +748,23 @@ document.getElementById("cat-chips").addEventListener("click", async (e) => {
   if (delId) {
     const c = categories.find((x) => x.id === delId);
     if (!c) return;
-    if (!confirm(`Xoá danh mục "${c.label}"?`)) return;
+
+    // Cho biết luôn danh mục này đang có bao nhiêu sản phẩm — server sẽ chặn
+    // nếu còn hàng, nói trước để khỏi bấm rồi mới biết
+    const dangDung = products.filter((p) => p.cat === delId).length;
+    const ok = await askDelete({
+      icon: "🏷️",
+      title: `Xoá danh mục "${c.icon} ${c.label}"?`,
+      text: dangDung
+        ? `Danh mục này đang có ${dangDung} sản phẩm.`
+        : "Danh mục này chưa có sản phẩm nào.",
+      warn: dangDung
+        ? `Phải chuyển ${dangDung} sản phẩm sang danh mục khác trước thì mới xoá được.`
+        : "",
+      yes: "Xoá danh mục",
+    });
+    if (!ok) return;
+
     try {
       await api(`/api/categories/${encodeURIComponent(delId)}`, { method: "DELETE" });
       showToast("Đã xoá danh mục");
@@ -961,7 +977,14 @@ document.getElementById("product-rows").addEventListener("click", async (e) => {
   if (e.target.classList.contains("btn-edit")) openProductModal(p);
 
   if (e.target.classList.contains("btn-del")) {
-    if (!confirm(`Xoá hẳn "${p.name}"?\nKhông hoàn tác được — muốn tạm ẩn thì bấm "Ẩn" thay vì Xoá.`)) return;
+    const ok = await askDelete({
+      icon: "📦",
+      title: `Xoá hẳn sản phẩm "${p.name}"?`,
+      text: "Muốn tạm ngừng bán thì bấm \"Ẩn\" thay vì Xoá — sản phẩm vẫn còn để bật lại sau.",
+      warn: "Xoá rồi không lấy lại được.",
+      yes: "Xoá hẳn",
+    });
+    if (!ok) return;
     try {
       await api(`/api/products/${encodeURIComponent(p.id)}`, { method: "DELETE" });
       showToast("Đã xoá sản phẩm");
@@ -1197,7 +1220,14 @@ document.getElementById("post-rows").addEventListener("click", async (e) => {
   if (e.target.classList.contains("btn-edit")) openPostModal(p);
 
   if (e.target.classList.contains("btn-del")) {
-    if (!confirm(`Xoá hẳn "${p.title}"?\nKhông hoàn tác được — muốn tạm ẩn thì bấm "Ẩn" thay vì Xoá.`)) return;
+    const ok = await askDelete({
+      icon: "📝",
+      title: `Xoá hẳn bài viết "${p.title}"?`,
+      text: "Muốn gỡ khỏi web thôi thì bấm \"Ẩn\" thay vì Xoá — bài vẫn còn để đăng lại sau.",
+      warn: "Xoá rồi không lấy lại được.",
+      yes: "Xoá hẳn",
+    });
+    if (!ok) return;
     try {
       await api(`/api/posts/${encodeURIComponent(p.id)}`, { method: "DELETE" });
       showToast("Đã xoá bài viết");
@@ -1251,7 +1281,14 @@ document.getElementById("customer-rows").addEventListener("click", async (e) => 
   const row = e.target.closest("tr");
   const c = customers.find((x) => x.id === row.dataset.id);
   if (!c) return;
-  if (!confirm(`Xoá khách "${c.name}" khỏi danh sách thành viên?`)) return;
+  const ok = await askDelete({
+    icon: "🧡",
+    title: `Xoá khách "${c.name}" khỏi danh sách thành viên?`,
+    text: "Thông tin liên hệ của khách này sẽ mất khỏi danh sách.",
+    warn: "Xoá rồi không lấy lại được.",
+    yes: "Xoá khách",
+  });
+  if (!ok) return;
   try {
     await api(`/api/customers/${encodeURIComponent(c.id)}`, { method: "DELETE" });
     showToast("Đã xoá khách hàng");
@@ -1365,7 +1402,14 @@ document.getElementById("review-admin-list").addEventListener("click", async (e)
       showToast(r.hidden ? "Đánh giá đã hiện lên web ✓" : "Đã ẩn đánh giá");
       await refreshReviews();
     } else if (e.target.dataset.del) {
-      if (!confirm(`Xoá hẳn đánh giá của "${r.name}"?`)) return;
+      const ok = await askDelete({
+        icon: "⭐",
+        title: `Xoá hẳn đánh giá của "${r.name}"?`,
+        text: "Muốn giấu khỏi web thôi thì bấm \"Ẩn\" thay vì Xoá.",
+        warn: "Xoá rồi không lấy lại được.",
+        yes: "Xoá đánh giá",
+      });
+      if (!ok) return;
       await api(`/api/reviews/${encodeURIComponent(r.id)}`, { method: "DELETE" });
       showToast("Đã xoá đánh giá");
       await refreshReviews();
@@ -1462,7 +1506,14 @@ document.getElementById("user-rows").addEventListener("click", async (e) => {
   if (e.target.classList.contains("btn-edit")) openUserModal(u);
 
   if (e.target.classList.contains("btn-del")) {
-    if (!confirm(`Xoá tài khoản "${u.username}"?\nNgười này sẽ không đăng nhập được nữa.`)) return;
+    const ok = await askDelete({
+      icon: "👥",
+      title: `Xoá tài khoản "${u.username}"?`,
+      text: "Người này sẽ không đăng nhập vào trang quản trị được nữa.",
+      warn: "Xoá rồi không lấy lại được.",
+      yes: "Xoá tài khoản",
+    });
+    if (!ok) return;
     try {
       await api(`/api/users/${encodeURIComponent(u.username)}`, { method: "DELETE" });
       showToast("Đã xoá tài khoản");
@@ -1587,7 +1638,14 @@ document.getElementById("slide-list").addEventListener("click", async (e) => {
     if (e.target.dataset.edit) {
       openSlideModal(s);
     } else if (e.target.dataset.del) {
-      if (!confirm(`Xoá slide "${s.title || s.id}"?`)) return;
+      const ok = await askDelete({
+        icon: "🖼️",
+        title: `Xoá slide "${s.title || s.id}"?`,
+        text: "Slide này sẽ biến mất khỏi banner trang chủ.",
+        warn: "Xoá rồi không lấy lại được.",
+        yes: "Xoá slide",
+      });
+      if (!ok) return;
       await api(`/api/slides/${encodeURIComponent(s.id)}`, { method: "DELETE" });
       showToast("Đã xoá slide");
       await refreshSlides();
@@ -1666,7 +1724,13 @@ aiForm.addEventListener("click", async (e) => {
   const clear = e.target.dataset?.clear;
   if (!clear) return;
   const ten = clear === "openai" ? "ChatGPT" : "Gemini";
-  if (!confirm(`Xoá khoá API của ${ten}? Sau đó không sinh bài bằng ${ten} được nữa.`)) return;
+  const ok = await askDelete({
+    icon: "🔑",
+    title: `Xoá khoá API của ${ten}?`,
+    text: "Sau đó không sinh bài hay sinh ảnh bằng ${ten} được nữa, tới khi khai lại khoá mới.",
+    yes: "Xoá khoá",
+  });
+  if (!ok) return;
   try {
     renderAi(await saveAi(clear === "openai" ? { clearOpenai: true } : { clearGemini: true }));
     showToast(`Đã xoá khoá ${ten}`);
@@ -1899,7 +1963,13 @@ socialForm.addEventListener("click", async (e) => {
   const which = e.target.dataset?.clearSocial;
   if (!which) return;
   const ten = which === "fb" ? "Facebook / Instagram" : "Threads";
-  if (!confirm(`Xoá token ${ten}? Sau đó không đăng lên ${ten} được nữa.`)) return;
+  const ok = await askDelete({
+    icon: "📣",
+    title: `Xoá token ${ten}?`,
+    text: "Sau đó không đăng bài lên ${ten} được nữa, tới khi khai lại token mới.",
+    yes: "Xoá token",
+  });
+  if (!ok) return;
   try {
     renderSocial(await saveSocial(which === "fb" ? { clearFb: true } : { clearThreads: true }));
     showToast(`Đã xoá token ${ten}`);
@@ -2063,6 +2133,56 @@ shippingForm.addEventListener("submit", async (e) => {
     btn.textContent = "Lưu phí giao hàng";
   }
 });
+
+/* ================== HỘP XÁC NHẬN XOÁ ==================
+   Thay cho hộp thoại mặc định của trình duyệt — cái đó chữ nhỏ, hiện sát mép
+   trên màn hình nên rất dễ bấm nhầm vào "OK" mà không kịp đọc. */
+const confirmModal = document.getElementById("confirm-modal");
+let confirmResolve = null;
+
+function closeConfirm(answer) {
+  confirmModal.classList.remove("open");
+  confirmResolve?.(answer);
+  confirmResolve = null;
+}
+
+document.getElementById("confirm-yes").addEventListener("click", () => closeConfirm(true));
+document.getElementById("confirm-no").addEventListener("click", () => closeConfirm(false));
+// Bấm ra ngoài hộp = không xoá, cho an toàn
+confirmModal.addEventListener("click", (e) => {
+  if (e.target === confirmModal) closeConfirm(false);
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && confirmModal.classList.contains("open")) closeConfirm(false);
+});
+
+/**
+ * Hỏi lại trước khi xoá. Dùng thay `confirm()`:
+ *     if (!(await askDelete({ title, text }))) return;
+ *
+ *  title — cái sắp bị xoá, in đậm cho dễ nhận ra
+ *  text  — hậu quả, VD "Không hoàn tác được"
+ *  warn  — dòng cảnh báo nền đỏ, chỉ hiện khi có
+ *  yes   — chữ trên nút xác nhận (mặc định "Xoá")
+ */
+function askDelete({ title, text = "", warn = "", yes = "Xoá", icon = "🗑️" }) {
+  document.getElementById("confirm-icon").textContent = icon;
+  document.getElementById("confirm-title").textContent = title;
+  document.getElementById("confirm-text").textContent = text;
+  document.getElementById("confirm-yes").textContent = yes;
+
+  const warnEl = document.getElementById("confirm-warn");
+  warnEl.textContent = warn;
+  warnEl.classList.toggle("hidden", !warn);
+
+  confirmModal.classList.add("open");
+  // Để con trỏ ở nút "giữ lại" — lỡ bấm Enter theo quán tính thì không mất gì
+  document.getElementById("confirm-no").focus();
+
+  return new Promise((resolve) => {
+    confirmResolve = resolve;
+  });
+}
 
 /* ================== CÁC PHẦN TRÊN TRANG CHỦ ================== */
 const homeForm = document.getElementById("home-form");
