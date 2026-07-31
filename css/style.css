@@ -638,7 +638,9 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 .product-card:hover { transform: translateY(-5px); box-shadow: var(--shadow); }
 
 .product-thumb {
-  height: 190px;
+  /* Ảnh đại diện luôn vuông ở mọi khổ màn hình — các thẻ đều nhau, ảnh không
+     bị cắt kiểu khác nhau giữa máy tính và điện thoại */
+  aspect-ratio: 1 / 1;
   display: grid;
   place-items: center;
   font-size: 4rem;
@@ -646,7 +648,7 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   position: relative;
 }
 
-.product-thumb svg { width: 110px; height: auto; }
+.product-thumb svg { width: 60%; height: auto; }
 
 /* Thẻ có ảnh chụp thật */
 .product-thumb.has-photo { padding: 0; position: relative; overflow: hidden; }
@@ -2570,14 +2572,8 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   .cat-card h3 { font-size: 0.95rem; margin-bottom: 2px; }
   .cat-card small { font-size: 0.76rem; line-height: 1.35; }
 
-  /* Ảnh sản phẩm vuông thay vì cao cố định, cho 2 thẻ cạnh nhau đều nhau */
-  .product-thumb {
-    height: auto;
-    aspect-ratio: 1 / 1;
-    font-size: 3rem;
-  }
-
-  .product-thumb svg { width: 68%; }
+  /* Ảnh vẫn vuông (khai ở phần chung), chỉ thu nhỏ emoji cho vừa thẻ hẹp */
+  .product-thumb { font-size: 3rem; }
 
   .product-info { padding: 12px 12px 14px; }
   .product-info h3 { font-size: 0.97rem; }
