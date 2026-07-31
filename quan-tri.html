@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=33" />
+  <link rel="stylesheet" href="css/style.css?v=34" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -395,7 +395,7 @@
           </p>
           <label>Account ID
             <input name="cloudflareAccountId" autocomplete="off" placeholder="Dãy chữ và số" />
-            <small class="field-hint">Ở trang tổng quan Cloudflare, cột bên phải</small>
+            <small class="field-hint">Lấy ở mục Workers AI, phần “Get Account ID”</small>
           </label>
           <label>API Token
             <input name="cloudflareToken" type="password" autocomplete="off" placeholder="Token Workers AI" />
@@ -404,9 +404,14 @@
           <label class="span2">Model sinh ảnh
             <input name="cloudflareImageModel" placeholder="@cf/black-forest-labs/flux-1-schnell" />
           </label>
+          <p class="field-hint span2" style="margin:0">
+            Cách nhanh nhất: vào Cloudflare → <b>AI</b> → <b>Workers AI</b> → bấm <b>Use REST API</b>.
+            Ở đó có sẵn nút tạo token đúng quyền, và <b>Account ID</b> nằm ngay bên dưới.
+            Tự tạo tay thì token phải có <b>cả Workers AI Read và Edit</b> — chỉ Read là không sinh ảnh được.
+          </p>
           <div class="ai-actions">
             <button type="button" class="btn-sm btn-del" data-clear="cloudflare">Xoá khoá</button>
-            <a class="btn-sm btn-edit" style="text-decoration:none" href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener">Tạo token ↗</a>
+            <a class="btn-sm btn-edit" style="text-decoration:none" href="https://dash.cloudflare.com/?to=/:account/ai/workers-ai" target="_blank" rel="noopener">Mở Workers AI ↗</a>
           </div>
         </fieldset>
 
@@ -920,6 +925,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=33"></script>
+  <script src="js/admin.js?v=34"></script>
 </body>
 </html>
