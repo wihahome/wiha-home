@@ -1681,12 +1681,25 @@ def ai_image(provider: str, cfg: dict, prompt: str, landscape: bool) -> tuple[st
             raise HTTPException(400, "OpenAI không trả về ảnh")
 
     model = cfg["geminiImageModel"]
-    data = http_post_json(
-        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-        {"contents": [{"role": "user", "parts": [{"text": prompt}]}]},
-        {"x-goog-api-key": key},
-        AI_TIMEOUT_IMAGE,
-    )
+    try:
+        data = http_post_json(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+            {"contents": [{"role": "user", "parts": [{"text": prompt}]}]},
+            {"x-goog-api-key": key},
+            AI_TIMEOUT_IMAGE,
+        )
+    except HTTPException as e:
+        # Gemini KHÔNG có gói miễn phí cho sinh ảnh (viết chữ thì có). Nên rất
+        # hay gặp cảnh: viết bài chạy ngon, tới sinh ảnh là báo hết hạn mức —
+        # nói rõ ra, kẻo cứ tưởng tài khoản bị lỗi.
+        if "hạn mức" in str(e.detail) or "quota" in str(e.detail).lower():
+            raise HTTPException(
+                400,
+                "Sinh ảnh bằng Gemini cần bật thanh toán — gói miễn phí của Google "
+                "chỉ cho viết chữ, không cho sinh ảnh. Vào Google AI Studio → API Keys "
+                "→ bấm “Set up billing” cho khoá này, hoặc chuyển sang dùng ChatGPT để sinh ảnh.",
+            )
+        raise
     try:
         for part in data["candidates"][0]["content"]["parts"]:
             inline = part.get("inlineData") or part.get("inline_data")
