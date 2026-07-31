@@ -1877,42 +1877,71 @@ document.getElementById("ai-image-btn").addEventListener("click", async (e) => {
     return;
   }
 
+  const provider = document.getElementById("ai-pick-image-provider")?.value || "";
+  const soAnh = Math.max(1, Math.min(6, Number(document.getElementById("ai-image-count").value) || 1));
+  const tuNghi = prompt.length < 5;
+
   const btn = e.target;
   btn.disabled = true;
-  btn.textContent = "Đang vẽ…";
-  aiBusy(
-    prompt.length < 5
-      ? "🎨 Chưa có mô tả — AI đang đọc bài để tự nghĩ ảnh, có thể mất 20–60 giây…"
-      : "🎨 AI đang vẽ ảnh, có thể mất 20–60 giây…"
-  );
+  aiBusy(tuNghi ? "🎨 AI đang đọc bài để nghĩ ảnh…" : "🎨 Đang vẽ…");
+
   try {
-    const res = await api("/api/ai/image", {
-      method: "POST",
-      body: JSON.stringify({
-        // Gửi rỗng khi chưa gõ, kèm bài viết để server tự đặt mô tả
-        prompt: prompt.length < 5 ? "" : prompt,
-        title,
-        content: content.slice(0, 4000),
-        shape: "landscape",
-        provider: document.getElementById("ai-pick-image-provider")?.value || "",
-      }),
-    });
-    postCover.set([res.url]);
-    // Cho thấy AI đã nghĩ ra mô tả gì, sửa lại rồi sinh lại được
-    if (res.auto && res.prompt) promptEl.value = res.prompt;
-    showToast(`Đã sinh ảnh bìa — ${Math.round(res.size / 1024)} KB ✓`);
+    // Chưa gõ mô tả thì nhờ AI đọc bài, đặt mỗi ảnh một cảnh khác nhau —
+    // dùng chung một mô tả cho nhiều ảnh sẽ ra mấy tấm na ná nhau
+    let danhSach;
+    if (tuNghi) {
+      btn.textContent = "Đang nghĩ…";
+      const res = await api("/api/ai/image-prompts", {
+        method: "POST",
+        body: JSON.stringify({ title, content: content.slice(0, 4000), count: soAnh, provider }),
+      });
+      danhSach = res.prompts;
+      promptEl.value = danhSach[0] || "";
+    } else {
+      danhSach = Array(soAnh).fill(prompt);
+    }
+
+    // Vẽ từng ảnh một, mỗi ảnh một lượt gọi — lâu nhưng thấy được tiến độ, và
+    // hỏng ở ảnh thứ 3 thì 2 ảnh đầu vẫn còn dùng được
+    const xong = [];
+    for (let i = 0; i < soAnh; i++) {
+      btn.textContent = soAnh > 1 ? `Đang vẽ ${i + 1}/${soAnh}…` : "Đang vẽ…";
+      aiBusy(`🎨 Đang vẽ ảnh ${i + 1}/${soAnh}, mỗi ảnh mất 10–60 giây…`);
+      try {
+        const res = await api("/api/ai/image", {
+          method: "POST",
+          body: JSON.stringify({ prompt: danhSach[i], shape: "landscape", provider }),
+        });
+        xong.push(res.url);
+        // Gắn dần chứ không đợi xong hết, để thấy ảnh hiện ra từng cái
+        postCover.set([xong[0]]);
+        if (xong.length > 1) postImages.set(xong.slice(1));
+      } catch (err) {
+        if (err.message === "unauthorized") throw err;
+        // Vẽ được vài tấm rồi mới hỏng thì giữ lại, chỉ báo phần còn thiếu
+        showToast(`Ảnh ${i + 1} lỗi: ${err.message}`);
+        break;
+      }
+    }
+
+    if (!xong.length) {
+      aiBusy(null);
+      return;
+    }
+    showToast(`Đã sinh ${xong.length}/${soAnh} ảnh ✓`);
     aiBusy(
-      res.auto
-        ? "✅ Ảnh bìa đã gắn vào bài. Mô tả AI tự nghĩ đã điền vào ô — sửa rồi bấm sinh lại nếu chưa ưng."
+      xong.length > 1
+        ? `✅ Ảnh 1 làm ảnh bìa, ${xong.length - 1} ảnh còn lại nằm ở khung 🖼️ Ảnh trong bài. ` +
+            "Đặt con trỏ vào chỗ muốn trong ô Nội dung rồi bấm Chèn dưới mỗi ảnh."
         : "✅ Ảnh bìa đã gắn vào bài. Không thích thì bấm ✕ rồi sinh lại."
     );
-    setTimeout(() => aiBusy(null), 6000);
+    setTimeout(() => aiBusy(null), 9000);
   } catch (err) {
     aiBusy(null);
     if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
   } finally {
     btn.disabled = false;
-    btn.textContent = "Sinh ảnh bìa";
+    btn.textContent = "Sinh ảnh";
   }
 });
 

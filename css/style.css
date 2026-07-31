@@ -1909,6 +1909,10 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 
 .ai-panel-row input { flex: 1; min-width: 180px; }
 
+/* Ô "Số ảnh" chỉ nhập 1 chữ số — không để luật trên kéo nó dài như ô mô tả,
+   kẻo hàng bị nong ra rồi tràn trên màn hẹp */
+#ai-image-count { flex: 0 0 auto; min-width: 0; width: 64px; }
+
 .ai-panel .btn { padding: 9px 20px; font-size: 0.92rem; }
 
 .ai-note {

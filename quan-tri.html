@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=34" />
+  <link rel="stylesheet" href="css/style.css?v=36" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -768,15 +768,23 @@
         </div>
 
         <div class="ai-panel-row" style="border-top:1px dashed var(--blush); padding-top:10px">
-          <input id="ai-image-prompt" placeholder="🎨 Mô tả ảnh bìa — bỏ trống thì AI tự nghĩ theo bài viết" />
+          <input id="ai-image-prompt" placeholder="🎨 Mô tả ảnh — bỏ trống thì AI tự nghĩ theo bài viết" />
           <select id="ai-pick-image-provider" title="Chọn bên sinh ảnh">
             <option value="">Mặc định</option>
             <option value="openai">🟢 ChatGPT</option>
             <option value="gemini">🔵 Gemini</option>
             <option value="cloudflare">🟠 Cloudflare (free)</option>
           </select>
-          <button type="button" class="btn btn-sage" id="ai-image-btn">Sinh ảnh bìa</button>
+          <label style="display:flex; align-items:center; gap:6px; white-space:nowrap">
+            Số ảnh
+            <input id="ai-image-count" type="number" min="1" max="6" value="1" />
+          </label>
+          <button type="button" class="btn btn-sage" id="ai-image-btn">Sinh ảnh</button>
         </div>
+        <p class="field-hint" style="margin:-4px 0 0">
+          Ảnh đầu tiên làm <b>ảnh bìa</b>, các ảnh sau vào khung <b>🖼️ Ảnh trong bài</b> phía dưới —
+          đặt con trỏ vào chỗ muốn trong ô Nội dung rồi bấm <b>Chèn</b> dưới mỗi ảnh.
+        </p>
 
         <div class="ai-panel-row" id="ai-hashtags-row" style="border-top:1px dashed var(--blush); padding-top:10px">
           <input id="ai-hashtags" placeholder="🏷️ Hashtag AI gợi ý sẽ hiện ở đây sau khi sinh bài — sửa thoải mái" />
@@ -925,6 +933,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=34"></script>
+  <script src="js/admin.js?v=36"></script>
 </body>
 </html>

@@ -2114,6 +2114,51 @@ def prompt_from_post(cfg: dict, title: str, content: str) -> str:
     return f"Blog cover photo about: {title}"[:600]
 
 
+MAX_AI_IMAGES = 6
+
+
+@app.post("/api/ai/image-prompts")
+def ai_image_prompts(body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    """Nghĩ ra nhiều mô tả ảnh KHÁC NHAU cho một bài viết.
+
+    Sinh 4 ảnh mà cùng một mô tả thì ra 4 tấm na ná nhau, chèn vào bài nhìn
+    rất chán. Nên nhờ AI đọc bài rồi đặt mỗi ảnh một cảnh, bám theo từng đoạn.
+    """
+    require_perm(x_auth_token, "blog")
+    cfg = ai_settings()
+    try:
+        count = int(body.get("count") or 1)
+    except (TypeError, ValueError):
+        count = 1
+    count = max(1, min(MAX_AI_IMAGES, count))
+
+    title = (body.get("title") or "").strip()
+    content = (body.get("content") or "").strip()
+    if not title and not content:
+        raise HTTPException(400, "Chưa có nội dung bài viết để tự nghĩ mô tả ảnh — viết bài trước nhé")
+
+    tom_tat = " ".join(f"{title}. {content}".split())[:2500]
+    prompts = []
+    try:
+        got = ai_text(
+            pick_provider(body.get("provider"), cfg),
+            cfg,
+            f'Bạn đặt mô tả ảnh minh hoạ cho bài blog. Trả JSON đúng dạng '
+            f'{{"prompts": ["...", "..."]}} với đúng {count} mô tả. '
+            "Mỗi mô tả bằng tiếng Anh, một câu, tả một cảnh CỤ THỂ và KHÁC NHAU "
+            "bám theo từng phần của bài. Không nhắc chữ viết hay logo.",
+            f"Bài viết:\n{tom_tat}",
+        )
+        prompts = [str(p).strip()[:600] for p in (json.loads(got).get("prompts") or []) if str(p).strip()]
+    except (HTTPException, json.JSONDecodeError, AttributeError, TypeError):
+        pass
+
+    # Thiếu bao nhiêu thì bù bằng mô tả tạm, để nút không chết khi AI chữ hỏng
+    while len(prompts) < count:
+        prompts.append(f"Blog cover photo about: {title or content[:80]}"[:600])
+    return {"prompts": prompts[:count]}
+
+
 @app.post("/api/ai/image")
 def ai_image_endpoint(body: dict = Body(...), x_auth_token: str | None = Header(None)):
     require_perm(x_auth_token, "blog")
