@@ -210,6 +210,7 @@ def public_customer(c: dict) -> dict:
     return {
         "id": c["id"], "name": c["name"], "phone": c["phone"],
         "email": c["email"], "username": c.get("username", ""),
+        "unlimitedSpins": bool(c.get("unlimitedSpins")),
     }
 
 
@@ -1294,7 +1295,9 @@ def spin_wheel(x_customer_token: str | None = Header(None)):
     spins = storage.read("wheel_spins", {})
     ngay = hom_nay()
     da_quay = spins.get(cust["id"], {}).get(ngay, 0)
-    if da_quay >= cfg["spinsPerDay"]:
+    # Tài khoản được đánh dấu "không giới hạn" (bật trong tab Khách hàng) thì
+    # bỏ qua giới hạn lượt/ngày — dùng để chủ shop tự quay test thoải mái
+    if not cust.get("unlimitedSpins") and da_quay >= cfg["spinsPerDay"]:
         raise HTTPException(400, "Hôm nay quay hết lượt rồi, mai quay tiếp nhé")
 
     # Bốc ngẫu nhiên có trọng số bằng random.choices — an toàn cho trò chơi
@@ -1754,7 +1757,12 @@ def update_customer(cid: str, body: dict = Body(...), x_auth_token: str | None =
     customers = storage.read("customers", [])
     for c in customers:
         if c["id"] == cid:
-            c["note"] = (body.get("note") or "").strip()
+            # Chỉ đụng tới ô nào thật sự có trong yêu cầu — gửi mỗi
+            # unlimitedSpins thôi thì đừng xoá mất ghi chú đang có, và ngược lại
+            if "note" in body:
+                c["note"] = (body.get("note") or "").strip()[:500]
+            if "unlimitedSpins" in body:
+                c["unlimitedSpins"] = bool(body.get("unlimitedSpins"))
             storage.write("customers", customers)
             # Không trả chuỗi mật khẩu ra ngoài, kể cả cho quản trị viên đã có
             # quyền — giống cách GET /api/customers đang làm

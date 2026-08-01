@@ -1959,7 +1959,8 @@ async function loadWheel() {
         resultText.innerHTML = `🎉 Chúc mừng! Mẹ trúng <b>${esc(data.label)}</b><br>Mã: <span class="wheel-code">${esc(data.prize.code)}</span> — giảm ${gia}<br><small>Hạn dùng: ${esc(data.prize.expiresAt)}</small>`;
         resultActions.classList.remove("hidden");
         resultActions.dataset.code = data.prize.code;
-        wonPrize = true;
+        // Tài khoản "không giới hạn" thì cứ để quay tiếp thoải mái, khỏi khoá nút
+        if (!currentCustomer?.unlimitedSpins) wonPrize = true;
         fireWheelConfetti(mount.querySelector(".wheel-stage"));
       } else {
         resultText.innerHTML = esc(data.label || "Chúc mẹ may mắn lần sau 💛");

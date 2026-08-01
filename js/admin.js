@@ -1281,7 +1281,7 @@ function renderCustomers() {
   const tbody = document.getElementById("customer-rows");
 
   if (list.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:var(--ink-soft); padding:30px 0">
+    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; color:var(--ink-soft); padding:30px 0">
       ${customers.length === 0
         ? "Chưa có khách nào đăng ký — chia sẻ trang Đăng ký ưu đãi cho các mẹ nhé! 🧡"
         : "Không tìm thấy khách nào khớp từ khoá."}
@@ -1300,6 +1300,12 @@ function renderCustomers() {
         <td><a href="mailto:${esc(c.email)}" style="color:var(--accent-dark)">${esc(c.email)}</a></td>
         <td>${c.baby ? esc(c.baby) : '<small style="color:var(--ink-soft)">—</small>'}</td>
         <td>${c.hasPassword ? '<span style="color:#4c8f3a; font-weight:700">✅ Đã kích hoạt</span>' : '<span style="color:var(--ink-soft)">— Chưa kích hoạt</span>'}</td>
+        <td>
+          <button class="btn-sm ${c.unlimitedSpins ? "btn-edit" : ""}" data-toggle-spin
+            title="${c.unlimitedSpins ? "Đang không giới hạn — bấm để trả về giới hạn 1 lượt/ngày" : "Bấm để cho tài khoản này quay không giới hạn"}">
+            ${c.unlimitedSpins ? "♾️ Không giới hạn" : "🔒 1 lượt/ngày"}
+          </button>
+        </td>
         <td><small>${esc(c.ts)}</small></td>
         <td><button class="btn-sm btn-del">Xoá</button></td>
       </tr>`
@@ -1310,6 +1316,24 @@ function renderCustomers() {
 document.getElementById("customer-search").addEventListener("input", renderCustomers);
 
 document.getElementById("customer-rows").addEventListener("click", async (e) => {
+  if (e.target.closest("[data-toggle-spin]")) {
+    const row = e.target.closest("tr");
+    const c = customers.find((x) => x.id === row.dataset.id);
+    if (!c) return;
+    try {
+      const saved = await api(`/api/customers/${encodeURIComponent(c.id)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ unlimitedSpins: !c.unlimitedSpins }),
+      });
+      Object.assign(c, saved);
+      renderCustomers();
+      showToast(c.unlimitedSpins ? `${c.name}: quay không giới hạn ♾️` : `${c.name}: trở lại 1 lượt/ngày`);
+    } catch (err) {
+      if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+    }
+    return;
+  }
+
   if (!e.target.classList.contains("btn-del")) return;
   const row = e.target.closest("tr");
   const c = customers.find((x) => x.id === row.dataset.id);
