@@ -2771,6 +2771,26 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   cursor: pointer;
 }
 
+.wheel-slot-move {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+.wheel-slot-move button {
+  width: 26px;
+  height: 18px;
+  padding: 0;
+  border-radius: 6px;
+  border: none;
+  background: var(--sage-soft);
+  cursor: pointer;
+  font-size: 0.75rem;
+  line-height: 1;
+}
+.wheel-slot-move button:hover:not(:disabled) { background: var(--sage); }
+.wheel-slot-move button:disabled { opacity: 0.3; cursor: default; }
+
 @media (max-width: 640px) {
   .wheel-slot-row input[type="text"] { flex: 1 1 100% !important; }
 }

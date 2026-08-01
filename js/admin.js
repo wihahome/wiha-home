@@ -2561,6 +2561,10 @@ let wheelSlotSeq = 0;
 function slotRowHtml(s) {
   return `
     <div class="wheel-slot-row" data-sid="${esc(s.id)}">
+      <div class="wheel-slot-move">
+        <button type="button" data-s-up title="Chuyển lên">↑</button>
+        <button type="button" data-s-down title="Chuyển xuống">↓</button>
+      </div>
       <input type="text" data-s-label maxlength="40" placeholder="Tên ô — VD: Giảm 10%" value="${esc(s.label || "")}" style="flex:1.3" />
       <select data-s-type style="flex:0 0 120px">
         <option value="none">Không trúng</option>
@@ -2574,6 +2578,15 @@ function slotRowHtml(s) {
     </div>`;
 }
 
+/** Ô đầu thì khoá nút ↑, ô cuối thì khoá nút ↓ — cho khách quản trị biết đang ở biên. */
+function updateSlotMoveButtons() {
+  const rows = [...wheelSlotsBox.querySelectorAll(".wheel-slot-row")];
+  rows.forEach((row, i) => {
+    row.querySelector("[data-s-up]").disabled = i === 0;
+    row.querySelector("[data-s-down]").disabled = i === rows.length - 1;
+  });
+}
+
 function renderWheelSlots(slots) {
   wheelSlotsBox.innerHTML = slots.map(slotRowHtml).join("");
   // Chọn đúng loại đang lưu cho từng ô — <select> không đặt được value qua HTML string
@@ -2582,11 +2595,29 @@ function renderWheelSlots(slots) {
     const s = slots.find((x) => x.id === sid);
     if (s) row.querySelector("[data-s-type]").value = s.type;
   });
+  updateSlotMoveButtons();
 }
 
 wheelSlotsBox.addEventListener("click", (e) => {
   if (e.target.closest("[data-s-del]")) {
     e.target.closest(".wheel-slot-row").remove();
+    updateSlotMoveButtons();
+    return;
+  }
+  const upBtn = e.target.closest("[data-s-up]");
+  if (upBtn) {
+    const row = upBtn.closest(".wheel-slot-row");
+    const prev = row.previousElementSibling;
+    if (prev) wheelSlotsBox.insertBefore(row, prev);
+    updateSlotMoveButtons();
+    return;
+  }
+  const downBtn = e.target.closest("[data-s-down]");
+  if (downBtn) {
+    const row = downBtn.closest(".wheel-slot-row");
+    const next = row.nextElementSibling;
+    if (next) wheelSlotsBox.insertBefore(next, row);
+    updateSlotMoveButtons();
   }
 });
 
@@ -2599,6 +2630,7 @@ document.getElementById("add-slot-btn").addEventListener("click", () => {
     "beforeend",
     slotRowHtml({ id: `new${++wheelSlotSeq}`, label: "", type: "none", value: "", weight: 10, color: "#f0d9c8" })
   );
+  updateSlotMoveButtons();
 });
 
 function renderWheel(cfg) {
