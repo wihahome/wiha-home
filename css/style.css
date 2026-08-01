@@ -247,7 +247,7 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   .header-search button { flex: 0 0 auto; width: 40px; height: 40px; }
 }
 
-.cart-btn {
+.cart-btn, .account-btn {
   position: relative;
   width: 44px;
   height: 44px;
@@ -258,7 +258,56 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   cursor: pointer;
   transition: background 0.15s;
 }
-.cart-btn:hover { background: var(--blush); }
+.cart-btn:hover, .account-btn:hover { background: var(--blush); }
+
+.account-btn.logged-in::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #4c8f3a;
+  border: 2px solid var(--cream-soft);
+}
+
+.account-menu {
+  position: fixed;
+  z-index: 95;
+  background: var(--card);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  padding: 14px 16px;
+  min-width: 190px;
+}
+.account-menu .who { font-weight: 800; }
+.account-menu .sub { font-size: 0.8rem; color: var(--ink-soft); margin-bottom: 10px; }
+.account-menu button {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: none;
+  background: var(--blush-soft);
+  font-weight: 700;
+  cursor: pointer;
+}
+.account-menu button:hover { background: var(--blush); }
+
+/* ---------- Modal đăng nhập / đăng ký ---------- */
+.auth-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+.auth-tabs .auth-tab {
+  flex: 1;
+  padding: 9px;
+  border-radius: 10px;
+  border: none;
+  background: var(--cream);
+  font-weight: 700;
+  font-size: 0.88rem;
+  cursor: pointer;
+  color: var(--ink-soft);
+}
+.auth-tabs .auth-tab.active { background: var(--accent); color: #fff; }
 
 .cart-count {
   position: absolute;
@@ -1246,6 +1295,25 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   border-top: 2px solid var(--blush-soft);
 }
 
+.checkout-account-row {
+  font-size: 0.86rem;
+  color: var(--ink-soft);
+  background: var(--sage-soft);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+}
+.checkout-account-row button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent-dark);
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+  font-size: inherit;
+}
+
 .modal-money {
   background: var(--cream);
   border-radius: 14px;
@@ -1450,31 +1518,7 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   margin-top: 14px;
 }
 
-.wheel-save-form { display: flex; gap: 6px; }
-
-.wheel-save-form input {
-  flex: 1;
-  min-width: 0;
-  padding: 9px 12px;
-  border-radius: 10px;
-  border: 2px solid var(--blush);
-  font-size: 0.88rem;
-}
-
-.wheel-save-form button {
-  padding: 9px 14px;
-  border-radius: 10px;
-  border: none;
-  background: var(--sage);
-  font-weight: 800;
-  font-size: 0.86rem;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.wheel-save-form button:hover { background: #b3c79f; }
-
-.wheel-save-msg { font-size: 0.8rem; color: #4c6234; }
-.wheel-save-msg.err { color: #a8402f; }
+.wheel-save-note { font-size: 0.8rem; color: var(--ink-soft); line-height: 1.4; }
 
 @media (max-width: 480px) {
   .wheel-inline { padding: 30px 16px; }

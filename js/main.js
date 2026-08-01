@@ -945,6 +945,227 @@ cartItemsEl.addEventListener("click", (e) => {
   if (e.target.classList.contains("qty-minus")) changeQty(row.dataset.id, -1);
 });
 
+/* ---------- Tài khoản khách hàng (đăng ký/đăng nhập) ---------- */
+const CUSTOMER_TOKEN_KEY = "bm_customer_token";
+let currentCustomer = null;
+let pendingAuthAction = null; // Hàm chạy tiếp sau khi đăng nhập/đăng ký thành công (VD: quay tiếp)
+
+function renderAccountUI() {
+  const btn = document.getElementById("account-btn");
+  if (btn) btn.classList.toggle("logged-in", !!currentCustomer);
+  // Vòng quay & modal đặt hàng tự cập nhật giao diện theo sự kiện này,
+  // khỏi phải gọi thẳng qua lại giữa các phần
+  document.dispatchEvent(new CustomEvent("bm-account-changed"));
+}
+
+async function fetchCustomerMe() {
+  const token = localStorage.getItem(CUSTOMER_TOKEN_KEY);
+  if (!token) {
+    currentCustomer = null;
+    renderAccountUI();
+    return;
+  }
+  try {
+    const res = await fetch("/api/customers/me", { headers: { "x-customer-token": token } });
+    if (!res.ok) throw new Error();
+    currentCustomer = await res.json();
+  } catch {
+    currentCustomer = null;
+    localStorage.removeItem(CUSTOMER_TOKEN_KEY);
+  }
+  renderAccountUI();
+}
+
+function setCustomerSession(token, customer) {
+  localStorage.setItem(CUSTOMER_TOKEN_KEY, token);
+  if (customer) {
+    currentCustomer = customer;
+    renderAccountUI();
+  } else {
+    fetchCustomerMe();
+  }
+}
+
+function clearCustomerSession() {
+  const token = localStorage.getItem(CUSTOMER_TOKEN_KEY);
+  localStorage.removeItem(CUSTOMER_TOKEN_KEY);
+  currentCustomer = null;
+  renderAccountUI();
+  if (token) {
+    fetch("/api/customers/logout", { method: "POST", headers: { "x-customer-token": token } }).catch(() => {});
+  }
+}
+
+function buildAuthModal() {
+  const wrap = document.createElement("div");
+  wrap.className = "modal-overlay";
+  wrap.id = "auth-modal";
+  wrap.innerHTML = `
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Tài khoản của mẹ 🧡</h3>
+        <button class="cart-close" id="auth-close" aria-label="Đóng">✕</button>
+      </div>
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" data-mode="login">Đăng nhập</button>
+        <button type="button" class="auth-tab" data-mode="register">Tạo tài khoản</button>
+      </div>
+      <form id="auth-login-form">
+        <label>SĐT / Email / Username <input name="identifier" required autocomplete="username" /></label>
+        <label>Mật khẩu <input name="password" type="password" required autocomplete="current-password" /></label>
+        <button type="submit" class="btn btn-primary" style="width:100%">Đăng nhập</button>
+        <p class="form-msg hidden" id="auth-login-msg"></p>
+      </form>
+      <form id="auth-register-form" class="hidden">
+        <label>Họ tên <input name="name" required /></label>
+        <label>Số điện thoại <input name="phone" type="tel" required pattern="[0-9 +().\-]{9,20}" placeholder="09xx xxx xxx" /></label>
+        <label>Email <input name="email" type="email" required /></label>
+        <label>Username <input name="username" required pattern="[a-z0-9_]{3,20}" placeholder="chữ thường, số, gạch dưới" /></label>
+        <label>Mật khẩu <input name="password" type="password" required minlength="6" placeholder="Ít nhất 6 ký tự" /></label>
+        <button type="submit" class="btn btn-primary" style="width:100%">Tạo tài khoản</button>
+        <p class="form-msg hidden" id="auth-register-msg"></p>
+      </form>
+    </div>`;
+  document.body.appendChild(wrap);
+
+  const loginForm = wrap.querySelector("#auth-login-form");
+  const registerForm = wrap.querySelector("#auth-register-form");
+  const tabs = wrap.querySelectorAll(".auth-tab");
+
+  function switchMode(mode) {
+    tabs.forEach((t) => t.classList.toggle("active", t.dataset.mode === mode));
+    loginForm.classList.toggle("hidden", mode !== "login");
+    registerForm.classList.toggle("hidden", mode !== "register");
+  }
+  tabs.forEach((t) => t.addEventListener("click", () => switchMode(t.dataset.mode)));
+
+  wrap.addEventListener("click", (e) => {
+    if (e.target === wrap) wrap.classList.remove("open");
+  });
+  wrap.querySelector("#auth-close").addEventListener("click", () => wrap.classList.remove("open"));
+
+  function runPendingAction() {
+    const cb = pendingAuthAction;
+    pendingAuthAction = null;
+    if (cb) cb();
+  }
+
+  loginForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const data = Object.fromEntries(new FormData(form));
+    const msgEl = wrap.querySelector("#auth-login-msg");
+    const btn = form.querySelector('button[type="submit"]');
+    msgEl.classList.add("hidden");
+    btn.disabled = true;
+    btn.textContent = "Đang đăng nhập…";
+    try {
+      const res = await fetch("/api/customers/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(result.detail || "Sai thông tin đăng nhập");
+      setCustomerSession(result.token, result.customer);
+      wrap.classList.remove("open");
+      form.reset();
+      showToast(`Chào mừng ${result.customer.name} quay lại 🧡`);
+      runPendingAction();
+    } catch (err) {
+      msgEl.textContent = err.message || "Đăng nhập chưa được, thử lại nhé";
+      msgEl.classList.remove("hidden");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Đăng nhập";
+    }
+  });
+
+  registerForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const data = Object.fromEntries(new FormData(form));
+    const msgEl = wrap.querySelector("#auth-register-msg");
+    const btn = form.querySelector('button[type="submit"]');
+    msgEl.classList.add("hidden");
+    btn.disabled = true;
+    btn.textContent = "Đang tạo…";
+    try {
+      const res = await fetch("/api/customers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(result.detail || "Tạo tài khoản chưa được, thử lại nhé");
+      setCustomerSession(result.token, result.customer);
+      wrap.classList.remove("open");
+      form.reset();
+      showToast(`Chào mừng ${result.name} đến với WIHA HOME 🎉`);
+      runPendingAction();
+    } catch (err) {
+      msgEl.textContent = err.message || "Tạo tài khoản chưa được, thử lại nhé";
+      msgEl.classList.remove("hidden");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Tạo tài khoản";
+    }
+  });
+
+  return wrap;
+}
+
+const authModal = buildAuthModal();
+
+/** Mở modal đăng nhập/đăng ký. Truyền onSuccess để chạy tiếp một hành động
+    ngay sau khi khách đăng nhập/đăng ký xong (VD: quay vòng quay). */
+function openAuthModal(mode, onSuccess) {
+  pendingAuthAction = onSuccess || null;
+  authModal.querySelectorAll(".auth-tab").forEach((t) => t.classList.toggle("active", t.dataset.mode === mode));
+  authModal.querySelector("#auth-login-form").classList.toggle("hidden", mode !== "login");
+  authModal.querySelector("#auth-register-form").classList.toggle("hidden", mode !== "register");
+  authModal.classList.add("open");
+}
+
+/* ---------- Nút tài khoản trên header ---------- */
+const accountBtn = document.getElementById("account-btn");
+let accountMenuEl = null;
+
+function closeAccountMenu() {
+  accountMenuEl?.remove();
+  accountMenuEl = null;
+}
+
+accountBtn?.addEventListener("click", () => {
+  if (!currentCustomer) {
+    openAuthModal("login");
+    return;
+  }
+  if (accountMenuEl) {
+    closeAccountMenu();
+    return;
+  }
+  accountMenuEl = document.createElement("div");
+  accountMenuEl.className = "account-menu open";
+  accountMenuEl.innerHTML = `
+    <div class="who">👋 ${esc(currentCustomer.name)}</div>
+    <div class="sub">@${esc(currentCustomer.username)}</div>
+    <button type="button" id="account-logout-btn">Đăng xuất</button>`;
+  document.body.appendChild(accountMenuEl);
+  const r = accountBtn.getBoundingClientRect();
+  accountMenuEl.style.top = `${r.bottom + 8}px`;
+  accountMenuEl.style.right = `${window.innerWidth - r.right}px`;
+  accountMenuEl.querySelector("#account-logout-btn").addEventListener("click", () => {
+    clearCustomerSession();
+    closeAccountMenu();
+    showToast("Đã đăng xuất");
+  });
+});
+
+document.addEventListener("click", (e) => {
+  if (accountMenuEl && !accountMenuEl.contains(e.target) && e.target !== accountBtn) closeAccountMenu();
+});
+
 /* ---------- Form đặt hàng ---------- */
 function buildCheckoutModal() {
   const wrap = document.createElement("div");
@@ -956,6 +1177,7 @@ function buildCheckoutModal() {
         <h3>Đặt hàng 🧡</h3>
         <button class="cart-close" id="modal-close" aria-label="Đóng">✕</button>
       </div>
+      <div class="checkout-account-row" id="checkout-account-row"></div>
       <form id="order-form">
         <label>Tên của mẹ/bố *<input name="name" required placeholder="VD: Mẹ Bống" /></label>
         <label>Số điện thoại *<input name="phone" required placeholder="09xx xxx xxx" pattern="[0-9 +().-]{8,15}" /></label>
@@ -979,12 +1201,30 @@ function buildCheckoutModal() {
   });
   wrap.querySelector("#modal-close").addEventListener("click", () => wrap.classList.remove("open"));
 
-  wrap.querySelector("#order-form").addEventListener("submit", async (e) => {
+  const accountRow = wrap.querySelector("#checkout-account-row");
+  const form = wrap.querySelector("#order-form");
+
+  function renderCheckoutAccountRow() {
+    if (currentCustomer) {
+      accountRow.innerHTML = `👋 Xin chào, <b>${esc(currentCustomer.name)}</b> <button type="button" id="checkout-logout-link">(không phải mẹ? Đăng xuất)</button>`;
+      accountRow.querySelector("#checkout-logout-link").addEventListener("click", () => clearCustomerSession());
+      if (!form.name.value) form.name.value = currentCustomer.name;
+      if (!form.phone.value) form.phone.value = currentCustomer.phone;
+    } else {
+      accountRow.innerHTML = `Có tài khoản? <button type="button" id="checkout-login-link">Đăng nhập</button> để lưu thông tin — không bắt buộc, đặt hàng luôn cũng được`;
+      accountRow.querySelector("#checkout-login-link").addEventListener("click", () => openAuthModal("login"));
+    }
+  }
+  renderCheckoutAccountRow();
+  document.addEventListener("bm-account-changed", renderCheckoutAccountRow);
+  wrap.renderCheckoutAccountRow = renderCheckoutAccountRow;
+
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const form = e.target;
     const data = Object.fromEntries(new FormData(form));
     const items = readCart().map((it) => ({ id: it.id, qty: it.qty }));
     const couponCode = couponInfo && couponInfo.ok ? couponInfo.code : "";
+    const customerToken = localStorage.getItem(CUSTOMER_TOKEN_KEY);
 
     const submitBtn = form.querySelector('button[type="submit"]');
     submitBtn.disabled = true;
@@ -993,7 +1233,10 @@ function buildCheckoutModal() {
     try {
       const res = await fetch("/api/orders", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(customerToken ? { "x-customer-token": customerToken } : {}),
+        },
         body: JSON.stringify({ ...data, items, couponCode }),
       });
       if (!res.ok) throw new Error();
@@ -1025,6 +1268,7 @@ document.getElementById("checkout-btn").addEventListener("click", () => {
     showToast("Giỏ đang trống, mẹ chọn món trước nhé 🧺");
     return;
   }
+  checkoutModal.renderCheckoutAccountRow();
   const sub = cartTotal();
   const ship = shipFeeFor(sub);
   const discount = Math.min((couponInfo && couponInfo.discount) || 0, sub);
@@ -1404,22 +1648,7 @@ document.getElementById("coupon-lookup-btn")?.addEventListener("click", () => {
   lookupModal.classList.add("open");
 });
 
-/* ---------- Vòng quay may mắn (nhúng ngay trong trang, không hiện popup) ---------- */
-const WHEEL_DEVICE_KEY = "bm_wheel_device";
-
-/** Định danh trình duyệt ngẫu nhiên, không phải tài khoản thật — chỉ đủ để
-    server chặn quay spam trong ngày (xem chú thích trong server.py). */
-function wheelDevice() {
-  let t = localStorage.getItem(WHEEL_DEVICE_KEY);
-  if (t && /^[A-Za-z0-9_-]{16,64}$/.test(t)) return t;
-  t = (
-    window.crypto?.randomUUID?.() ||
-    Array.from({ length: 4 }, () => Math.random().toString(36).slice(2)).join("-")
-  ).slice(0, 64);
-  localStorage.setItem(WHEEL_DEVICE_KEY, t);
-  return t;
-}
-
+/* ---------- Vòng quay may mắn (nhúng ngay trong trang, không hiện popup, bắt buộc đăng nhập mới quay được) ---------- */
 async function loadWheel() {
   const section = document.getElementById("wheel-section");
   const mount = document.getElementById("wheel-inline");
@@ -1457,11 +1686,7 @@ async function loadWheel() {
       <div class="wheel-result-text" id="wheel-result-text"></div>
       <div class="wheel-result-actions hidden" id="wheel-result-actions">
         <button class="btn btn-primary" id="wheel-use-now" type="button">Dùng mã này ngay</button>
-        <form id="wheel-save-form" class="wheel-save-form">
-          <input type="tel" id="wheel-save-phone" placeholder="SĐT để lưu mã, dùng sau" pattern="[0-9 +().-]{8,15}" required />
-          <button type="submit">Lưu số</button>
-        </form>
-        <div class="wheel-save-msg hidden" id="wheel-save-msg"></div>
+        <small class="wheel-save-note">Mã đã được lưu theo số điện thoại tài khoản của mẹ — xem lại bất cứ lúc nào bằng nút "Có mã đã lưu? Tra cứu" trong giỏ hàng.</small>
       </div>
     </div>`;
   section.classList.remove("hidden");
@@ -1478,9 +1703,6 @@ async function loadWheel() {
   layoutWheelLabels();
   window.addEventListener("resize", layoutWheelLabels);
 
-  const savedPhone = localStorage.getItem(PHONE_KEY);
-  if (savedPhone) mount.querySelector("#wheel-save-phone").value = savedPhone;
-
   const spinBtn = mount.querySelector("#wheel-spin-btn");
   const resultBox = mount.querySelector("#wheel-result");
   const resultText = mount.querySelector("#wheel-result-text");
@@ -1489,8 +1711,20 @@ async function loadWheel() {
   let wonPrize = false; // Đã trúng mã thì khoá nút quay lại, tránh bấm "Quay tiếp"
   // lỡ tay làm mất luôn mã vừa hiện trên màn hình
 
+  function refreshSpinBtnState() {
+    if (spinning || wonPrize) return; // Đang quay hoặc đã trúng thì đừng đụng vào label
+    spinBtn.disabled = false;
+    spinBtn.textContent = currentCustomer ? "QUAY NGAY 🎉" : "Đăng nhập để quay 🔒";
+  }
+  refreshSpinBtnState();
+  document.addEventListener("bm-account-changed", refreshSpinBtnState);
+
   spinBtn.addEventListener("click", async () => {
     if (spinning || wonPrize) return;
+    if (!currentCustomer) {
+      openAuthModal("login", () => spinBtn.click());
+      return;
+    }
     spinning = true;
     spinBtn.disabled = true;
     spinBtn.textContent = "Đang quay…";
@@ -1498,14 +1732,15 @@ async function loadWheel() {
     resultActions.classList.add("hidden");
 
     let outOfTurns = false;
+    let needRelogin = false;
     try {
       const res = await fetch("/api/wheel/spin", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ device: wheelDevice() }),
+        headers: { "x-customer-token": localStorage.getItem(CUSTOMER_TOKEN_KEY) || "" },
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        needRelogin = res.status === 401;
         outOfTurns = /hết lượt/.test(data.detail || "");
         throw new Error(data.detail || "Chưa quay được, thử lại sau nhé");
       }
@@ -1539,8 +1774,14 @@ async function loadWheel() {
       resultText.textContent = err.message || "Chưa quay được, thử lại sau nhé";
     } finally {
       spinning = false;
-      spinBtn.disabled = wonPrize || outOfTurns;
-      spinBtn.textContent = wonPrize ? "Đã nhận quà 🎁" : outOfTurns ? "Hẹn mai quay tiếp nhé" : "Quay tiếp";
+      if (needRelogin) {
+        clearCustomerSession();
+        spinBtn.disabled = false;
+        spinBtn.textContent = "Đăng nhập để quay 🔒";
+      } else {
+        spinBtn.disabled = wonPrize || outOfTurns;
+        spinBtn.textContent = wonPrize ? "Đã nhận quà 🎁" : outOfTurns ? "Hẹn mai quay tiếp nhé" : "Quay tiếp";
+      }
     }
   });
 
@@ -1552,30 +1793,6 @@ async function loadWheel() {
     openCart();
     if (couponInfo && couponInfo.ok) couponMsg(`Đã áp dụng mã ${couponInfo.code} 🎉`, false);
   });
-
-  mount.querySelector("#wheel-save-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const code = resultActions.dataset.code;
-    const phone = mount.querySelector("#wheel-save-phone").value;
-    const msgEl = mount.querySelector("#wheel-save-msg");
-    if (!code) return;
-    try {
-      const res = await fetch(`/api/coupons/${encodeURIComponent(code)}/save-phone`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || "Lưu chưa được, thử lại nhé");
-      localStorage.setItem(PHONE_KEY, phone);
-      msgEl.textContent = "Đã lưu! Lần sau dùng số này để tra cứu lại nhé 💛";
-      msgEl.classList.remove("hidden", "err");
-    } catch (err) {
-      msgEl.textContent = err.message || "Lưu chưa được, thử lại nhé";
-      msgEl.classList.remove("hidden");
-      msgEl.classList.add("err");
-    }
-  });
 }
 
 /* ---------- Khởi tạo ---------- */
@@ -1584,6 +1801,7 @@ loadSlides();
 loadLogo();
 loadFooter();
 loadContactWidget();
+fetchCustomerMe();
 loadWheel();
 
 (async () => {

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=44" />
+  <link rel="stylesheet" href="css/style.css?v=45" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧸</text></svg>" />
 </head>
 <body>
@@ -36,6 +36,7 @@
                  aria-label="Tìm sản phẩm" autocomplete="off" />
           <button type="submit" aria-label="Tìm">🔎</button>
         </form>
+        <button class="account-btn" id="account-btn" aria-label="Tài khoản">👤</button>
         <button class="cart-btn" id="cart-open" aria-label="Giỏ hàng">
           🛒
           <span class="cart-count" id="cart-count">0</span>
@@ -85,9 +86,12 @@
 
         <!-- Form -->
         <div class="checklist-card">
-          <h3 style="margin-bottom:6px">Đăng ký thành viên</h3>
+          <div style="display:flex; justify-content:space-between; align-items:start; gap:10px; margin-bottom:6px">
+            <h3 style="margin:0">Đăng ký thành viên</h3>
+            <button type="button" id="goto-login-btn" style="background:none; border:none; color:var(--accent-dark); font-weight:700; font-size:0.86rem; text-decoration:underline; cursor:pointer; white-space:nowrap">Đã có tài khoản? Đăng nhập</button>
+          </div>
           <p style="color:var(--ink-soft); font-size:0.92rem; margin-bottom:18px">
-            Chỉ mất 30 giây, hoàn toàn miễn phí.
+            Chỉ mất 1 phút — tạo tài khoản để lưu thông tin, quay vòng quay may mắn và đặt hàng nhanh hơn.
           </p>
 
           <form id="register-form" class="reg-form">
@@ -104,6 +108,15 @@
               <input name="email" type="email" required placeholder="me@example.com" />
             </label>
 
+            <label>Username <span class="req">*</span>
+              <input name="username" required minlength="3" maxlength="20" pattern="[a-z0-9_]{3,20}"
+                     placeholder="vd: mehoa2024 (chữ thường, số, gạch dưới)" />
+            </label>
+
+            <label>Mật khẩu <span class="req">*</span>
+              <input name="password" type="password" required minlength="6" placeholder="Ít nhất 6 ký tự" />
+            </label>
+
             <label>Bé nhà mình đang ở giai đoạn nào?
               <select name="baby">
                 <option value="">— Chọn nếu mẹ muốn —</option>
@@ -117,7 +130,7 @@
             </label>
 
             <button type="submit" class="btn btn-primary" style="width:100%; margin-top:6px">
-              Đăng ký nhận ưu đãi 🧡
+              Tạo tài khoản & nhận ưu đãi 🧡
             </button>
 
             <p class="form-msg hidden" id="form-msg"></p>
@@ -210,8 +223,8 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/main.js?v=44"></script>
-  <script src="js/tracking.js?v=44"></script>
+  <script src="js/main.js?v=45"></script>
+  <script src="js/tracking.js?v=45"></script>
   <script>
     const regForm = document.getElementById("register-form");
     const msgEl = document.getElementById("form-msg");
@@ -239,18 +252,22 @@
           return;
         }
 
+        if (result.token) setCustomerSession(result.token, result.customer);
+
         regForm.classList.add("hidden");
         document.getElementById("success-text").textContent =
-          `Cảm ơn ${result.name} đã tin tưởng WIHA HOME! Tụi mình sẽ gửi mã giảm 10% qua tin nhắn và email trong hôm nay.`;
+          `Cảm ơn ${result.name} đã tin tưởng WIHA HOME! Mẹ đã đăng nhập sẵn, mã giảm 10% sẽ được gửi qua tin nhắn và email trong hôm nay.`;
         document.getElementById("reg-success").classList.remove("hidden");
       } catch {
         msgEl.textContent = "Không kết nối được, mẹ kiểm tra mạng rồi thử lại nhé";
         msgEl.classList.remove("hidden");
       } finally {
         btn.disabled = false;
-        btn.textContent = "Đăng ký nhận ưu đãi 🧡";
+        btn.textContent = "Tạo tài khoản & nhận ưu đãi 🧡";
       }
     });
+
+    document.getElementById("goto-login-btn").addEventListener("click", () => openAuthModal("login"));
   </script>
 </body>
 </html>

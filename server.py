@@ -45,12 +45,14 @@ ALL_PERMS = [
     "quan-tri", "san-pham", "don-hang", "blog", "khach-hang", "danh-gia", "cai-dat", "khuyen-mai",
 ]
 SESSION_DAYS = 7
+CUSTOMER_SESSION_DAYS = 30  # Khách mua sắm, không cần siết như phiên quản trị
 
 # Mật khẩu cấp lần đầu. Ai cũng đoán được nên trang quản trị sẽ cảnh báo đỏ
 # cho tới khi đổi — xem cờ "matKhauMacDinh" trả về lúc đăng nhập.
 DEFAULT_PASSWORD = "wiha123"
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s.]+\.[^@\s]+$")
+USERNAME_RE = re.compile(r"^[a-z0-9_]{3,20}$")
 DATA_URL_RE = re.compile(r"^data:(image/(?:jpeg|png|webp));base64,(.+)$", re.S)
 IMAGE_ID_RE = re.compile(r"^[a-f0-9]{16}$")
 
@@ -166,6 +168,69 @@ def require_perm(token: str | None, perm: str) -> dict:
     if perm not in user["perms"]:
         raise HTTPException(403, "Tài khoản của bạn không có quyền này")
     return user
+
+
+# ---------------- Phiên đăng nhập của khách hàng (tách riêng khỏi phiên quản trị) ----------------
+
+def load_customer_sessions() -> dict:
+    sessions = storage.read("customer_sessions", {}) or {}
+    now = datetime.now().isoformat()
+    alive = {t: s for t, s in sessions.items() if s.get("exp", "") > now}
+    if len(alive) != len(sessions):
+        storage.write("customer_sessions", alive)
+    return alive
+
+
+def create_customer_session(cid: str) -> str:
+    sessions = load_customer_sessions()
+    token = secrets.token_hex(32)
+    sessions[token] = {
+        "customerId": cid,
+        "exp": (datetime.now() + timedelta(days=CUSTOMER_SESSION_DAYS)).isoformat(),
+    }
+    storage.write("customer_sessions", sessions)
+    return token
+
+
+def drop_customer_session(token: str):
+    sessions = load_customer_sessions()
+    if token in sessions:
+        del sessions[token]
+        storage.write("customer_sessions", sessions)
+
+
+def get_customer_by_id(cid: str) -> dict | None:
+    return next((c for c in storage.read("customers", []) if c["id"] == cid), None)
+
+
+def public_customer(c: dict) -> dict:
+    return {
+        "id": c["id"], "name": c["name"], "phone": c["phone"],
+        "email": c["email"], "username": c.get("username", ""),
+    }
+
+
+def current_customer(token: str | None) -> dict:
+    if not token:
+        raise HTTPException(401, "Chưa đăng nhập")
+    session = load_customer_sessions().get(token)
+    if not session:
+        raise HTTPException(401, "Phiên hết hạn, đăng nhập lại nhé")
+    cust = get_customer_by_id(session["customerId"])
+    if not cust:
+        raise HTTPException(401, "Tài khoản không còn tồn tại")
+    return cust
+
+
+def optional_customer(token: str | None) -> dict | None:
+    """Như current_customer nhưng không bắt buộc — dùng cho những chỗ đăng
+    nhập là tuỳ chọn (VD gắn customerId vào đơn hàng nếu khách đã đăng nhập)."""
+    if not token:
+        return None
+    session = load_customer_sessions().get(token)
+    if not session:
+        return None
+    return get_customer_by_id(session["customerId"])
 
 
 # ---------------- Khởi tạo dữ liệu lần đầu ----------------
@@ -1088,10 +1153,9 @@ def validate_coupon(body: dict = Body(...)):
     }
 
 
-# ---------------- Vòng quay may mắn (xem/quay: công khai, cấu hình: khuyen-mai) ----------------
+# ---------------- Vòng quay may mắn (xem: công khai, quay: phải đăng nhập, cấu hình: khuyen-mai) ----------------
 
 MAX_WHEEL_SLOTS = 12
-WHEEL_SPIN_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
 
 WHEEL_DEFAULT = {
     "enabled": False,
@@ -1186,26 +1250,24 @@ def hom_nay() -> str:
 
 
 @app.post("/api/wheel/spin")
-def spin_wheel(body: dict = Body(...)):
+def spin_wheel(x_customer_token: str | None = Header(None)):
     """Server tự bốc ô trúng theo trọng số đã cấu hình — không nhận ô trúng
     từ client, tránh client tự sửa JS để luôn thắng giải to.
 
-    Định danh khách bằng một chuỗi ngẫu nhiên trình duyệt tự sinh và lưu vào
-    localStorage (không phải tài khoản thật, web này không có đăng nhập cho
-    khách) — đủ để chặn quay đi quay lại spam trong ngày, không nhằm chống
-    gian lận tuyệt đối."""
+    Bắt buộc đăng nhập mới quay được — dùng luôn mã khách hàng thật để chặn
+    quay spam trong ngày (khó lách hơn hẳn kiểu định danh trình duyệt cũ), và
+    mã giảm giá trúng được tự gắn theo số điện thoại của tài khoản, khỏi cần
+    khách nhập lại."""
+    cust = current_customer(x_customer_token)
+
     cfg = wheel_config()
     slots = [s for s in cfg["slots"] if s["weight"] > 0]
     if not cfg["enabled"] or not slots:
         raise HTTPException(400, "Vòng quay hiện chưa mở")
 
-    device = str(body.get("device") or "").strip()
-    if not WHEEL_SPIN_TOKEN_RE.fullmatch(device):
-        raise HTTPException(400, "Thiếu định danh trình duyệt hợp lệ")
-
     spins = storage.read("wheel_spins", {})
     ngay = hom_nay()
-    da_quay = spins.get(device, {}).get(ngay, 0)
+    da_quay = spins.get(cust["id"], {}).get(ngay, 0)
     if da_quay >= cfg["spinsPerDay"]:
         raise HTTPException(400, "Hôm nay quay hết lượt rồi, mai quay tiếp nhé")
 
@@ -1214,9 +1276,9 @@ def spin_wheel(body: dict = Body(...)):
     # có trọng số
     trung = random.choices(slots, weights=[s["weight"] for s in slots], k=1)[0]
 
-    spins.setdefault(device, {})[ngay] = da_quay + 1
+    spins.setdefault(cust["id"], {})[ngay] = da_quay + 1
     # Dọn bớt ngày cũ, khỏi phình file vô hạn theo thời gian
-    spins[device] = {ngay: spins[device][ngay]}
+    spins[cust["id"]] = {ngay: spins[cust["id"]][ngay]}
     storage.write("wheel_spins", spins)
 
     prize = None
@@ -1233,8 +1295,9 @@ def spin_wheel(body: dict = Body(...)):
             "usageLimit": 1,
             "usedCount": 0,
             "source": "wheel",
+            "phone": digits_only(cust["phone"]),
             "createdAt": datetime.now().strftime("%Y-%m-%d %H:%M"),
-            "note": "Quà từ vòng quay may mắn",
+            "note": f'Quà từ vòng quay may mắn — {cust["name"]}',
         }
         coupons = storage.read("coupons", [])
         coupons.append(coupon)
@@ -1247,30 +1310,10 @@ def spin_wheel(body: dict = Body(...)):
     return {"slotId": trung["id"], "label": trung["label"], "prize": prize}
 
 
-@app.post("/api/coupons/{code}/save-phone")
-def save_coupon_phone(code: str, body: dict = Body(...)):
-    """Khách trúng quà muốn lưu lại theo số điện thoại để lần sau tra cứu,
-    khỏi phải chép tay. Chỉ áp dụng cho mã trúng từ vòng quay, và chỉ ai biết
-    đúng mã (dãy 6 ký tự ngẫu nhiên) mới gắn được — không đoán được của người khác."""
-    phone_digits = digits_only(str(body.get("phone") or ""))
-    if not (9 <= len(phone_digits) <= 15):
-        raise HTTPException(400, "Số điện thoại chưa đúng, mẹ kiểm tra lại giúp")
-
-    coupons = storage.read("coupons", [])
-    for c in coupons:
-        if c["code"] == code.strip().upper():
-            if c.get("source") != "wheel":
-                raise HTTPException(400, "Mã này không lưu theo số điện thoại được")
-            c["phone"] = phone_digits
-            storage.write("coupons", coupons)
-            return {"ok": True}
-    raise HTTPException(404, "Không tìm thấy mã")
-
-
 @app.get("/api/coupons/lookup")
 def lookup_coupons(phone: str = ""):
-    """Công khai — khách gõ số điện thoại để xem lại các mã đã lưu, thay cho
-    đăng nhập tài khoản (web này không có đăng nhập cho khách)."""
+    """Công khai — khách gõ số điện thoại để xem lại các mã đã trúng từ vòng
+    quay (mã được tự gắn theo số điện thoại của tài khoản lúc quay trúng)."""
     phone_digits = digits_only(phone)
     if not phone_digits:
         return []
@@ -1323,7 +1366,11 @@ def adjust_stock(items, products_by_id: dict, sign: int) -> bool:
 
 
 @app.post("/api/orders")
-def create_order(body: dict = Body(...)):
+def create_order(body: dict = Body(...), x_customer_token: str | None = Header(None)):
+    # Đăng nhập lúc đặt hàng là tuỳ chọn — có thì gắn đơn vào tài khoản, không
+    # có vẫn đặt được bình thường như khách vãng lai
+    cust = optional_customer(x_customer_token)
+
     name = (body.get("name") or "").strip()
     phone = (body.get("phone") or "").strip()
     address = (body.get("address") or "").strip()
@@ -1396,6 +1443,7 @@ def create_order(body: dict = Body(...)):
         "shipFee": ship_fee,
         "total": total,
         "status": "moi",
+        "customerId": cust["id"] if cust else "",
     }
     orders.append(order)
     storage.write("orders", orders)
@@ -1465,9 +1513,17 @@ def digits_only(s: str) -> str:
 
 @app.post("/api/customers")
 def register_customer(body: dict = Body(...)):
+    """Đăng ký thành viên = tạo tài khoản thật (có mật khẩu, đăng nhập lại được).
+
+    Khách đã đăng ký trước đây theo kiểu cũ (chỉ tên/SĐT/email, chưa có mật
+    khẩu) mà quay lại đăng ký với đúng SĐT hoặc email đó thì được coi là
+    "kích hoạt" tài khoản cũ — giữ nguyên mã khách/ngày đăng ký, chỉ gắn thêm
+    username + mật khẩu, không tạo bản ghi trùng."""
     name = (body.get("name") or "").strip()
     phone = (body.get("phone") or "").strip()
     email = (body.get("email") or "").strip().lower()
+    username = (body.get("username") or "").strip().lower()
+    password = body.get("password") or ""
 
     if not name:
         raise HTTPException(400, "Mẹ cho tụi mình xin tên với nhé")
@@ -1479,33 +1535,101 @@ def register_customer(body: dict = Body(...)):
     if not EMAIL_RE.match(email):
         raise HTTPException(400, "Email chưa đúng định dạng, mẹ kiểm tra lại giúp")
 
+    if not USERNAME_RE.fullmatch(username):
+        raise HTTPException(400, "Username chỉ gồm chữ thường, số, dấu gạch dưới, 3-20 ký tự")
+
+    if len(password) < 6:
+        raise HTTPException(400, "Mật khẩu cần ít nhất 6 ký tự")
+
     customers = storage.read("customers", [])
 
-    # Không cho đăng ký trùng — coi số điện thoại và email là duy nhất
-    for c in customers:
-        if digits_only(c["phone"]) == phone_digits:
-            raise HTTPException(400, "Số điện thoại này đã đăng ký rồi — mẹ đã là thành viên của tụi mình 🧡")
-        if c["email"].lower() == email:
-            raise HTTPException(400, "Email này đã đăng ký rồi — mẹ đã là thành viên của tụi mình 🧡")
+    if any((c.get("username") or "") == username for c in customers):
+        raise HTTPException(400, f'Username "{username}" đã có người dùng rồi, mẹ đổi tên khác giúp nhé')
 
-    customer = {
-        "id": f"KH{len(customers) + 1:04d}",
-        "ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
-        "name": name,
-        "phone": phone,
-        "email": email,
-        "baby": (body.get("baby") or "").strip(),
-        "note": "",
+    existing_phone = next((c for c in customers if digits_only(c["phone"]) == phone_digits), None)
+    existing_email = next((c for c in customers if c["email"].lower() == email), None)
+    if existing_phone and existing_email and existing_phone is not existing_email:
+        raise HTTPException(400, "Số điện thoại và email đang khớp với 2 khách khác nhau, mẹ kiểm tra lại giúp")
+
+    target = existing_phone or existing_email
+    if target and target.get("password"):
+        raise HTTPException(400, "Số điện thoại/email này đã có tài khoản rồi — mẹ đăng nhập thử nhé")
+
+    hashed = hash_password(password)
+    if target:
+        target.update({
+            "name": name, "phone": phone, "email": email,
+            "username": username, "password": hashed,
+            "baby": (body.get("baby") or "").strip() or target.get("baby", ""),
+        })
+        storage.write("customers", customers)
+        customer = target
+    else:
+        customer = {
+            "id": f"KH{len(customers) + 1:04d}",
+            "ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
+            "name": name, "phone": phone, "email": email,
+            "username": username, "password": hashed,
+            "baby": (body.get("baby") or "").strip(),
+            "note": "",
+        }
+        customers.append(customer)
+        storage.write("customers", customers)
+
+    return {
+        "ok": True, "id": customer["id"], "name": customer["name"],
+        "token": create_customer_session(customer["id"]),
+        "customer": public_customer(customer),
     }
-    customers.append(customer)
-    storage.write("customers", customers)
-    return {"ok": True, "id": customer["id"], "name": customer["name"]}
+
+
+@app.post("/api/customers/login")
+def customer_login(body: dict = Body(...), request: Request = None):
+    ip = client_ip(request) if request else "?"
+    chan_do_mat_khau(ip)
+
+    identifier = (body.get("identifier") or "").strip().lower()
+    id_digits = digits_only(identifier)
+    password = body.get("password") or ""
+
+    customers = storage.read("customers", [])
+    cust = next((c for c in customers if (
+        (c.get("username") or "") == identifier
+        or c["email"].lower() == identifier
+        or (id_digits and digits_only(c["phone"]) == id_digits)
+    )), None)
+
+    if not cust or not cust.get("password") or not verify_password(password, cust["password"]):
+        _login_tries.setdefault(ip, []).append(time.time())
+        raise HTTPException(401, "Sai thông tin đăng nhập hoặc mật khẩu")
+
+    _login_tries.pop(ip, None)
+    return {"token": create_customer_session(cust["id"]), "customer": public_customer(cust)}
+
+
+@app.post("/api/customers/logout")
+def customer_logout(x_customer_token: str | None = Header(None)):
+    if x_customer_token:
+        drop_customer_session(x_customer_token)
+    return {"ok": True}
+
+
+@app.get("/api/customers/me")
+def customer_me(x_customer_token: str | None = Header(None)):
+    return public_customer(current_customer(x_customer_token))
 
 
 @app.get("/api/customers")
 def list_customers(x_auth_token: str | None = Header(None)):
     require_perm(x_auth_token, "khach-hang")
-    return list(reversed(storage.read("customers", [])))
+    # Không trả chuỗi mật khẩu (dù đã băm) ra ngoài — quản trị chỉ cần biết
+    # có/chưa kích hoạt, không cần thấy dữ liệu băm
+    out = []
+    for c in reversed(storage.read("customers", [])):
+        c = {**c, "hasPassword": bool(c.get("password"))}
+        c.pop("password", None)
+        out.append(c)
+    return out
 
 
 @app.patch("/api/customers/{cid}")

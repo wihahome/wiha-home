@@ -1248,14 +1248,14 @@ function renderCustomers() {
   const q = (document.getElementById("customer-search").value || "").trim().toLowerCase();
   const list = q
     ? customers.filter((c) =>
-        [c.name, c.phone, c.email].join(" ").toLowerCase().includes(q)
+        [c.name, c.phone, c.email, c.username].join(" ").toLowerCase().includes(q)
       )
     : customers;
 
   const tbody = document.getElementById("customer-rows");
 
   if (list.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:var(--ink-soft); padding:30px 0">
+    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:var(--ink-soft); padding:30px 0">
       ${customers.length === 0
         ? "Chưa có khách nào đăng ký — chia sẻ trang Đăng ký ưu đãi cho các mẹ nhé! 🧡"
         : "Không tìm thấy khách nào khớp từ khoá."}
@@ -1269,9 +1269,11 @@ function renderCustomers() {
       <tr data-id="${esc(c.id)}">
         <td><b>${esc(c.id)}</b></td>
         <td><b>${esc(c.name)}</b></td>
+        <td>${c.username ? "@" + esc(c.username) : '<small style="color:var(--ink-soft)">—</small>'}</td>
         <td><a href="tel:${esc(c.phone.replace(/\s/g, ""))}" style="color:var(--accent-dark); font-weight:700">${esc(c.phone)}</a></td>
         <td><a href="mailto:${esc(c.email)}" style="color:var(--accent-dark)">${esc(c.email)}</a></td>
         <td>${c.baby ? esc(c.baby) : '<small style="color:var(--ink-soft)">—</small>'}</td>
+        <td>${c.hasPassword ? '<span style="color:#4c8f3a; font-weight:700">✅ Đã kích hoạt</span>' : '<span style="color:var(--ink-soft)">— Chưa kích hoạt</span>'}</td>
         <td><small>${esc(c.ts)}</small></td>
         <td><button class="btn-sm btn-del">Xoá</button></td>
       </tr>`
@@ -1311,8 +1313,11 @@ document.getElementById("export-customers").addEventListener("click", () => {
   }
   const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const rows = [
-    ["Ma", "Ho ten", "So dien thoai", "Email", "Giai doan be", "Ngay dang ky"],
-    ...customers.map((c) => [c.id, c.name, c.phone, c.email, c.baby, c.ts]),
+    ["Ma", "Ho ten", "Username", "So dien thoai", "Email", "Giai doan be", "Tai khoan", "Ngay dang ky"],
+    ...customers.map((c) => [
+      c.id, c.name, c.username || "", c.phone, c.email, c.baby,
+      c.hasPassword ? "Da kich hoat" : "Chua kich hoat", c.ts,
+    ]),
   ];
   const csv = rows.map((r) => r.map(cell).join(",")).join("\r\n");
   // BOM để Excel đọc đúng tiếng Việt
