@@ -21,6 +21,7 @@ const PERM_LABELS = {
   "khach-hang": "🧡 Khách hàng",
   "danh-gia": "⭐ Đánh giá",
   "cai-dat": "⚙️ Cài đặt",
+  "khuyen-mai": "🎁 Khuyến mãi",
 };
 
 let me = null; // { username, name, perms }
@@ -635,6 +636,7 @@ async function boot() {
   if (hasPerm("khach-hang")) jobs.push(refreshCustomers());
   if (hasPerm("danh-gia")) jobs.push(refreshReviews());
   if (hasPerm("quan-tri")) jobs.push(refreshUsers());
+  if (hasPerm("khuyen-mai")) jobs.push(refreshCoupons(), refreshWheel());
   if (hasPerm("cai-dat"))
     jobs.push(refreshBranding(), refreshContact(), refreshFooter(), refreshTracking(), refreshSlides(), refreshShipping(), refreshAi(), refreshSocial(), refreshHome());
   jobs.push(loadLogoBadge());
@@ -2385,6 +2387,237 @@ contactForm.addEventListener("submit", async (e) => {
 
 async function refreshContact() {
   renderContact(await api("/api/contact"));
+}
+
+/* ================== MÃ GIẢM GIÁ ================== */
+let coupons = [];
+
+function giamGiaLabel(c) {
+  return c.type === "percent"
+    ? `${c.value}%${c.maxDiscount ? ` (tối đa ${formatVnd(c.maxDiscount)})` : ""}`
+    : formatVnd(c.value);
+}
+
+function dieuKienLabel(c) {
+  return c.minOrder ? `Đơn từ ${formatVnd(c.minOrder)}` : "—";
+}
+
+function renderCoupons() {
+  const today = new Date().toISOString().slice(0, 10);
+  document.getElementById("coupon-rows").innerHTML = coupons
+    .map((c) => {
+      const hetHan = c.expiresAt && c.expiresAt < today;
+      const hetLuot = c.usageLimit != null && c.usedCount >= c.usageLimit;
+      const trangThai = !c.active
+        ? '<span class="order-status status-moi">🚫 Tạm tắt</span>'
+        : hetHan
+          ? '<span class="order-status status-moi">⏰ Hết hạn</span>'
+          : hetLuot
+            ? '<span class="order-status status-moi">🔒 Hết lượt</span>'
+            : '<span class="order-status status-xac-nhan">✅ Đang chạy</span>';
+      return `
+      <tr data-code="${esc(c.code)}">
+        <td><b>${esc(c.code)}</b>${c.note ? `<br><small style="color:var(--ink-soft)">${esc(c.note)}</small>` : ""}</td>
+        <td>${giamGiaLabel(c)}</td>
+        <td>${dieuKienLabel(c)}</td>
+        <td>${c.usedCount}${c.usageLimit != null ? ` / ${c.usageLimit}` : ""}</td>
+        <td>${c.expiresAt || "Vô hạn"}</td>
+        <td>${c.source === "wheel" ? "🎡 Vòng quay" : "✍️ Tự tạo"}</td>
+        <td>${trangThai}</td>
+        <td style="white-space:nowrap">
+          <button class="btn-sm btn-edit" data-act="edit">Sửa</button>
+          <button class="btn-sm btn-del" data-act="del">Xoá</button>
+        </td>
+      </tr>`;
+    })
+    .join("");
+}
+
+const couponModal = document.getElementById("coupon-modal");
+const couponForm = document.getElementById("coupon-form");
+
+function openCouponModal(c) {
+  document.getElementById("coupon-modal-title").textContent = c ? "Sửa mã giảm giá" : "Thêm mã giảm giá";
+  couponForm.reset();
+  const f = couponForm.elements;
+  if (c) {
+    f.code.value = c.code;
+    f.code.readOnly = true; // Mã là khoá chính, sửa xong không đổi được nữa
+    f.type.value = c.type;
+    f.value.value = c.value;
+    f.maxDiscount.value = c.maxDiscount ?? "";
+    f.minOrder.value = c.minOrder || "";
+    f.expiresAt.value = c.expiresAt || "";
+    f.usageLimit.value = c.usageLimit ?? "";
+    f.active.checked = c.active !== false;
+    f.note.value = c.note || "";
+  } else {
+    f.code.readOnly = false;
+    f.active.checked = true;
+  }
+  couponModal.classList.add("open");
+}
+
+document.getElementById("add-coupon-btn").addEventListener("click", () => openCouponModal(null));
+
+document.getElementById("coupon-rows").addEventListener("click", async (e) => {
+  const row = e.target.closest("tr");
+  if (!row) return;
+  const code = row.dataset.code;
+  const c = coupons.find((x) => x.code === code);
+  if (!c) return;
+
+  if (e.target.dataset.act === "edit") {
+    openCouponModal(c);
+  } else if (e.target.dataset.act === "del") {
+    const ok = await askDelete({
+      icon: "🏷️",
+      title: `Xoá mã "${c.code}"?`,
+      text: c.usedCount ? `Mã này đã được dùng ${c.usedCount} lần.` : "Mã này chưa ai dùng.",
+      warn: "Xoá rồi không lấy lại được.",
+      yes: "Xoá mã",
+    });
+    if (!ok) return;
+    try {
+      await api(`/api/coupons/${encodeURIComponent(code)}`, { method: "DELETE" });
+      showToast("Đã xoá mã");
+      await refreshCoupons();
+    } catch (err) {
+      if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+    }
+  }
+});
+
+couponForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = couponForm.elements;
+  const body = {
+    code: f.code.value,
+    type: f.type.value,
+    value: f.value.value,
+    maxDiscount: f.maxDiscount.value,
+    minOrder: f.minOrder.value,
+    expiresAt: f.expiresAt.value,
+    usageLimit: f.usageLimit.value,
+    active: f.active.checked,
+    note: f.note.value,
+  };
+  try {
+    if (f.code.readOnly) {
+      await api(`/api/coupons/${encodeURIComponent(f.code.value)}`, { method: "PUT", body: JSON.stringify(body) });
+      showToast("Đã lưu thay đổi ✓");
+    } else {
+      await api("/api/coupons", { method: "POST", body: JSON.stringify(body) });
+      showToast("Đã thêm mã mới 🎉");
+    }
+    couponModal.classList.remove("open");
+    await refreshCoupons();
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  }
+});
+
+async function refreshCoupons() {
+  coupons = await api("/api/coupons");
+  renderCoupons();
+}
+
+/* ================== VÒNG QUAY MAY MẮN ================== */
+const wheelForm = document.getElementById("wheel-form");
+const wheelSlotsBox = document.getElementById("wheel-slots");
+let wheelSlotSeq = 0;
+
+function slotRowHtml(s) {
+  return `
+    <div class="wheel-slot-row" data-sid="${esc(s.id)}">
+      <input type="text" data-s-label maxlength="40" placeholder="Tên ô — VD: Giảm 10%" value="${esc(s.label || "")}" style="flex:1.3" />
+      <select data-s-type style="flex:0 0 120px">
+        <option value="none">Không trúng</option>
+        <option value="percent">Theo %</option>
+        <option value="fixed">Số tiền</option>
+      </select>
+      <input type="number" min="0" data-s-value placeholder="Giá trị" value="${s.value || ""}" style="flex:0 0 90px" />
+      <input type="number" min="0" data-s-weight placeholder="Tỉ lệ" value="${s.weight ?? 10}" style="flex:0 0 70px" title="Tỉ lệ trúng — số càng lớn càng dễ ra, 0 = không bao giờ ra" />
+      <input type="color" data-s-color value="${esc(s.color || "#f0d9c8")}" style="flex:0 0 40px; padding:2px; height:38px" />
+      <button type="button" class="btn-sm btn-del" data-s-del title="Xoá ô">✕</button>
+    </div>`;
+}
+
+function renderWheelSlots(slots) {
+  wheelSlotsBox.innerHTML = slots.map(slotRowHtml).join("");
+  // Chọn đúng loại đang lưu cho từng ô — <select> không đặt được value qua HTML string
+  wheelSlotsBox.querySelectorAll(".wheel-slot-row").forEach((row) => {
+    const sid = row.dataset.sid;
+    const s = slots.find((x) => x.id === sid);
+    if (s) row.querySelector("[data-s-type]").value = s.type;
+  });
+}
+
+wheelSlotsBox.addEventListener("click", (e) => {
+  if (e.target.closest("[data-s-del]")) {
+    e.target.closest(".wheel-slot-row").remove();
+  }
+});
+
+document.getElementById("add-slot-btn").addEventListener("click", () => {
+  if (wheelSlotsBox.querySelectorAll(".wheel-slot-row").length >= 12) {
+    showToast("Tối đa 12 ô thôi");
+    return;
+  }
+  wheelSlotsBox.insertAdjacentHTML(
+    "beforeend",
+    slotRowHtml({ id: `new${++wheelSlotSeq}`, label: "", type: "none", value: "", weight: 10, color: "#f0d9c8" })
+  );
+});
+
+function renderWheel(cfg) {
+  const f = wheelForm.elements;
+  f.enabled.checked = !!cfg.enabled;
+  f.delaySeconds.value = cfg.delaySeconds ?? 10;
+  f.spinsPerDay.value = cfg.spinsPerDay ?? 1;
+  f.title.value = cfg.title || "";
+  f.subtitle.value = cfg.subtitle || "";
+  renderWheelSlots(cfg.slots || []);
+}
+
+wheelForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = wheelForm.elements;
+  const slots = [...wheelSlotsBox.querySelectorAll(".wheel-slot-row")].map((row) => ({
+    id: row.dataset.sid,
+    label: row.querySelector("[data-s-label]").value.trim(),
+    type: row.querySelector("[data-s-type]").value,
+    value: row.querySelector("[data-s-value]").value,
+    weight: row.querySelector("[data-s-weight]").value,
+    color: row.querySelector("[data-s-color]").value,
+  }));
+  const btn = wheelForm.querySelector('button[type="submit"]');
+  btn.disabled = true;
+  btn.textContent = "Đang lưu…";
+  try {
+    const saved = await api("/api/wheel", {
+      method: "PUT",
+      body: JSON.stringify({
+        enabled: f.enabled.checked,
+        delaySeconds: f.delaySeconds.value,
+        spinsPerDay: f.spinsPerDay.value,
+        title: f.title.value,
+        subtitle: f.subtitle.value,
+        slots,
+      }),
+    });
+    renderWheel(saved);
+    showToast("Đã lưu vòng quay ✓");
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Lưu vòng quay";
+  }
+});
+
+async function refreshWheel() {
+  renderWheel(await api("/api/wheel/admin"));
 }
 
 /* ================== CÁC PHẦN TRÊN TRANG CHỦ ================== */

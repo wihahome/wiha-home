@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=41" />
+  <link rel="stylesheet" href="css/style.css?v=43" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -79,6 +79,7 @@
       <button class="chip hidden" data-tab="customers" data-perm="khach-hang">🧡 Khách hàng</button>
       <button class="chip hidden" data-tab="reviews" data-perm="danh-gia">⭐ Đánh giá</button>
       <button class="chip hidden" data-tab="users" data-perm="quan-tri">👥 Tài khoản</button>
+      <button class="chip hidden" data-tab="promo" data-perm="khuyen-mai">🎁 Khuyến mãi</button>
       <button class="chip hidden" data-tab="home" data-perm="cai-dat">🏠 Trang chủ</button>
       <button class="chip hidden" data-tab="slides" data-perm="cai-dat">🖼️ Banner trang chủ</button>
       <button class="chip hidden" data-tab="shipping" data-perm="cai-dat">🚚 Phí giao hàng</button>
@@ -187,6 +188,52 @@
           <tbody id="user-rows"></tbody>
         </table>
       </div>
+    </div>
+
+    <!-- Tab khuyến mãi: mã giảm giá + vòng quay may mắn -->
+    <div class="admin-panel hidden" id="tab-promo">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px">
+        <h3>🏷️ Mã giảm giá</h3>
+        <button class="btn btn-primary" id="add-coupon-btn">+ Thêm mã</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="admin-table">
+          <thead>
+            <tr><th>Mã</th><th>Giảm</th><th>Điều kiện</th><th>Đã dùng</th><th>Hạn</th><th>Nguồn</th><th>Trạng thái</th><th></th></tr>
+          </thead>
+          <tbody id="coupon-rows"></tbody>
+        </table>
+      </div>
+
+      <hr style="margin:28px 0; border:none; border-top:2px dashed var(--blush)" />
+
+      <h3 style="margin-bottom:6px">🎡 Vòng quay may mắn</h3>
+      <p style="color:var(--ink-soft); font-size:0.93rem; margin-bottom:20px">
+        Hiện lên cho khách sau vài giây ở trang web. Quay trúng thì hệ thống tự sinh một
+        <b>mã giảm giá dùng 1 lần, hết hạn sau 7 ngày</b> và gắn vào ô "Mã giảm giá" ở trên.
+        Ô nào để <b>tỉ lệ trúng = 0</b> thì coi như không bao giờ ra ô đó.
+      </p>
+
+      <form class="admin-form" id="wheel-form">
+        <label class="span2" style="display:flex; align-items:center; gap:10px; background:var(--sage-soft); padding:12px 16px; border-radius:14px">
+          <input type="checkbox" name="enabled" style="width:auto; margin:0" />
+          <span>Hiện vòng quay trên web <small style="font-weight:600; color:var(--ink-soft)">(bỏ tick để tạm tắt)</small></span>
+        </label>
+
+        <label>Hiện sau (giây)<input name="delaySeconds" type="number" min="0" max="120" /></label>
+        <label>Số lượt quay / ngày (mỗi trình duyệt)<input name="spinsPerDay" type="number" min="1" max="20" /></label>
+
+        <label class="span2">Tiêu đề<input name="title" maxlength="80" placeholder="Quay là trúng 🎡" /></label>
+        <label class="span2">Mô tả ngắn<input name="subtitle" maxlength="160" placeholder="Quay một lần mỗi ngày, biết đâu trúng mã giảm giá!" /></label>
+
+        <div class="span2">
+          <b style="font-size:0.92rem">Các ô trên vòng quay <small style="font-weight:600; color:var(--ink-soft)">(tối đa 12 ô)</small></b>
+          <div id="wheel-slots" style="margin-top:10px"></div>
+          <button type="button" class="btn-sm btn-edit" id="add-slot-btn" style="margin-top:8px">+ Thêm ô</button>
+        </div>
+
+        <button type="submit" class="btn btn-primary span2">Lưu vòng quay</button>
+      </form>
     </div>
 
     <!-- Tab các phần trên trang chủ -->
@@ -669,6 +716,41 @@
     </div>
   </div>
 
+  <!-- ====== Modal thêm/sửa mã giảm giá ====== -->
+  <div class="modal-overlay" id="coupon-modal">
+    <div class="modal" style="width:min(480px,100%)">
+      <div class="modal-head">
+        <h3 id="coupon-modal-title">Thêm mã giảm giá</h3>
+        <button class="cart-close modal-close-btn" data-modal="coupon-modal" aria-label="Đóng">✕</button>
+      </div>
+      <form class="admin-form" id="coupon-form">
+        <label class="span2">Mã *
+          <input name="code" required maxlength="20" placeholder="VD: SALE10" style="text-transform:uppercase" />
+          <small class="field-hint">Chỉ chữ IN HOA và số, 3-20 ký tự</small>
+        </label>
+        <label>Loại giảm
+          <select name="type">
+            <option value="percent">Theo % đơn hàng</option>
+            <option value="fixed">Số tiền cố định</option>
+          </select>
+        </label>
+        <label>Giá trị *<input name="value" type="number" min="1" required placeholder="VD: 10 (%) hoặc 20000 (đ)" /></label>
+        <label>Giảm tối đa (đ) <small style="font-weight:600; color:var(--ink-soft)">(chỉ áp dụng cho %)</small>
+          <input name="maxDiscount" type="number" min="0" placeholder="Bỏ trống = không giới hạn" />
+        </label>
+        <label>Đơn tối thiểu (đ)<input name="minOrder" type="number" min="0" placeholder="Bỏ trống = không yêu cầu" /></label>
+        <label>Hạn dùng<input name="expiresAt" type="date" /></label>
+        <label>Giới hạn lượt dùng<input name="usageLimit" type="number" min="1" placeholder="Bỏ trống = không giới hạn" /></label>
+        <label class="span2" style="display:flex; align-items:center; gap:10px; background:var(--sage-soft); padding:12px 16px; border-radius:14px">
+          <input type="checkbox" name="active" style="width:auto; margin:0" checked />
+          <span>Đang hoạt động</span>
+        </label>
+        <label class="span2">Ghi chú nội bộ<input name="note" maxlength="200" placeholder="Chỉ bạn thấy — VD: Sale 8/3" /></label>
+        <button type="submit" class="btn btn-primary span2">Lưu mã</button>
+      </form>
+    </div>
+  </div>
+
   <!-- ====== Modal thêm/sửa sản phẩm ====== -->
   <div class="modal-overlay" id="product-modal">
     <div class="modal" style="width:min(560px,100%)">
@@ -980,6 +1062,7 @@
           <label style="display:flex; align-items:center; gap:8px; margin:6px 0"><input type="checkbox" name="perm" value="khach-hang" style="width:auto; margin:0" /> 🧡 Khách hàng — xem danh sách khách đăng ký</label>
           <label style="display:flex; align-items:center; gap:8px; margin:6px 0"><input type="checkbox" name="perm" value="danh-gia" style="width:auto; margin:0" /> ⭐ Đánh giá — duyệt / ẩn / xoá đánh giá của khách</label>
           <label style="display:flex; align-items:center; gap:8px; margin:6px 0"><input type="checkbox" name="perm" value="cai-dat" style="width:auto; margin:0" /> ⚙️ Cài đặt — mã pixel &amp; chèn mã <b style="color:var(--accent-dark)">(quyền mạnh)</b></label>
+          <label style="display:flex; align-items:center; gap:8px; margin:6px 0"><input type="checkbox" name="perm" value="khuyen-mai" style="width:auto; margin:0" /> 🎁 Khuyến mãi — mã giảm giá &amp; vòng quay may mắn</label>
         </fieldset>
         <button type="submit" class="btn btn-primary span2">Lưu tài khoản</button>
       </form>
@@ -1017,6 +1100,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=41"></script>
+  <script src="js/admin.js?v=43"></script>
 </body>
 </html>

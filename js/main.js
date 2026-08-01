@@ -1,6 +1,7 @@
 /* WIHA HOME — render sản phẩm từ API + giỏ hàng + đặt hàng + menu mobile */
 
 const CART_KEY = "bm_cart";
+const PHONE_KEY = "bm_phone";
 
 function readCart() {
   try {
@@ -666,12 +667,15 @@ const cartShipEl = document.getElementById("cart-ship");
 const cartGrandEl = document.getElementById("cart-grand");
 const freeshipHintEl = document.getElementById("freeship-hint");
 const cartCountEl = document.getElementById("cart-count");
+const cartDiscountLineEl = document.getElementById("cart-discount-line");
+const cartDiscountEl = document.getElementById("cart-discount");
+const couponBoxEl = document.getElementById("coupon-box");
 
 function cartTotal() {
   return readCart().reduce((s, it) => s + it.price * it.qty, 0);
 }
 
-/** Cập nhật 3 dòng tiền + lời nhắc mua thêm để được freeship. */
+/** Cập nhật các dòng tiền + lời nhắc mua thêm để được freeship. */
 function renderMoneyLines(subtotal, empty) {
   cartTotalEl.textContent = formatVnd(subtotal);
 
@@ -679,17 +683,23 @@ function renderMoneyLines(subtotal, empty) {
     if (cartShipEl) cartShipEl.textContent = "—";
     if (cartGrandEl) cartGrandEl.textContent = "0đ";
     if (freeshipHintEl) freeshipHintEl.classList.add("hidden");
+    if (couponBoxEl) couponBoxEl.classList.add("hidden");
+    if (cartDiscountLineEl) cartDiscountLineEl.classList.add("hidden");
     return;
   }
+  if (couponBoxEl) couponBoxEl.classList.remove("hidden");
 
   const ship = shipFeeFor(subtotal);
+  const discount = Math.min((couponInfo && couponInfo.discount) || 0, subtotal);
 
   if (cartShipEl) {
     cartShipEl.innerHTML = ship === 0
       ? '<span class="free-ship">Miễn phí 🎉</span>'
       : formatVnd(ship);
   }
-  if (cartGrandEl) cartGrandEl.textContent = formatVnd(subtotal + ship);
+  if (cartDiscountLineEl) cartDiscountLineEl.classList.toggle("hidden", !discount);
+  if (cartDiscountEl) cartDiscountEl.textContent = "−" + formatVnd(discount);
+  if (cartGrandEl) cartGrandEl.textContent = formatVnd(Math.max(0, subtotal - discount) + ship);
 
   // Chưa được miễn phí thì ghi rõ mốc miễn phí là bao nhiêu
   if (freeshipHintEl) {
@@ -736,7 +746,127 @@ function renderCart() {
     .join("");
 
   renderMoneyLines(cartTotal(), false);
+  syncCoupon();
 }
+
+/* ---------- Mã giảm giá ---------- */
+const COUPON_KEY = "bm_coupon";
+let couponInfo = null; // {ok, code, type, value, discount} — kết quả xác thực gần nhất từ server
+let couponSyncSeq = 0;
+
+function readCouponCode() {
+  return localStorage.getItem(COUPON_KEY) || "";
+}
+
+function saveCouponCode(code) {
+  if (code) localStorage.setItem(COUPON_KEY, code);
+  else localStorage.removeItem(COUPON_KEY);
+}
+
+function couponMsg(text, isError) {
+  const el = document.getElementById("coupon-msg");
+  if (!el) return;
+  el.textContent = text || "";
+  el.classList.toggle("hidden", !text);
+  el.classList.toggle("err", !!isError);
+}
+
+function renderCouponUI() {
+  const row = document.getElementById("coupon-row");
+  const applied = document.getElementById("coupon-applied");
+  const codeEl = document.getElementById("coupon-applied-code");
+  if (!row || !applied) return;
+  if (couponInfo && couponInfo.ok) {
+    row.classList.add("hidden");
+    applied.classList.remove("hidden");
+    if (codeEl) codeEl.textContent = couponInfo.code;
+  } else {
+    row.classList.remove("hidden");
+    applied.classList.add("hidden");
+  }
+}
+
+/** Xác thực lại mã đang lưu mỗi khi giỏ hàng đổi (subtotal thay đổi có thể
+    làm mã không còn đủ điều kiện, hoặc mã đã hết hạn/hết lượt lúc nào đó).
+    Chạy nền, không chặn renderCart(). */
+async function syncCoupon() {
+  const code = readCouponCode();
+  if (!code) {
+    couponInfo = null;
+    renderCouponUI();
+    return;
+  }
+  const seq = ++couponSyncSeq;
+  try {
+    const res = await fetch("/api/coupons/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, subtotal: cartTotal() }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (seq !== couponSyncSeq) return; // giỏ hàng đã đổi tiếp trong lúc chờ, bỏ kết quả cũ
+    if (!res.ok) throw new Error(data.detail || "Mã không hợp lệ");
+    couponInfo = data;
+  } catch {
+    if (seq !== couponSyncSeq) return;
+    couponInfo = null;
+    saveCouponCode("");
+  }
+  renderCouponUI();
+  if (readCart().length) renderMoneyLines(cartTotal(), false);
+}
+
+async function applyCouponCode(rawCode) {
+  const code = String(rawCode || "").trim().toUpperCase();
+  if (!code) return;
+  const btn = document.getElementById("coupon-apply-btn");
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Đang kiểm tra…";
+  }
+  try {
+    const res = await fetch("/api/coupons/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, subtotal: cartTotal() }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || "Mã không hợp lệ");
+    couponInfo = data;
+    saveCouponCode(data.code);
+    couponMsg(`Áp dụng thành công, giảm ${formatVnd(data.discount)} 🎉`, false);
+    renderCouponUI();
+    renderMoneyLines(cartTotal(), false);
+    const input = document.getElementById("coupon-input");
+    if (input) input.value = "";
+  } catch (err) {
+    couponMsg(err.message || "Mã không hợp lệ", true);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Áp dụng";
+    }
+  }
+}
+
+function removeCoupon() {
+  couponInfo = null;
+  saveCouponCode("");
+  couponMsg("", false);
+  renderCouponUI();
+  renderMoneyLines(cartTotal(), false);
+}
+
+document.getElementById("coupon-apply-btn")?.addEventListener("click", () => {
+  applyCouponCode(document.getElementById("coupon-input").value);
+});
+document.getElementById("coupon-input")?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    applyCouponCode(e.target.value);
+  }
+});
+document.getElementById("coupon-remove-btn")?.addEventListener("click", removeCoupon);
 
 function addToCart(item, qty = 1) {
   const cart = readCart();
@@ -835,6 +965,7 @@ function buildCheckoutModal() {
           <div class="cart-line"><span>Tạm tính</span><span id="modal-sub"></span></div>
           <div class="cart-line"><span>Phí giao hàng</span><span id="modal-ship"></span></div>
           <div class="freeship-hint hidden" id="modal-ship-note"></div>
+          <div class="cart-line discount-line hidden" id="modal-discount-line"><span>Giảm giá<span class="coupon-code-tag" id="modal-coupon-code"></span></span><span id="modal-discount"></span></div>
           <div class="cart-total" style="margin:6px 0 0"><span>Tổng cộng</span><span id="modal-total"></span></div>
         </div>
         <button type="submit" class="btn btn-primary" style="width:100%">Xác nhận đặt hàng</button>
@@ -853,6 +984,7 @@ function buildCheckoutModal() {
     const form = e.target;
     const data = Object.fromEntries(new FormData(form));
     const items = readCart().map((it) => ({ id: it.id, qty: it.qty }));
+    const couponCode = couponInfo && couponInfo.ok ? couponInfo.code : "";
 
     const submitBtn = form.querySelector('button[type="submit"]');
     submitBtn.disabled = true;
@@ -862,11 +994,14 @@ function buildCheckoutModal() {
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...data, items }),
+        body: JSON.stringify({ ...data, items, couponCode }),
       });
       if (!res.ok) throw new Error();
       const result = await res.json();
+      if (data.phone) localStorage.setItem(PHONE_KEY, data.phone);
       localStorage.removeItem(CART_KEY);
+      saveCouponCode("");
+      couponInfo = null;
       renderCart();
       closeCart();
       wrap.classList.remove("open");
@@ -892,13 +1027,18 @@ document.getElementById("checkout-btn").addEventListener("click", () => {
   }
   const sub = cartTotal();
   const ship = shipFeeFor(sub);
+  const discount = Math.min((couponInfo && couponInfo.discount) || 0, sub);
   document.getElementById("modal-sub").textContent = formatVnd(sub);
   document.getElementById("modal-ship").innerHTML =
     ship === 0 ? '<span class="free-ship">Miễn phí 🎉</span>' : formatVnd(ship);
   const noteEl = document.getElementById("modal-ship-note");
   noteEl.innerHTML = freeshipNote(ship);
   noteEl.classList.toggle("hidden", !freeshipNote(ship));
-  document.getElementById("modal-total").textContent = formatVnd(sub + ship);
+  const discLine = document.getElementById("modal-discount-line");
+  discLine.classList.toggle("hidden", !discount);
+  document.getElementById("modal-discount").textContent = "−" + formatVnd(discount);
+  document.getElementById("modal-coupon-code").textContent = discount ? `(${couponInfo.code})` : "";
+  document.getElementById("modal-total").textContent = formatVnd(Math.max(0, sub - discount) + ship);
   checkoutModal.classList.add("open");
 });
 
@@ -1190,12 +1330,303 @@ if (headerSearch) {
   });
 }
 
+/* ---------- Tra cứu mã đã lưu theo số điện thoại ---------- */
+function buildLookupModal() {
+  const wrap = document.createElement("div");
+  wrap.className = "modal-overlay";
+  wrap.id = "lookup-modal";
+  wrap.innerHTML = `
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Tra cứu mã đã lưu 🔍</h3>
+        <button class="cart-close" id="lookup-close" aria-label="Đóng">✕</button>
+      </div>
+      <form id="lookup-form">
+        <label>Số điện thoại đã dùng để lưu mã
+          <input type="tel" name="phone" required placeholder="09xx xxx xxx" pattern="[0-9 +().-]{8,15}" />
+        </label>
+        <button type="submit" class="btn btn-primary" style="width:100%">Tra cứu</button>
+      </form>
+      <div class="lookup-results" id="lookup-results"></div>
+    </div>`;
+  document.body.appendChild(wrap);
+
+  wrap.addEventListener("click", (e) => {
+    if (e.target === wrap) wrap.classList.remove("open");
+  });
+  wrap.querySelector("#lookup-close").addEventListener("click", () => wrap.classList.remove("open"));
+
+  wrap.querySelector("#lookup-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const phone = new FormData(e.target).get("phone");
+    const resultsEl = wrap.querySelector("#lookup-results");
+    resultsEl.innerHTML = '<div class="lookup-empty">Đang tra…</div>';
+    try {
+      const list = await (await fetch(`/api/coupons/lookup?phone=${encodeURIComponent(phone)}`)).json();
+      if (!Array.isArray(list) || !list.length) {
+        resultsEl.innerHTML = '<div class="lookup-empty">Chưa có mã nào lưu theo số này.</div>';
+        return;
+      }
+      localStorage.setItem(PHONE_KEY, phone);
+      resultsEl.innerHTML = list
+        .map((c) => {
+          const gia = c.type === "percent" ? `${c.value}%` : formatVnd(c.value);
+          return `
+          <div class="lookup-item">
+            <div><b>${esc(c.code)}</b><br><small>Giảm ${gia}${c.expiresAt ? ` — hạn ${esc(c.expiresAt)}` : ""}</small></div>
+            <button type="button" class="lookup-use-btn" data-code="${esc(c.code)}">Dùng mã</button>
+          </div>`;
+        })
+        .join("");
+    } catch {
+      resultsEl.innerHTML = '<div class="lookup-empty">Tra cứu chưa được, thử lại sau nhé.</div>';
+    }
+  });
+
+  wrap.querySelector("#lookup-results").addEventListener("click", async (e) => {
+    const btn = e.target.closest(".lookup-use-btn");
+    if (!btn) return;
+    saveCouponCode(btn.dataset.code);
+    wrap.classList.remove("open");
+    await syncCoupon();
+    openCart();
+    if (couponInfo && couponInfo.ok) couponMsg(`Đã áp dụng mã ${couponInfo.code} 🎉`, false);
+  });
+
+  return wrap;
+}
+
+const lookupModal = buildLookupModal();
+document.getElementById("coupon-lookup-btn")?.addEventListener("click", () => {
+  const phoneInput = lookupModal.querySelector('input[name="phone"]');
+  if (phoneInput) phoneInput.value = localStorage.getItem(PHONE_KEY) || "";
+  lookupModal.querySelector("#lookup-results").innerHTML = "";
+  lookupModal.classList.add("open");
+});
+
+/* ---------- Vòng quay may mắn ---------- */
+const WHEEL_DEVICE_KEY = "bm_wheel_device";
+const WHEEL_LAST_AUTO_KEY = "bm_wheel_last_auto";
+
+/** Định danh trình duyệt ngẫu nhiên, không phải tài khoản thật — chỉ đủ để
+    server chặn quay spam trong ngày (xem chú thích trong server.py). */
+function wheelDevice() {
+  let t = localStorage.getItem(WHEEL_DEVICE_KEY);
+  if (t && /^[A-Za-z0-9_-]{16,64}$/.test(t)) return t;
+  t = (
+    window.crypto?.randomUUID?.() ||
+    Array.from({ length: 4 }, () => Math.random().toString(36).slice(2)).join("-")
+  ).slice(0, 64);
+  localStorage.setItem(WHEEL_DEVICE_KEY, t);
+  return t;
+}
+
+function ngayHomNay() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+async function loadWheel() {
+  let cfg;
+  try {
+    cfg = await (await fetch("/api/wheel")).json();
+  } catch {
+    return; // Không lấy được thì thôi, web vẫn chạy bình thường
+  }
+  if (!cfg?.enabled || !Array.isArray(cfg.slots) || cfg.slots.length < 2) return;
+
+  const step = 360 / cfg.slots.length;
+  const stops = cfg.slots.map((s, i) => `${s.color} ${i * step}deg ${(i + 1) * step}deg`).join(", ");
+  const labelsHtml = cfg.slots
+    .map((s, i) => {
+      const angle = i * step + step / 2;
+      return `<span class="wheel-slot-label" data-angle="${angle}">${esc(s.label)}</span>`;
+    })
+    .join("");
+
+  const overlay = document.createElement("div");
+  overlay.className = "modal-overlay wheel-overlay";
+  overlay.id = "wheel-overlay";
+  overlay.innerHTML = `
+    <div class="modal wheel-modal">
+      <div class="modal-head">
+        <h3>${esc(cfg.title || "Quay là trúng 🎡")}</h3>
+        <button class="cart-close" id="wheel-close" aria-label="Đóng">✕</button>
+      </div>
+      ${cfg.subtitle ? `<p class="wheel-subtitle">${esc(cfg.subtitle)}</p>` : ""}
+      <div class="wheel-stage">
+        <div class="wheel-pointer">▼</div>
+        <div class="wheel-circle" id="wheel-circle" style="background:${stops ? `conic-gradient(${stops})` : "var(--sage-soft)"}">
+          ${labelsHtml}
+          <div class="wheel-hub"></div>
+        </div>
+      </div>
+      <button class="btn btn-primary wheel-spin-btn" id="wheel-spin-btn" type="button">QUAY NGAY 🎉</button>
+      <div class="wheel-result hidden" id="wheel-result">
+        <div class="wheel-result-text" id="wheel-result-text"></div>
+        <div class="wheel-result-actions hidden" id="wheel-result-actions">
+          <button class="btn btn-primary" id="wheel-use-now" type="button">Dùng mã này ngay</button>
+          <form id="wheel-save-form" class="wheel-save-form">
+            <input type="tel" id="wheel-save-phone" placeholder="SĐT để lưu mã, dùng sau" pattern="[0-9 +().-]{8,15}" required />
+            <button type="submit">Lưu số</button>
+          </form>
+          <div class="wheel-save-msg hidden" id="wheel-save-msg"></div>
+        </div>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+
+  const circle = overlay.querySelector("#wheel-circle");
+
+  function layoutWheelLabels() {
+    const r = circle.clientWidth / 2 - 26;
+    overlay.querySelectorAll(".wheel-slot-label").forEach((el) => {
+      const angle = Number(el.dataset.angle) || 0;
+      el.style.transform = `translate(-50%, -50%) rotate(${angle}deg) translateY(${-r}px) rotate(${-angle}deg)`;
+    });
+  }
+  layoutWheelLabels();
+  window.addEventListener("resize", layoutWheelLabels);
+
+  const fab = document.createElement("button");
+  fab.className = "wheel-fab";
+  fab.type = "button";
+  fab.setAttribute("aria-label", "Quay số trúng thưởng");
+  fab.textContent = "🎁";
+  document.body.appendChild(fab);
+
+  function openWheel() {
+    overlay.classList.add("open");
+  }
+  function closeWheel() {
+    overlay.classList.remove("open");
+  }
+
+  fab.addEventListener("click", openWheel);
+  overlay.addEventListener("click", (e) => {
+    if (e.target === overlay) closeWheel();
+  });
+  overlay.querySelector("#wheel-close").addEventListener("click", closeWheel);
+
+  const savedPhone = localStorage.getItem(PHONE_KEY);
+  if (savedPhone) overlay.querySelector("#wheel-save-phone").value = savedPhone;
+
+  const spinBtn = overlay.querySelector("#wheel-spin-btn");
+  const resultBox = overlay.querySelector("#wheel-result");
+  const resultText = overlay.querySelector("#wheel-result-text");
+  const resultActions = overlay.querySelector("#wheel-result-actions");
+  let spinning = false;
+  let wonPrize = false; // Đã trúng mã trong lần mở popup này thì khoá nút quay lại,
+  // tránh bấm "Quay tiếp" lỡ tay làm mất luôn mã vừa hiện trên màn hình
+
+  spinBtn.addEventListener("click", async () => {
+    if (spinning || wonPrize) return;
+    spinning = true;
+    spinBtn.disabled = true;
+    spinBtn.textContent = "Đang quay…";
+    resultBox.classList.add("hidden");
+    resultActions.classList.add("hidden");
+
+    let outOfTurns = false;
+    try {
+      const res = await fetch("/api/wheel/spin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ device: wheelDevice() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        outOfTurns = /hết lượt/.test(data.detail || "");
+        throw new Error(data.detail || "Chưa quay được, thử lại sau nhé");
+      }
+
+      const idx = cfg.slots.findIndex((s) => s.id === data.slotId);
+      const centerAngle = idx >= 0 ? idx * step + step / 2 : 0;
+      const jitter = (Math.random() - 0.5) * step * 0.6;
+      const target = 360 * 6 - centerAngle + jitter;
+      circle.style.transition = "none";
+      circle.style.transform = "rotate(0deg)";
+      // Ép trình duyệt vẽ lại khung ở góc 0 trước khi bắt animation, không thì bị nhảy cóc
+      void circle.offsetHeight;
+      circle.style.transition = "transform 4.2s cubic-bezier(0.15,0.6,0.1,1)";
+      circle.style.transform = `rotate(${target}deg)`;
+
+      await new Promise((r) => setTimeout(r, 4300));
+
+      resultBox.classList.remove("hidden");
+      if (data.prize) {
+        const gia = data.prize.type === "percent" ? `${data.prize.value}%` : formatVnd(data.prize.value);
+        resultText.innerHTML = `🎉 Chúc mừng! Mẹ trúng <b>${esc(data.label)}</b><br>Mã: <span class="wheel-code">${esc(data.prize.code)}</span> — giảm ${gia}<br><small>Hạn dùng: ${esc(data.prize.expiresAt)}</small>`;
+        resultActions.classList.remove("hidden");
+        resultActions.dataset.code = data.prize.code;
+        wonPrize = true;
+      } else {
+        resultText.innerHTML = esc(data.label || "Chúc mẹ may mắn lần sau 💛");
+        delete resultActions.dataset.code;
+      }
+    } catch (err) {
+      resultBox.classList.remove("hidden");
+      resultText.textContent = err.message || "Chưa quay được, thử lại sau nhé";
+    } finally {
+      spinning = false;
+      spinBtn.disabled = wonPrize || outOfTurns;
+      spinBtn.textContent = wonPrize ? "Đã nhận quà 🎁" : outOfTurns ? "Hẹn mai quay tiếp nhé" : "Quay tiếp";
+    }
+  });
+
+  overlay.querySelector("#wheel-use-now").addEventListener("click", async () => {
+    const code = resultActions.dataset.code;
+    if (!code) return;
+    saveCouponCode(code);
+    closeWheel();
+    await syncCoupon();
+    openCart();
+    if (couponInfo && couponInfo.ok) couponMsg(`Đã áp dụng mã ${couponInfo.code} 🎉`, false);
+  });
+
+  overlay.querySelector("#wheel-save-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const code = resultActions.dataset.code;
+    const phone = overlay.querySelector("#wheel-save-phone").value;
+    const msgEl = overlay.querySelector("#wheel-save-msg");
+    if (!code) return;
+    try {
+      const res = await fetch(`/api/coupons/${encodeURIComponent(code)}/save-phone`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "Lưu chưa được, thử lại nhé");
+      localStorage.setItem(PHONE_KEY, phone);
+      msgEl.textContent = "Đã lưu! Lần sau dùng số này để tra cứu lại nhé 💛";
+      msgEl.classList.remove("hidden", "err");
+    } catch (err) {
+      msgEl.textContent = err.message || "Lưu chưa được, thử lại nhé";
+      msgEl.classList.remove("hidden");
+      msgEl.classList.add("err");
+    }
+  });
+
+  // Tự bật popup sau khoảng thời gian cấu hình, mỗi ngày tự bật tối đa 1 lần
+  // (bấm nút 🎁 mở tay thì không giới hạn số lần)
+  if (localStorage.getItem(WHEEL_LAST_AUTO_KEY) !== ngayHomNay()) {
+    setTimeout(() => {
+      if (!overlay.classList.contains("open")) {
+        localStorage.setItem(WHEEL_LAST_AUTO_KEY, ngayHomNay());
+        openWheel();
+      }
+    }, Math.max(0, (cfg.delaySeconds || 10) * 1000));
+  }
+}
+
 /* ---------- Khởi tạo ---------- */
 renderCart();
 loadSlides();
 loadLogo();
 loadFooter();
 loadContactWidget();
+loadWheel();
 
 (async () => {
   // Phí ship phải có trước để nhãn {freeship} trong ô cam kết hiện đúng số,

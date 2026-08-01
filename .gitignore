@@ -15,6 +15,9 @@ data/branding.json
 data/contact.json
 data/footer.json
 data/homepage.json
+data/coupons.json
+data/wheel.json
+data/wheel_spins.json
 
 # Chứa khoá API và token mạng xã hội — TUYỆT ĐỐI không đưa lên git
 data/ai.json

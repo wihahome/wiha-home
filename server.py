@@ -24,6 +24,7 @@ import base64
 import hashlib
 import hmac
 import json
+import random
 import re
 import secrets
 import unicodedata
@@ -41,7 +42,7 @@ import storage
 ROOT = Path(__file__).parent
 
 ALL_PERMS = [
-    "quan-tri", "san-pham", "don-hang", "blog", "khach-hang", "danh-gia", "cai-dat",
+    "quan-tri", "san-pham", "don-hang", "blog", "khach-hang", "danh-gia", "cai-dat", "khuyen-mai",
 ]
 SESSION_DAYS = 7
 
@@ -274,6 +275,19 @@ def migrate():
         if changed:
             storage.write("users", users)
         meta["v_danh_gia"] = 1
+        storage.write("meta", meta)
+
+    # Thêm quyền quản lý mã giảm giá / vòng quay cho tài khoản quản trị
+    if meta.get("v_khuyen_mai") != 1:
+        users = storage.read("users", [])
+        changed = False
+        for u in users:
+            if "quan-tri" in u["perms"] and "khuyen-mai" not in u["perms"]:
+                u["perms"].append("khuyen-mai")
+                changed = True
+        if changed:
+            storage.write("users", users)
+        meta["v_khuyen_mai"] = 1
         storage.write("meta", meta)
 
 
@@ -909,6 +923,377 @@ def update_shipping(body: dict = Body(...), x_auth_token: str | None = Header(No
     return cfg
 
 
+# ---------------- Mã giảm giá (xem/áp dụng: công khai, quản lý: khuyen-mai) ----------------
+
+CODE_RE = re.compile(r"^[A-Z0-9]{3,20}$")
+
+
+def gen_coupon_code() -> str:
+    """Sinh mã ngẫu nhiên không trùng — dùng cho quà vòng quay, khách khỏi tự nghĩ mã."""
+    coupons = storage.read("coupons", [])
+    used = {c["code"] for c in coupons}
+    bang_chu = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # bỏ ký tự dễ lẫn: I/1, O/0
+    while True:
+        code = "".join(secrets.choice(bang_chu) for _ in range(6))
+        if code not in used:
+            return code
+
+
+def clean_coupon_body(body: dict, existing: dict | None = None) -> dict:
+    """Chuẩn hoá + kiểm tra dữ liệu một mã giảm giá. `existing` có giá trị khi
+    đang sửa — giữ nguyên usedCount, code, source thay vì cho ghi đè."""
+    kind = str(body.get("type") or "percent").strip()
+    if kind not in ("percent", "fixed"):
+        raise HTTPException(400, "Loại giảm giá chỉ chọn được theo % hoặc số tiền")
+
+    try:
+        value = int(body.get("value") or 0)
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Giá trị giảm phải là số")
+    if value <= 0:
+        raise HTTPException(400, "Giá trị giảm phải lớn hơn 0")
+    if kind == "percent" and value > 100:
+        raise HTTPException(400, "Giảm theo % không quá 100")
+
+    def so_khong_am(key, mac_dinh=None):
+        raw = body.get(key)
+        if raw in (None, ""):
+            return mac_dinh
+        try:
+            n = int(raw)
+        except (TypeError, ValueError):
+            raise HTTPException(400, f"Ô '{key}' phải là số")
+        if n < 0:
+            raise HTTPException(400, f"Ô '{key}' không được âm")
+        return n
+
+    expires = str(body.get("expiresAt") or "").strip()[:10]
+    if expires and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", expires):
+        raise HTTPException(400, "Ngày hết hạn phải theo dạng YYYY-MM-DD")
+
+    return {
+        **(existing or {}),
+        "type": kind,
+        "value": value,
+        "maxDiscount": so_khong_am("maxDiscount"),
+        "minOrder": so_khong_am("minOrder", 0),
+        "active": bool(body.get("active", True)),
+        "expiresAt": expires,
+        "usageLimit": so_khong_am("usageLimit"),
+        "usedCount": (existing or {}).get("usedCount", 0),
+        "note": str(body.get("note") or "").strip()[:200],
+    }
+
+
+def tinh_giam_gia(coupon: dict, subtotal: int) -> int:
+    """Số tiền được giảm cho một mã, đã kẹp trong khoảng hợp lệ."""
+    if coupon["type"] == "percent":
+        giam = subtotal * coupon["value"] // 100
+        if coupon.get("maxDiscount"):
+            giam = min(giam, coupon["maxDiscount"])
+    else:
+        giam = coupon["value"]
+    return max(0, min(giam, subtotal))
+
+
+def kiem_tra_coupon(code: str, subtotal: int) -> dict:
+    """Mã có dùng được cho đơn hàng này không. Ném lỗi kèm lý do cụ thể nếu
+    không — validate ở giỏ hàng lẫn lúc đặt hàng đều gọi chung chỗ này để
+    khỏi lệch logic."""
+    code = code.strip().upper()
+    coupon = next((c for c in storage.read("coupons", []) if c["code"] == code), None)
+    if not coupon:
+        raise HTTPException(404, "Mã giảm giá không tồn tại")
+    if not coupon.get("active", True):
+        raise HTTPException(400, "Mã này đang tạm ngưng")
+    if coupon.get("expiresAt") and coupon["expiresAt"] < datetime.now().strftime("%Y-%m-%d"):
+        raise HTTPException(400, "Mã đã hết hạn")
+    if coupon.get("usageLimit") is not None and coupon["usedCount"] >= coupon["usageLimit"]:
+        raise HTTPException(400, "Mã đã hết lượt dùng")
+    if subtotal < coupon.get("minOrder", 0):
+        raise HTTPException(400, f"Đơn cần từ {coupon['minOrder']:,}đ mới dùng được mã này".replace(",", "."))
+    return coupon
+
+
+@app.get("/api/coupons")
+def list_coupons(x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "khuyen-mai")
+    return list(reversed(storage.read("coupons", [])))
+
+
+@app.post("/api/coupons")
+def create_coupon(body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "khuyen-mai")
+    coupons = storage.read("coupons", [])
+
+    code = str(body.get("code") or "").strip().upper()
+    if not code:
+        raise HTTPException(400, "Cần nhập mã")
+    if not CODE_RE.fullmatch(code):
+        raise HTTPException(400, "Mã chỉ gồm chữ IN HOA và số, 3-20 ký tự")
+    if any(c["code"] == code for c in coupons):
+        raise HTTPException(400, f'Mã "{code}" đã tồn tại rồi')
+
+    coupon = {
+        "code": code,
+        "source": "manual",
+        "createdAt": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        **clean_coupon_body(body),
+    }
+    coupons.append(coupon)
+    storage.write("coupons", coupons)
+    return coupon
+
+
+@app.put("/api/coupons/{code}")
+def update_coupon(code: str, body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "khuyen-mai")
+    coupons = storage.read("coupons", [])
+    for i, c in enumerate(coupons):
+        if c["code"] == code.strip().upper():
+            coupons[i] = {**c, **clean_coupon_body(body, c)}
+            storage.write("coupons", coupons)
+            return coupons[i]
+    raise HTTPException(404, "Không tìm thấy mã")
+
+
+@app.delete("/api/coupons/{code}")
+def delete_coupon(code: str, x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "khuyen-mai")
+    coupons = storage.read("coupons", [])
+    con_lai = [c for c in coupons if c["code"] != code.strip().upper()]
+    if len(con_lai) == len(coupons):
+        raise HTTPException(404, "Không tìm thấy mã")
+    storage.write("coupons", con_lai)
+    return {"ok": True}
+
+
+@app.post("/api/coupons/validate")
+def validate_coupon(body: dict = Body(...)):
+    """Công khai — khách gõ mã vào giỏ hàng để xem trước số tiền được giảm.
+    Số tiền cuối cùng vẫn được server tính lại một lần nữa lúc đặt hàng thật,
+    kết quả ở đây chỉ để hiển thị cho khách xem trước."""
+    code = str(body.get("code") or "")
+    try:
+        subtotal = int(body.get("subtotal") or 0)
+    except (TypeError, ValueError):
+        subtotal = 0
+    coupon = kiem_tra_coupon(code, subtotal)
+    return {
+        "ok": True,
+        "code": coupon["code"],
+        "type": coupon["type"],
+        "value": coupon["value"],
+        "discount": tinh_giam_gia(coupon, subtotal),
+    }
+
+
+# ---------------- Vòng quay may mắn (xem/quay: công khai, cấu hình: khuyen-mai) ----------------
+
+MAX_WHEEL_SLOTS = 12
+WHEEL_SPIN_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
+
+WHEEL_DEFAULT = {
+    "enabled": False,
+    "title": "Quay là trúng 🎡",
+    "subtitle": "Quay một lần mỗi ngày, biết đâu trúng mã giảm giá!",
+    "delaySeconds": 10,
+    "spinsPerDay": 1,
+    "slots": [],
+}
+
+
+def wheel_config() -> dict:
+    return {**WHEEL_DEFAULT, **(storage.read("wheel", {}) or {})}
+
+
+def clean_wheel_slot(s: dict) -> dict | None:
+    label = str(s.get("label") or "").strip()[:40]
+    if not label:
+        return None
+    try:
+        weight = max(0, int(s.get("weight") or 0))
+    except (TypeError, ValueError):
+        weight = 0
+    kind = str(s.get("type") or "none").strip()
+    if kind not in ("percent", "fixed", "none"):
+        kind = "none"
+    value = 0
+    if kind != "none":
+        try:
+            value = max(0, int(s.get("value") or 0))
+        except (TypeError, ValueError):
+            value = 0
+        if kind == "percent":
+            value = min(100, value)
+        if value <= 0:
+            kind, value = "none", 0  # Giải "0đ / 0%" thì coi như ô trật, khỏi sinh mã rác
+    color = str(s.get("color") or "#f0d9c8").strip()
+    if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+        color = "#f0d9c8"
+    sid = str(s.get("id") or "").strip()
+    if not re.fullmatch(r"[a-f0-9]{1,16}", sid):
+        sid = secrets.token_hex(4)
+    return {"id": sid, "label": label, "type": kind, "value": value, "weight": weight, "color": color}
+
+
+@app.get("/api/wheel")
+def get_wheel():
+    """Công khai — KHÔNG trả trọng số (weight) ra ngoài, chỉ đủ để vẽ vòng quay.
+    Kết quả quay luôn do server quyết định ở /api/wheel/spin, tỉ lệ thật giữ
+    kín thì khách mới không dò được ô nào dễ trúng."""
+    cfg = wheel_config()
+    return {
+        "enabled": cfg["enabled"] and any(s["weight"] > 0 for s in cfg["slots"]),
+        "title": cfg["title"],
+        "subtitle": cfg["subtitle"],
+        "delaySeconds": cfg["delaySeconds"],
+        "slots": [{"id": s["id"], "label": s["label"], "color": s["color"]} for s in cfg["slots"]],
+    }
+
+
+@app.get("/api/wheel/admin")
+def get_wheel_admin(x_auth_token: str | None = Header(None)):
+    """Cho quản trị viên xem đủ cấu hình để sửa, bao gồm cả trọng số — chỗ
+    duy nhất trọng số được trả ra, và phải có quyền khuyen-mai mới gọi được."""
+    require_perm(x_auth_token, "khuyen-mai")
+    return wheel_config()
+
+
+@app.put("/api/wheel")
+def update_wheel(body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "khuyen-mai")
+
+    def so_nguyen(key, mac_dinh, lo, hi):
+        try:
+            n = int(body.get(key, mac_dinh))
+        except (TypeError, ValueError):
+            n = mac_dinh
+        return max(lo, min(hi, n))
+
+    slots = [clean_wheel_slot(s) for s in (body.get("slots") or [])[:MAX_WHEEL_SLOTS]]
+    cfg = {
+        "enabled": bool(body.get("enabled", False)),
+        "title": str(body.get("title") or "").strip()[:80] or WHEEL_DEFAULT["title"],
+        "subtitle": str(body.get("subtitle") or "").strip()[:160],
+        "delaySeconds": so_nguyen("delaySeconds", 10, 0, 120),
+        "spinsPerDay": so_nguyen("spinsPerDay", 1, 1, 20),
+        "slots": [s for s in slots if s],
+    }
+    storage.write("wheel", cfg)
+    return cfg
+
+
+def hom_nay() -> str:
+    return datetime.now().strftime("%Y-%m-%d")
+
+
+@app.post("/api/wheel/spin")
+def spin_wheel(body: dict = Body(...)):
+    """Server tự bốc ô trúng theo trọng số đã cấu hình — không nhận ô trúng
+    từ client, tránh client tự sửa JS để luôn thắng giải to.
+
+    Định danh khách bằng một chuỗi ngẫu nhiên trình duyệt tự sinh và lưu vào
+    localStorage (không phải tài khoản thật, web này không có đăng nhập cho
+    khách) — đủ để chặn quay đi quay lại spam trong ngày, không nhằm chống
+    gian lận tuyệt đối."""
+    cfg = wheel_config()
+    slots = [s for s in cfg["slots"] if s["weight"] > 0]
+    if not cfg["enabled"] or not slots:
+        raise HTTPException(400, "Vòng quay hiện chưa mở")
+
+    device = str(body.get("device") or "").strip()
+    if not WHEEL_SPIN_TOKEN_RE.fullmatch(device):
+        raise HTTPException(400, "Thiếu định danh trình duyệt hợp lệ")
+
+    spins = storage.read("wheel_spins", {})
+    ngay = hom_nay()
+    da_quay = spins.get(device, {}).get(ngay, 0)
+    if da_quay >= cfg["spinsPerDay"]:
+        raise HTTPException(400, "Hôm nay quay hết lượt rồi, mai quay tiếp nhé")
+
+    # Bốc ngẫu nhiên có trọng số bằng random.choices — an toàn cho trò chơi
+    # thông thường (không phải mật mã), và đơn giản hơn hẳn tự viết CSPRNG
+    # có trọng số
+    trung = random.choices(slots, weights=[s["weight"] for s in slots], k=1)[0]
+
+    spins.setdefault(device, {})[ngay] = da_quay + 1
+    # Dọn bớt ngày cũ, khỏi phình file vô hạn theo thời gian
+    spins[device] = {ngay: spins[device][ngay]}
+    storage.write("wheel_spins", spins)
+
+    prize = None
+    if trung["type"] != "none":
+        code = gen_coupon_code()
+        coupon = {
+            "code": code,
+            "type": trung["type"],
+            "value": trung["value"],
+            "maxDiscount": None,
+            "minOrder": 0,
+            "active": True,
+            "expiresAt": (datetime.now() + timedelta(days=7)).strftime("%Y-%m-%d"),
+            "usageLimit": 1,
+            "usedCount": 0,
+            "source": "wheel",
+            "createdAt": datetime.now().strftime("%Y-%m-%d %H:%M"),
+            "note": "Quà từ vòng quay may mắn",
+        }
+        coupons = storage.read("coupons", [])
+        coupons.append(coupon)
+        storage.write("coupons", coupons)
+        prize = {
+            "code": code, "type": trung["type"], "value": trung["value"],
+            "expiresAt": coupon["expiresAt"],
+        }
+
+    return {"slotId": trung["id"], "label": trung["label"], "prize": prize}
+
+
+@app.post("/api/coupons/{code}/save-phone")
+def save_coupon_phone(code: str, body: dict = Body(...)):
+    """Khách trúng quà muốn lưu lại theo số điện thoại để lần sau tra cứu,
+    khỏi phải chép tay. Chỉ áp dụng cho mã trúng từ vòng quay, và chỉ ai biết
+    đúng mã (dãy 6 ký tự ngẫu nhiên) mới gắn được — không đoán được của người khác."""
+    phone_digits = digits_only(str(body.get("phone") or ""))
+    if not (9 <= len(phone_digits) <= 15):
+        raise HTTPException(400, "Số điện thoại chưa đúng, mẹ kiểm tra lại giúp")
+
+    coupons = storage.read("coupons", [])
+    for c in coupons:
+        if c["code"] == code.strip().upper():
+            if c.get("source") != "wheel":
+                raise HTTPException(400, "Mã này không lưu theo số điện thoại được")
+            c["phone"] = phone_digits
+            storage.write("coupons", coupons)
+            return {"ok": True}
+    raise HTTPException(404, "Không tìm thấy mã")
+
+
+@app.get("/api/coupons/lookup")
+def lookup_coupons(phone: str = ""):
+    """Công khai — khách gõ số điện thoại để xem lại các mã đã lưu, thay cho
+    đăng nhập tài khoản (web này không có đăng nhập cho khách)."""
+    phone_digits = digits_only(phone)
+    if not phone_digits:
+        return []
+    today = hom_nay()
+    out = []
+    for c in storage.read("coupons", []):
+        if digits_only(c.get("phone") or "") != phone_digits:
+            continue
+        if not c.get("active", True):
+            continue
+        if c.get("expiresAt") and c["expiresAt"] < today:
+            continue
+        if c.get("usageLimit") is not None and c["usedCount"] >= c["usageLimit"]:
+            continue
+        out.append({
+            "code": c["code"], "type": c["type"], "value": c["value"], "expiresAt": c.get("expiresAt"),
+        })
+    return out
+
+
 # ---------------- Đơn hàng (tạo: công khai, xem/sửa: don-hang) ----------------
 
 def stock_holder(product: dict, variant_id: str) -> dict:
@@ -989,8 +1374,15 @@ def create_order(body: dict = Body(...)):
     if not clean_items:
         raise HTTPException(400, "Không có sản phẩm hợp lệ trong giỏ")
 
+    # Mã giảm giá: tính lại từ đầu trên server, không tin số tiền client gửi
+    coupon_code = str(body.get("couponCode") or "").strip()
+    discount = 0
+    if coupon_code:
+        coupon = kiem_tra_coupon(coupon_code, subtotal)
+        discount = tinh_giam_gia(coupon, subtotal)
+
     ship_fee = calc_ship_fee(subtotal)
-    total = subtotal + ship_fee
+    total = max(0, subtotal - discount) + ship_fee
 
     orders = storage.read("orders", [])
     order = {
@@ -1002,6 +1394,8 @@ def create_order(body: dict = Body(...)):
         "note": (body.get("note") or "").strip(),
         "items": clean_items,
         "subtotal": subtotal,
+        "couponCode": coupon_code if discount else "",
+        "discount": discount,
         "shipFee": ship_fee,
         "total": total,
         "status": "moi",
@@ -1009,11 +1403,22 @@ def create_order(body: dict = Body(...)):
     orders.append(order)
     storage.write("orders", orders)
 
+    # Dùng mã rồi thì tính vào lượt đã dùng, huỷ đơn sau này sẽ trả lại
+    if discount:
+        coupons = storage.read("coupons", [])
+        for c in coupons:
+            if c["code"] == coupon_code.strip().upper():
+                c["usedCount"] = c.get("usedCount", 0) + 1
+        storage.write("coupons", coupons)
+
     # Bán xong thì trừ kho. Huỷ đơn sau này sẽ được hoàn lại (xem update_order).
     if adjust_stock(clean_items, products, -1):
         storage.write("products", product_list)
 
-    return {"ok": True, "id": order["id"], "subtotal": subtotal, "shipFee": ship_fee, "total": total}
+    return {
+        "ok": True, "id": order["id"], "subtotal": subtotal,
+        "discount": discount, "shipFee": ship_fee, "total": total,
+    }
 
 
 @app.get("/api/orders")
@@ -1042,6 +1447,15 @@ def update_order(oid: str, body: dict = Body(...), x_auth_token: str | None = He
                 product_list = storage.read("products", [])
                 if adjust_stock(o["items"], {p["id"]: p for p in product_list}, sign):
                     storage.write("products", product_list)
+
+                # Đơn có dùng mã giảm giá thì lượt dùng cũng hoàn/trừ theo,
+                # cùng logic dấu như trên
+                if o.get("couponCode"):
+                    coupons = storage.read("coupons", [])
+                    for c in coupons:
+                        if c["code"] == o["couponCode"]:
+                            c["usedCount"] = max(0, c.get("usedCount", 0) - sign)
+                    storage.write("coupons", coupons)
             return o
     raise HTTPException(404, "Không tìm thấy đơn")
 

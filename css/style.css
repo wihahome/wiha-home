@@ -1257,6 +1257,244 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 
 .cart-foot .btn { width: 100%; text-align: center; }
 
+/* Ô nhập mã giảm giá trong giỏ hàng + modal đặt hàng */
+.coupon-box { margin: 10px 0 4px; }
+
+.coupon-row { display: flex; gap: 6px; }
+
+.coupon-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--blush);
+  background: var(--cream);
+  font-size: 0.88rem;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.coupon-row input:focus { outline: none; border-color: var(--accent); }
+
+.coupon-row button {
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: none;
+  background: var(--sage);
+  font-weight: 800;
+  font-size: 0.86rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.coupon-row button:hover { background: #b3c79f; }
+.coupon-row button:disabled { opacity: 0.6; cursor: default; }
+
+.coupon-applied {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 14px;
+  border-radius: 10px;
+  background: var(--sage-soft);
+  font-size: 0.9rem;
+}
+
+.coupon-applied button {
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 1rem;
+  color: var(--ink-soft);
+  padding: 2px 6px;
+  line-height: 1;
+}
+.coupon-applied button:hover { color: var(--accent-dark); }
+
+.coupon-msg { font-size: 0.8rem; margin-top: 5px; color: #4c6234; }
+.coupon-msg.err { color: #a8402f; }
+
+.cart-line.discount-line span:last-child { color: #a8402f; }
+
+.coupon-code-tag { font-weight: 400; font-size: 0.8rem; color: var(--ink-soft); margin-left: 4px; }
+
+.coupon-lookup-link {
+  display: block;
+  width: 100%;
+  text-align: right;
+  background: none;
+  border: none;
+  padding: 6px 2px 0;
+  font-size: 0.78rem;
+  color: var(--accent-dark);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.coupon-lookup-link:hover { color: var(--ink); }
+
+/* ---------- Tra cứu mã đã lưu ---------- */
+.lookup-results { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+
+.lookup-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--sage-soft);
+}
+
+.lookup-item button {
+  border: none;
+  border-radius: 10px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  padding: 7px 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.lookup-item button:hover { background: var(--accent-dark); }
+
+.lookup-empty { text-align: center; color: var(--ink-soft); font-size: 0.9rem; padding: 10px 0; }
+
+/* ---------- Vòng quay may mắn ---------- */
+.wheel-fab {
+  position: fixed;
+  left: 18px;
+  bottom: 18px;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-size: 1.6rem;
+  display: grid;
+  place-items: center;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  z-index: 90;
+  animation: wheel-fab-pop 1.8s ease-in-out infinite;
+}
+.wheel-fab:hover { background: var(--accent-dark); animation-play-state: paused; }
+
+@keyframes wheel-fab-pop {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
+.wheel-modal { text-align: center; }
+
+.wheel-subtitle { color: var(--ink-soft); font-size: 0.9rem; margin: -6px 0 14px; }
+
+.wheel-stage {
+  position: relative;
+  width: 240px;
+  height: 240px;
+  margin: 0 auto 18px;
+}
+
+.wheel-pointer {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 1.6rem;
+  color: var(--accent-dark);
+  z-index: 3;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.2));
+}
+
+.wheel-circle {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 6px solid var(--cream-soft);
+  box-shadow: var(--shadow), inset 0 0 0 2px rgba(74, 59, 46, 0.12);
+}
+
+.wheel-slot-label {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 84px;
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.15;
+  pointer-events: none;
+}
+
+.wheel-hub {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--cream-soft);
+  box-shadow: var(--shadow-soft);
+  transform: translate(-50%, -50%);
+}
+
+.wheel-spin-btn { width: 100%; }
+
+.wheel-result { margin-top: 16px; }
+
+.wheel-result-text { font-size: 0.98rem; line-height: 1.6; }
+
+.wheel-code {
+  display: inline-block;
+  background: var(--sage-soft);
+  border-radius: 8px;
+  padding: 2px 10px;
+  letter-spacing: 1px;
+}
+
+.wheel-result-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.wheel-save-form { display: flex; gap: 6px; }
+
+.wheel-save-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 2px solid var(--blush);
+  font-size: 0.88rem;
+}
+
+.wheel-save-form button {
+  padding: 9px 14px;
+  border-radius: 10px;
+  border: none;
+  background: var(--sage);
+  font-weight: 800;
+  font-size: 0.86rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.wheel-save-form button:hover { background: #b3c79f; }
+
+.wheel-save-msg { font-size: 0.8rem; color: #4c6234; }
+.wheel-save-msg.err { color: #a8402f; }
+
+@media (max-width: 480px) {
+  .wheel-stage { width: 200px; height: 200px; }
+  .wheel-slot-label { width: 68px; font-size: 0.66rem; }
+  .wheel-fab { width: 50px; height: 50px; font-size: 1.4rem; left: 14px; bottom: 14px; }
+}
+
 .cart-note {
   text-align: center;
   font-size: 0.82rem;
@@ -2436,6 +2674,37 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   gap: 8px;
   align-items: center;
   margin-bottom: 8px;
+}
+
+/* Một ô trên vòng quay may mắn: [tên] [loại] [giá trị] [tỉ lệ] [màu] [xoá] */
+.wheel-slot-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.wheel-slot-row input[type="text"],
+.wheel-slot-row input[type="number"],
+.wheel-slot-row select {
+  min-width: 0;
+  padding: 9px 10px;
+  border-radius: 11px;
+  border: 2px solid var(--blush);
+  font-family: var(--font-body);
+  font-size: 0.88rem;
+  background: #fff;
+}
+
+.wheel-slot-row input[type="color"] {
+  border-radius: 10px;
+  border: 2px solid var(--blush);
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .wheel-slot-row input[type="text"] { flex: 1 1 100% !important; }
 }
 
 .variant-row input[type="text"] {
