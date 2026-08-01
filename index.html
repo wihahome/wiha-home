@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=52" />
+  <link rel="stylesheet" href="css/style.css?v=53" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧸</text></svg>" />
 </head>
 <body>
@@ -125,20 +125,11 @@
     </div>
   </section>
 
-  <!-- ======================= LIVE ======================= -->
-  <section class="section" id="live" style="padding-top:0">
+  <!-- ======================= VÒNG QUAY MAY MẮN ======================= -->
+  <!-- Ẩn theo mặc định — JS chỉ hiện khi admin đã bật vòng quay và có ít nhất 2 ô -->
+  <section class="section hidden" id="wheel-section" style="padding-top:0">
     <div class="container">
-      <div class="live-band">
-        <div>
-          <span class="live-dot" id="live-badge">WIHA HOME LIVE!</span>
-          <h2 id="live-title">Xem live — hỏi trực tiếp, chốt deal riêng 🔴</h2>
-          <p id="live-text">
-            Tối thứ 3 · 5 · 7 lúc 20h trên TikTok, tụi mình mở túi cho xem từng ngăn,
-            test chống thấm tại chỗ và trả lời mọi câu hỏi của mẹ. Giá trong live luôn tốt hơn giá web.
-          </p>
-        </div>
-        <a class="btn btn-primary" id="live-btn" href="https://www.tiktok.com/" target="_blank" rel="noopener">Theo dõi kênh TikTok</a>
-      </div>
+      <div class="wheel-inline" id="wheel-inline"></div>
     </div>
   </section>
 
@@ -195,11 +186,20 @@
     </div>
   </section>
 
-  <!-- ======================= VÒNG QUAY MAY MẮN ======================= -->
-  <!-- Ẩn theo mặc định — JS chỉ hiện khi admin đã bật vòng quay và có ít nhất 2 ô -->
-  <section class="section hidden" id="wheel-section" style="padding-top:0">
+  <!-- ======================= LIVE ======================= -->
+  <section class="section" id="live" style="padding-top:0">
     <div class="container">
-      <div class="wheel-inline" id="wheel-inline"></div>
+      <div class="live-band">
+        <div>
+          <span class="live-dot" id="live-badge">WIHA HOME LIVE!</span>
+          <h2 id="live-title">Xem live — hỏi trực tiếp, chốt deal riêng 🔴</h2>
+          <p id="live-text">
+            Tối thứ 3 · 5 · 7 lúc 20h trên TikTok, tụi mình mở túi cho xem từng ngăn,
+            test chống thấm tại chỗ và trả lời mọi câu hỏi của mẹ. Giá trong live luôn tốt hơn giá web.
+          </p>
+        </div>
+        <a class="btn btn-primary" id="live-btn" href="https://www.tiktok.com/" target="_blank" rel="noopener">Theo dõi kênh TikTok</a>
+      </div>
     </div>
   </section>
 
@@ -289,7 +289,7 @@
 
   <div class="toast" id="toast">Đã thêm vào giỏ 🧡</div>
 
-  <script src="js/main.js?v=52"></script>
-  <script src="js/tracking.js?v=52"></script>
+  <script src="js/main.js?v=53"></script>
+  <script src="js/tracking.js?v=53"></script>
 </body>
 </html>
