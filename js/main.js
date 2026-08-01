@@ -1275,6 +1275,73 @@ function buildChangePasswordModal() {
 
 const changePwModal = buildChangePasswordModal();
 
+/* ---------- Lịch sử đơn hàng (khách đã đăng nhập) ---------- */
+const ORDER_STATUS_LABELS = {
+  moi: "Mới",
+  "xac-nhan": "Đã xác nhận",
+  "da-gui": "Đã gửi hàng",
+  huy: "Đã huỷ",
+};
+
+function buildOrderHistoryModal() {
+  const wrap = document.createElement("div");
+  wrap.className = "modal-overlay";
+  wrap.id = "order-history-modal";
+  wrap.innerHTML = `
+    <div class="modal" style="width:min(560px,100%)">
+      <div class="modal-head">
+        <h3>Lịch sử đơn hàng 🧾</h3>
+        <button class="cart-close" id="order-history-close" aria-label="Đóng">✕</button>
+      </div>
+      <div class="order-history-list" id="order-history-list"></div>
+    </div>`;
+  document.body.appendChild(wrap);
+
+  wrap.addEventListener("click", (e) => {
+    if (e.target === wrap) wrap.classList.remove("open");
+  });
+  wrap.querySelector("#order-history-close").addEventListener("click", () => wrap.classList.remove("open"));
+
+  return wrap;
+}
+
+const orderHistoryModal = buildOrderHistoryModal();
+
+async function openOrderHistory() {
+  if (!currentCustomer) return;
+  const listEl = orderHistoryModal.querySelector("#order-history-list");
+  listEl.innerHTML = '<div class="order-history-empty">Đang tải…</div>';
+  orderHistoryModal.classList.add("open");
+  try {
+    const res = await fetch("/api/orders/mine", {
+      headers: { "x-customer-token": localStorage.getItem(CUSTOMER_TOKEN_KEY) || "" },
+    });
+    const orders = await res.json();
+    if (!res.ok || !Array.isArray(orders) || !orders.length) {
+      listEl.innerHTML = '<div class="order-history-empty">Mẹ chưa có đơn hàng nào đặt qua tài khoản này.</div>';
+      return;
+    }
+    listEl.innerHTML = orders
+      .map((o) => {
+        const itemsText = (o.items || []).map((it) => `${esc(it.name)} × ${it.qty}`).join(", ");
+        return `
+        <div class="order-history-item">
+          <div class="order-history-top">
+            <b>${esc(o.id)}</b>
+            <span class="order-status status-${esc(o.status)}">${esc(ORDER_STATUS_LABELS[o.status] || o.status)}</span>
+          </div>
+          <div class="order-history-date">${esc(o.ts)}</div>
+          <div class="order-history-items">${itemsText}</div>
+          ${o.discount ? `<div class="order-history-items">Giảm giá: −${formatVnd(o.discount)}${o.couponCode ? ` (${esc(o.couponCode)})` : ""}</div>` : ""}
+          <div class="order-history-total">Tổng: <b>${formatVnd(o.total)}</b></div>
+        </div>`;
+      })
+      .join("");
+  } catch {
+    listEl.innerHTML = '<div class="order-history-empty">Tải lịch sử chưa được, thử lại sau nhé.</div>';
+  }
+}
+
 /* ---------- Nút tài khoản trên header ---------- */
 const accountBtn = document.getElementById("account-btn");
 let accountMenuEl = null;
@@ -1298,12 +1365,17 @@ accountBtn?.addEventListener("click", () => {
   accountMenuEl.innerHTML = `
     <div class="who">👋 ${esc(currentCustomer.name)}</div>
     <div class="sub">@${esc(currentCustomer.username)}</div>
+    <button type="button" id="account-order-history-btn">Lịch sử đơn hàng</button>
     <button type="button" id="account-change-pw-btn">Đổi mật khẩu</button>
     <button type="button" id="account-logout-btn">Đăng xuất</button>`;
   document.body.appendChild(accountMenuEl);
   const r = accountBtn.getBoundingClientRect();
   accountMenuEl.style.top = `${r.bottom + 8}px`;
   accountMenuEl.style.right = `${window.innerWidth - r.right}px`;
+  accountMenuEl.querySelector("#account-order-history-btn").addEventListener("click", () => {
+    closeAccountMenu();
+    openOrderHistory();
+  });
   accountMenuEl.querySelector("#account-change-pw-btn").addEventListener("click", () => {
     closeAccountMenu();
     changePwModal.querySelector("#change-pw-form").reset();

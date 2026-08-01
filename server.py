@@ -1497,6 +1497,16 @@ def create_order(body: dict = Body(...), x_customer_token: str | None = Header(N
     }
 
 
+@app.get("/api/orders/mine")
+def list_my_orders(x_customer_token: str | None = Header(None)):
+    """Chỉ khách đã đăng nhập mới xem được, và chỉ thấy đúng đơn của mình —
+    đơn đặt lúc chưa đăng nhập (khách vãng lai) sẽ không gắn customerId nên
+    không hiện ở đây được, kể cả sau này khách có tạo tài khoản."""
+    cust = current_customer(x_customer_token)
+    orders = [o for o in storage.read("orders", []) if o.get("customerId") == cust["id"]]
+    return list(reversed(orders))
+
+
 @app.get("/api/orders")
 def list_orders(x_auth_token: str | None = Header(None)):
     require_perm(x_auth_token, "don-hang")
