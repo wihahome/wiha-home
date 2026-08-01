@@ -1729,7 +1729,7 @@ if (headerSearch) {
   });
 }
 
-/* ---------- Tra cứu mã đã lưu theo số điện thoại ---------- */
+/* ---------- Tra cứu mã đã lưu (chỉ khách đã đăng nhập mới có mã để tra) ---------- */
 function buildLookupModal() {
   const wrap = document.createElement("div");
   wrap.className = "modal-overlay";
@@ -1737,15 +1737,9 @@ function buildLookupModal() {
   wrap.innerHTML = `
     <div class="modal">
       <div class="modal-head">
-        <h3>Tra cứu mã đã lưu 🔍</h3>
+        <h3>Mã đã lưu của mẹ 🎁</h3>
         <button class="cart-close" id="lookup-close" aria-label="Đóng">✕</button>
       </div>
-      <form id="lookup-form">
-        <label>Số điện thoại đã dùng để lưu mã
-          <input type="tel" name="phone" required placeholder="09xx xxx xxx" pattern="[0-9 +().-]{8,15}" />
-        </label>
-        <button type="submit" class="btn btn-primary" style="width:100%">Tra cứu</button>
-      </form>
       <div class="lookup-results" id="lookup-results"></div>
     </div>`;
   document.body.appendChild(wrap);
@@ -1754,33 +1748,6 @@ function buildLookupModal() {
     if (e.target === wrap) wrap.classList.remove("open");
   });
   wrap.querySelector("#lookup-close").addEventListener("click", () => wrap.classList.remove("open"));
-
-  wrap.querySelector("#lookup-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const phone = new FormData(e.target).get("phone");
-    const resultsEl = wrap.querySelector("#lookup-results");
-    resultsEl.innerHTML = '<div class="lookup-empty">Đang tra…</div>';
-    try {
-      const list = await (await fetch(`/api/coupons/lookup?phone=${encodeURIComponent(phone)}`)).json();
-      if (!Array.isArray(list) || !list.length) {
-        resultsEl.innerHTML = '<div class="lookup-empty">Chưa có mã nào lưu theo số này.</div>';
-        return;
-      }
-      localStorage.setItem(PHONE_KEY, phone);
-      resultsEl.innerHTML = list
-        .map((c) => {
-          const gia = c.type === "percent" ? `${c.value}%` : formatVnd(c.value);
-          return `
-          <div class="lookup-item">
-            <div><b>${esc(c.code)}</b><br><small>Giảm ${gia}${c.expiresAt ? ` — hạn ${esc(c.expiresAt)}` : ""}</small></div>
-            <button type="button" class="lookup-use-btn" data-code="${esc(c.code)}">Dùng mã</button>
-          </div>`;
-        })
-        .join("");
-    } catch {
-      resultsEl.innerHTML = '<div class="lookup-empty">Tra cứu chưa được, thử lại sau nhé.</div>';
-    }
-  });
 
   wrap.querySelector("#lookup-results").addEventListener("click", async (e) => {
     const btn = e.target.closest(".lookup-use-btn");
@@ -1796,12 +1763,45 @@ function buildLookupModal() {
 }
 
 const lookupModal = buildLookupModal();
-document.getElementById("coupon-lookup-btn")?.addEventListener("click", () => {
-  const phoneInput = lookupModal.querySelector('input[name="phone"]');
-  if (phoneInput) phoneInput.value = localStorage.getItem(PHONE_KEY) || "";
-  lookupModal.querySelector("#lookup-results").innerHTML = "";
+
+/** Tra cứu thẳng theo SĐT tài khoản đang đăng nhập — không hỏi lại số điện
+    thoại nữa vì web đã biết. Chỉ gọi được khi đã đăng nhập (nút gọi tới đây
+    đã ẩn sẵn với khách chưa có tài khoản, xem updateCouponLookupVisibility). */
+async function openLookupModal() {
+  if (!currentCustomer) return;
+  const resultsEl = lookupModal.querySelector("#lookup-results");
+  resultsEl.innerHTML = '<div class="lookup-empty">Đang tra…</div>';
   lookupModal.classList.add("open");
-});
+  try {
+    const list = await (await fetch(`/api/coupons/lookup?phone=${encodeURIComponent(currentCustomer.phone)}`)).json();
+    if (!Array.isArray(list) || !list.length) {
+      resultsEl.innerHTML = '<div class="lookup-empty">Mẹ chưa có mã nào được lưu.</div>';
+      return;
+    }
+    resultsEl.innerHTML = list
+      .map((c) => {
+        const gia = c.type === "percent" ? `${c.value}%` : formatVnd(c.value);
+        return `
+        <div class="lookup-item">
+          <div><b>${esc(c.code)}</b><br><small>Giảm ${gia}${c.expiresAt ? ` — hạn ${esc(c.expiresAt)}` : ""}</small></div>
+          <button type="button" class="lookup-use-btn" data-code="${esc(c.code)}">Dùng mã</button>
+        </div>`;
+      })
+      .join("");
+  } catch {
+    resultsEl.innerHTML = '<div class="lookup-empty">Tra cứu chưa được, thử lại sau nhé.</div>';
+  }
+}
+
+document.getElementById("coupon-lookup-btn")?.addEventListener("click", openLookupModal);
+
+/** Nút "Tra cứu" trong giỏ hàng chỉ có ý nghĩa khi đã đăng nhập — khách vãng
+    lai không có tài khoản thì cũng không có mã nào để tra (vòng quay bắt
+    buộc đăng nhập mới quay được), nên ẩn hẳn cho đỡ rối. */
+function updateCouponLookupVisibility() {
+  document.getElementById("coupon-lookup-btn")?.classList.toggle("hidden", !currentCustomer);
+}
+document.addEventListener("bm-account-changed", updateCouponLookupVisibility);
 
 /* ---------- Vòng quay may mắn (nhúng ngay trong trang, không hiện popup, bắt buộc đăng nhập mới quay được) ---------- */
 async function loadWheel() {
@@ -1841,6 +1841,7 @@ async function loadWheel() {
       <div class="wheel-result-text" id="wheel-result-text"></div>
       <div class="wheel-result-actions hidden" id="wheel-result-actions">
         <button class="btn btn-primary" id="wheel-use-now" type="button">Dùng mã này ngay</button>
+        <button class="btn btn-sage" id="wheel-view-saved" type="button">Xem mã đã lưu</button>
         <small class="wheel-save-note">Mã đã được lưu theo số điện thoại tài khoản của mẹ — xem lại bất cứ lúc nào bằng nút "Có mã đã lưu? Tra cứu" trong giỏ hàng.</small>
       </div>
     </div>`;
@@ -1948,6 +1949,8 @@ async function loadWheel() {
     openCart();
     if (couponInfo && couponInfo.ok) couponMsg(`Đã áp dụng mã ${couponInfo.code} 🎉`, false);
   });
+
+  mount.querySelector("#wheel-view-saved").addEventListener("click", () => openLookupModal());
 }
 
 /* ---------- Khởi tạo ---------- */
