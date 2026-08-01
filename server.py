@@ -1270,6 +1270,88 @@ def update_contact(body: dict = Body(...), x_auth_token: str | None = Header(Non
     return cfg
 
 
+# ---------------- Chân trang (đọc: công khai, sửa: cai-dat) ----------------
+
+MAX_FOOTER_COLS = 3
+MAX_FOOTER_LINKS = 8
+
+FOOTER_DEFAULT = {
+    "about": (
+        "Túi bỉm sữa & đồ yêu cho bé — chọn lọc kỹ, chất liệu an toàn, "
+        "đồng hành cùng mẹ từ ngày đầu tiên."
+    ),
+    "cols": [
+        {
+            "title": "Mua sắm",
+            "links": [
+                {"text": "Tất cả sản phẩm", "url": "san-pham.html"},
+                {"text": "Cẩm nang mẹ", "url": "cam-nang.html"},
+                {"text": "Đăng ký ưu đãi", "url": "dang-ky.html"},
+            ],
+        },
+        {
+            "title": "Hỗ trợ",
+            "links": [
+                {"text": "Chính sách đổi trả 30 ngày", "url": "#"},
+                {"text": "Hướng dẫn đặt hàng", "url": "#"},
+                {"text": "Vận chuyển & thanh toán", "url": "#"},
+            ],
+        },
+        {
+            "title": "Kết nối với tụi mình",
+            "links": [
+                {"text": "📘 Facebook", "url": "#"},
+                {"text": "🎵 TikTok", "url": "#"},
+                {"text": "💬 Zalo", "url": "#"},
+            ],
+        },
+    ],
+    "bottom": "© 2026 WIHA HOME — Túi bỉm sữa & đồ cho bé. Made with 🤎 cho các mẹ Việt.",
+}
+
+
+def footer_config() -> dict:
+    return {**FOOTER_DEFAULT, **(storage.read("footer", {}) or {})}
+
+
+@app.get("/api/footer")
+def get_footer():
+    return footer_config()
+
+
+@app.put("/api/footer")
+def update_footer(body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "cai-dat")
+
+    cols = []
+    for c in (body.get("cols") or [])[:MAX_FOOTER_COLS]:
+        title = str(c.get("title") or "").strip()[:60]
+        links = []
+        for l in (c.get("links") or [])[:MAX_FOOTER_LINKS]:
+            text = str(l.get("text") or "").strip()[:60]
+            if not text:
+                continue  # Dòng thiếu chữ hiện ra chỉ là gạch trống, bỏ đi
+            # Gõ sai đường dẫn thì để thành "#" chứ đừng chặn cả lần lưu — một
+            # dòng lỗi mà mất hết công gõ 3 cột thì quá phí, và báo lỗi cũng
+            # không chỉ được là sai ở dòng nào
+            try:
+                url = clean_link(l.get("url")) or "#"
+            except HTTPException:
+                url = "#"
+            links.append({"text": text, "url": url})
+        if title or links:
+            cols.append({"title": title, "links": links})
+
+    cfg = {
+        "about": str(body.get("about") or "").strip()[:400],
+        # Xoá sạch hết thì trả về mặc định, khỏi để chân trang trống hoác
+        "cols": cols or FOOTER_DEFAULT["cols"],
+        "bottom": str(body.get("bottom") or "").strip()[:300] or FOOTER_DEFAULT["bottom"],
+    }
+    storage.write("footer", cfg)
+    return cfg
+
+
 # ---------------- Logo thương hiệu (đọc: công khai, sửa: cai-dat) ----------------
 
 @app.get("/api/branding")

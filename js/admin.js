@@ -633,7 +633,7 @@ async function boot() {
   if (hasPerm("danh-gia")) jobs.push(refreshReviews());
   if (hasPerm("quan-tri")) jobs.push(refreshUsers());
   if (hasPerm("cai-dat"))
-    jobs.push(refreshBranding(), refreshContact(), refreshTracking(), refreshSlides(), refreshShipping(), refreshAi(), refreshSocial(), refreshHome());
+    jobs.push(refreshBranding(), refreshContact(), refreshFooter(), refreshTracking(), refreshSlides(), refreshShipping(), refreshAi(), refreshSocial(), refreshHome());
   jobs.push(loadLogoBadge());
 
   // Khung nhờ AI chỉ hiện với người có quyền viết blog
@@ -2275,6 +2275,64 @@ function askDelete({ title, text = "", warn = "", yes = "Xoá", icon = "🗑️"
   return new Promise((resolve) => {
     confirmResolve = resolve;
   });
+}
+
+/* ================== CHÂN TRANG ================== */
+const footerForm = document.getElementById("footer-form");
+
+/** Mỗi dòng một liên kết: "Tên | đường-dẫn". Thiếu đường dẫn thì để "#". */
+function docLienKet(text) {
+  return (text || "")
+    .split("\n")
+    .map((dong) => {
+      const [ten, ...phanConLai] = dong.split("|");
+      return { text: (ten || "").trim(), url: phanConLai.join("|").trim() || "#" };
+    })
+    .filter((l) => l.text);
+}
+
+const vietLienKet = (links) =>
+  (links || []).map((l) => (l.url && l.url !== "#" ? `${l.text} | ${l.url}` : l.text)).join("\n");
+
+function renderFooter(cfg) {
+  footerForm.elements.about.value = cfg.about || "";
+  footerForm.elements.bottom.value = cfg.bottom || "";
+  [0, 1, 2].forEach((i) => {
+    const c = (cfg.cols || [])[i] || { title: "", links: [] };
+    footerForm.querySelector(`[data-col-title="${i}"]`).value = c.title || "";
+    footerForm.querySelector(`[data-col-links="${i}"]`).value = vietLienKet(c.links);
+  });
+}
+
+footerForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = footerForm.querySelector('button[type="submit"]');
+  btn.disabled = true;
+  btn.textContent = "Đang lưu…";
+  try {
+    const saved = await api("/api/footer", {
+      method: "PUT",
+      body: JSON.stringify({
+        about: footerForm.elements.about.value,
+        bottom: footerForm.elements.bottom.value,
+        cols: [0, 1, 2].map((i) => ({
+          title: footerForm.querySelector(`[data-col-title="${i}"]`).value,
+          links: docLienKet(footerForm.querySelector(`[data-col-links="${i}"]`).value),
+        })),
+      }),
+    });
+    renderFooter(saved);
+    showToast("Đã lưu chân trang ✓");
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Lưu chân trang";
+  }
+});
+
+async function refreshFooter() {
+  renderFooter(await api("/api/footer"));
 }
 
 /* ================== NÚT LIÊN HỆ NỔI ================== */

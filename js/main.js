@@ -962,6 +962,44 @@ function initFilter() {
   apply();
 }
 
+/* ---------- Chân trang ----------
+   Shop tự sửa ở tab ⚙️ Cài đặt. Trang chi tiết sản phẩm và trang bài viết chỉ
+   có dòng cuối, không có 3 cột — nên phần nào không có thì bỏ qua. */
+async function loadFooter() {
+  const grid = document.getElementById("footer-grid");
+  const bottom = document.getElementById("footer-bottom");
+  if (!grid && !bottom) return;
+
+  let cfg;
+  try {
+    cfg = await (await fetch("/api/footer")).json();
+  } catch {
+    return; // Giữ nguyên nội dung tĩnh có sẵn
+  }
+
+  if (bottom && cfg.bottom) bottom.textContent = cfg.bottom;
+  if (!grid) return;
+
+  // Cột đầu (logo + giới thiệu) giữ nguyên, chỉ thay đoạn chữ
+  const gioiThieu = grid.querySelector("div:first-child p");
+  if (gioiThieu && cfg.about) gioiThieu.textContent = cfg.about;
+
+  // Xoá các cột cũ rồi dựng lại theo cấu hình
+  [...grid.children].slice(1).forEach((el) => el.remove());
+  grid.insertAdjacentHTML(
+    "beforeend",
+    (cfg.cols || [])
+      .map(
+        (c) => `
+        <div>
+          ${c.title ? `<h4>${esc(c.title)}</h4>` : ""}
+          ${(c.links || []).map((l) => `<a href="${escAttr(l.url || "#")}">${esc(l.text)}</a>`).join("")}
+        </div>`
+      )
+      .join("")
+  );
+}
+
 /* ---------- Nút liên hệ nổi ----------
    Nút tròn nổi trên mọi trang bán hàng, bấm bung ra các kênh liên hệ.
    Khách kéo được sang chỗ khác nếu thấy vướng, chỗ đã kéo nhớ cho lần sau. */
@@ -999,7 +1037,7 @@ async function loadContactWidget() {
         .join("")}
     </div>
     <button class="contact-toggle" type="button" aria-expanded="false" aria-label="Liên hệ với shop">
-      <span class="ct-mo">💬</span><span class="ct-dong">✕</span>
+      <span class="ct-mo">📞</span><span class="ct-dong">✕</span>
     </button>`;
   document.body.appendChild(fab);
 
@@ -1156,6 +1194,7 @@ if (headerSearch) {
 renderCart();
 loadSlides();
 loadLogo();
+loadFooter();
 loadContactWidget();
 
 (async () => {

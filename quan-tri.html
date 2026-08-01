@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=39" />
+  <link rel="stylesheet" href="css/style.css?v=40" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -549,6 +549,45 @@
 
       <hr style="margin:28px 0; border:none; border-top:2px dashed var(--blush)" />
 
+      <h3 style="margin-bottom:6px">🦶 Chân trang</h3>
+      <p style="color:var(--ink-soft); font-size:0.93rem; margin-bottom:20px">
+        Phần cuối mọi trang bán hàng. Mỗi cột nhập <b>mỗi dòng một liên kết</b>, theo mẫu
+        <code>Tên hiện ra | đường-dẫn</code> — ví dụ <code>Túi bỉm sữa | san-pham.html?cat=tui</code>.
+        Không có đường dẫn thì chỉ ghi tên, dòng đó sẽ không bấm được.
+      </p>
+
+      <form class="admin-form" id="footer-form">
+        <label class="span2">Giới thiệu ngắn <small style="font-weight:600; color:var(--ink-soft)">(nằm dưới logo)</small>
+          <textarea name="about" rows="2" maxlength="400"></textarea>
+        </label>
+
+        <div class="span2 hp-block" style="grid-template-columns:1fr">
+          <legend style="padding:0 8px; font-family:var(--font-head); font-weight:700">Cột 1</legend>
+          <label>Tiêu đề cột<input data-col-title="0" maxlength="60" /></label>
+          <label>Các liên kết<textarea data-col-links="0" rows="5"></textarea></label>
+        </div>
+
+        <div class="span2 hp-block" style="grid-template-columns:1fr">
+          <legend style="padding:0 8px; font-family:var(--font-head); font-weight:700">Cột 2</legend>
+          <label>Tiêu đề cột<input data-col-title="1" maxlength="60" /></label>
+          <label>Các liên kết<textarea data-col-links="1" rows="5"></textarea></label>
+        </div>
+
+        <div class="span2 hp-block" style="grid-template-columns:1fr">
+          <legend style="padding:0 8px; font-family:var(--font-head); font-weight:700">Cột 3</legend>
+          <label>Tiêu đề cột<input data-col-title="2" maxlength="60" /></label>
+          <label>Các liên kết<textarea data-col-links="2" rows="5"></textarea></label>
+        </div>
+
+        <label class="span2">Dòng cuối cùng <small style="font-weight:600; color:var(--ink-soft)">(dòng bản quyền)</small>
+          <input name="bottom" maxlength="300" />
+        </label>
+
+        <button type="submit" class="btn btn-primary span2">Lưu chân trang</button>
+      </form>
+
+      <hr style="margin:28px 0; border:none; border-top:2px dashed var(--blush)" />
+
       <h3 style="margin-bottom:6px">Mã theo dõi (Pixel) &amp; mã chèn thêm</h3>
       <p style="color:var(--ink-soft); font-size:0.93rem; margin-bottom:20px">
         Dán mã ở đây là tự động chạy trên <b>toàn bộ trang bán hàng</b> (không chạy ở trang quản trị,
@@ -966,6 +1005,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=39"></script>
+  <script src="js/admin.js?v=40"></script>
 </body>
 </html>
