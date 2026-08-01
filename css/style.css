@@ -1360,35 +1360,22 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 
 .lookup-empty { text-align: center; color: var(--ink-soft); font-size: 0.9rem; padding: 10px 0; }
 
-/* ---------- Vòng quay may mắn ---------- */
-.wheel-fab {
-  position: fixed;
-  left: 18px;
-  bottom: 18px;
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  border: none;
-  background: var(--accent);
-  color: #fff;
-  font-size: 1.6rem;
-  display: grid;
-  place-items: center;
-  box-shadow: var(--shadow);
-  cursor: pointer;
-  z-index: 90;
-  animation: wheel-fab-pop 1.8s ease-in-out infinite;
-}
-.wheel-fab:hover { background: var(--accent-dark); animation-play-state: paused; }
-
-@keyframes wheel-fab-pop {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.08); }
+/* ---------- Vòng quay may mắn (nhúng ngay trong trang, cạnh khối đăng ký thành viên) ---------- */
+.wheel-inline {
+  background: linear-gradient(135deg, var(--blush-soft) 0%, var(--sage-soft) 100%);
+  border-radius: calc(var(--radius) + 8px);
+  padding: 40px 24px;
+  text-align: center;
+  box-shadow: var(--shadow-soft);
 }
 
-.wheel-modal { text-align: center; }
+.wheel-inline h2 { font-family: var(--font-head); font-size: 1.6rem; margin-bottom: 6px; }
 
-.wheel-subtitle { color: var(--ink-soft); font-size: 0.9rem; margin: -6px 0 14px; }
+.wheel-subtitle { color: var(--ink-soft); font-size: 0.9rem; margin: 0 0 16px; }
+
+.wheel-inline .wheel-spin-btn { max-width: 280px; margin: 0 auto; }
+
+.wheel-inline .wheel-result { max-width: 360px; margin: 16px auto 0; }
 
 .wheel-stage {
   position: relative;
@@ -1490,9 +1477,9 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 .wheel-save-msg.err { color: #a8402f; }
 
 @media (max-width: 480px) {
+  .wheel-inline { padding: 30px 16px; }
   .wheel-stage { width: 200px; height: 200px; }
   .wheel-slot-label { width: 68px; font-size: 0.66rem; }
-  .wheel-fab { width: 50px; height: 50px; font-size: 1.4rem; left: 14px; bottom: 14px; }
 }
 
 .cart-note {

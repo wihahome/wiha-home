@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=43" />
+  <link rel="stylesheet" href="css/style.css?v=44" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -209,7 +209,8 @@
 
       <h3 style="margin-bottom:6px">🎡 Vòng quay may mắn</h3>
       <p style="color:var(--ink-soft); font-size:0.93rem; margin-bottom:20px">
-        Hiện lên cho khách sau vài giây ở trang web. Quay trúng thì hệ thống tự sinh một
+        Hiện ngay trong trang chủ, cạnh khối "Đăng ký thành viên" — không phải popup.
+        Quay trúng thì hệ thống tự sinh một
         <b>mã giảm giá dùng 1 lần, hết hạn sau 7 ngày</b> và gắn vào ô "Mã giảm giá" ở trên.
         Ô nào để <b>tỉ lệ trúng = 0</b> thì coi như không bao giờ ra ô đó.
       </p>
@@ -220,8 +221,7 @@
           <span>Hiện vòng quay trên web <small style="font-weight:600; color:var(--ink-soft)">(bỏ tick để tạm tắt)</small></span>
         </label>
 
-        <label>Hiện sau (giây)<input name="delaySeconds" type="number" min="0" max="120" /></label>
-        <label>Số lượt quay / ngày (mỗi trình duyệt)<input name="spinsPerDay" type="number" min="1" max="20" /></label>
+        <label class="span2">Số lượt quay / ngày (mỗi trình duyệt)<input name="spinsPerDay" type="number" min="1" max="20" /></label>
 
         <label class="span2">Tiêu đề<input name="title" maxlength="80" placeholder="Quay là trúng 🎡" /></label>
         <label class="span2">Mô tả ngắn<input name="subtitle" maxlength="160" placeholder="Quay một lần mỗi ngày, biết đâu trúng mã giảm giá!" /></label>
@@ -1100,6 +1100,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=43"></script>
+  <script src="js/admin.js?v=44"></script>
 </body>
 </html>

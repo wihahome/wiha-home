@@ -1097,7 +1097,6 @@ WHEEL_DEFAULT = {
     "enabled": False,
     "title": "Quay là trúng 🎡",
     "subtitle": "Quay một lần mỗi ngày, biết đâu trúng mã giảm giá!",
-    "delaySeconds": 10,
     "spinsPerDay": 1,
     "slots": [],
 }
@@ -1147,7 +1146,6 @@ def get_wheel():
         "enabled": cfg["enabled"] and any(s["weight"] > 0 for s in cfg["slots"]),
         "title": cfg["title"],
         "subtitle": cfg["subtitle"],
-        "delaySeconds": cfg["delaySeconds"],
         "slots": [{"id": s["id"], "label": s["label"], "color": s["color"]} for s in cfg["slots"]],
     }
 
@@ -1176,7 +1174,6 @@ def update_wheel(body: dict = Body(...), x_auth_token: str | None = Header(None)
         "enabled": bool(body.get("enabled", False)),
         "title": str(body.get("title") or "").strip()[:80] or WHEEL_DEFAULT["title"],
         "subtitle": str(body.get("subtitle") or "").strip()[:160],
-        "delaySeconds": so_nguyen("delaySeconds", 10, 0, 120),
         "spinsPerDay": so_nguyen("spinsPerDay", 1, 1, 20),
         "slots": [s for s in slots if s],
     }

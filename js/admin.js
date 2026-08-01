@@ -2573,7 +2573,6 @@ document.getElementById("add-slot-btn").addEventListener("click", () => {
 function renderWheel(cfg) {
   const f = wheelForm.elements;
   f.enabled.checked = !!cfg.enabled;
-  f.delaySeconds.value = cfg.delaySeconds ?? 10;
   f.spinsPerDay.value = cfg.spinsPerDay ?? 1;
   f.title.value = cfg.title || "";
   f.subtitle.value = cfg.subtitle || "";
@@ -2599,7 +2598,6 @@ wheelForm.addEventListener("submit", async (e) => {
       method: "PUT",
       body: JSON.stringify({
         enabled: f.enabled.checked,
-        delaySeconds: f.delaySeconds.value,
         spinsPerDay: f.spinsPerDay.value,
         title: f.title.value,
         subtitle: f.subtitle.value,

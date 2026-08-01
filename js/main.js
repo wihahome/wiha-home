@@ -1404,9 +1404,8 @@ document.getElementById("coupon-lookup-btn")?.addEventListener("click", () => {
   lookupModal.classList.add("open");
 });
 
-/* ---------- Vòng quay may mắn ---------- */
+/* ---------- Vòng quay may mắn (nhúng ngay trong trang, không hiện popup) ---------- */
 const WHEEL_DEVICE_KEY = "bm_wheel_device";
-const WHEEL_LAST_AUTO_KEY = "bm_wheel_last_auto";
 
 /** Định danh trình duyệt ngẫu nhiên, không phải tài khoản thật — chỉ đủ để
     server chặn quay spam trong ngày (xem chú thích trong server.py). */
@@ -1421,12 +1420,11 @@ function wheelDevice() {
   return t;
 }
 
-function ngayHomNay() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
 async function loadWheel() {
+  const section = document.getElementById("wheel-section");
+  const mount = document.getElementById("wheel-inline");
+  if (!section || !mount) return; // Trang này không có chỗ nhúng vòng quay
+
   let cfg;
   try {
     cfg = await (await fetch("/api/wheel")).json();
@@ -1444,43 +1442,35 @@ async function loadWheel() {
     })
     .join("");
 
-  const overlay = document.createElement("div");
-  overlay.className = "modal-overlay wheel-overlay";
-  overlay.id = "wheel-overlay";
-  overlay.innerHTML = `
-    <div class="modal wheel-modal">
-      <div class="modal-head">
-        <h3>${esc(cfg.title || "Quay là trúng 🎡")}</h3>
-        <button class="cart-close" id="wheel-close" aria-label="Đóng">✕</button>
+  mount.innerHTML = `
+    <h2>${esc(cfg.title || "Quay là trúng 🎡")}</h2>
+    ${cfg.subtitle ? `<p class="wheel-subtitle">${esc(cfg.subtitle)}</p>` : ""}
+    <div class="wheel-stage">
+      <div class="wheel-pointer">▼</div>
+      <div class="wheel-circle" id="wheel-circle" style="background:${stops ? `conic-gradient(${stops})` : "var(--sage-soft)"}">
+        ${labelsHtml}
+        <div class="wheel-hub"></div>
       </div>
-      ${cfg.subtitle ? `<p class="wheel-subtitle">${esc(cfg.subtitle)}</p>` : ""}
-      <div class="wheel-stage">
-        <div class="wheel-pointer">▼</div>
-        <div class="wheel-circle" id="wheel-circle" style="background:${stops ? `conic-gradient(${stops})` : "var(--sage-soft)"}">
-          ${labelsHtml}
-          <div class="wheel-hub"></div>
-        </div>
-      </div>
-      <button class="btn btn-primary wheel-spin-btn" id="wheel-spin-btn" type="button">QUAY NGAY 🎉</button>
-      <div class="wheel-result hidden" id="wheel-result">
-        <div class="wheel-result-text" id="wheel-result-text"></div>
-        <div class="wheel-result-actions hidden" id="wheel-result-actions">
-          <button class="btn btn-primary" id="wheel-use-now" type="button">Dùng mã này ngay</button>
-          <form id="wheel-save-form" class="wheel-save-form">
-            <input type="tel" id="wheel-save-phone" placeholder="SĐT để lưu mã, dùng sau" pattern="[0-9 +().-]{8,15}" required />
-            <button type="submit">Lưu số</button>
-          </form>
-          <div class="wheel-save-msg hidden" id="wheel-save-msg"></div>
-        </div>
+    </div>
+    <button class="btn btn-primary wheel-spin-btn" id="wheel-spin-btn" type="button">QUAY NGAY 🎉</button>
+    <div class="wheel-result hidden" id="wheel-result">
+      <div class="wheel-result-text" id="wheel-result-text"></div>
+      <div class="wheel-result-actions hidden" id="wheel-result-actions">
+        <button class="btn btn-primary" id="wheel-use-now" type="button">Dùng mã này ngay</button>
+        <form id="wheel-save-form" class="wheel-save-form">
+          <input type="tel" id="wheel-save-phone" placeholder="SĐT để lưu mã, dùng sau" pattern="[0-9 +().-]{8,15}" required />
+          <button type="submit">Lưu số</button>
+        </form>
+        <div class="wheel-save-msg hidden" id="wheel-save-msg"></div>
       </div>
     </div>`;
-  document.body.appendChild(overlay);
+  section.classList.remove("hidden");
 
-  const circle = overlay.querySelector("#wheel-circle");
+  const circle = mount.querySelector("#wheel-circle");
 
   function layoutWheelLabels() {
     const r = circle.clientWidth / 2 - 26;
-    overlay.querySelectorAll(".wheel-slot-label").forEach((el) => {
+    mount.querySelectorAll(".wheel-slot-label").forEach((el) => {
       const angle = Number(el.dataset.angle) || 0;
       el.style.transform = `translate(-50%, -50%) rotate(${angle}deg) translateY(${-r}px) rotate(${-angle}deg)`;
     });
@@ -1488,36 +1478,16 @@ async function loadWheel() {
   layoutWheelLabels();
   window.addEventListener("resize", layoutWheelLabels);
 
-  const fab = document.createElement("button");
-  fab.className = "wheel-fab";
-  fab.type = "button";
-  fab.setAttribute("aria-label", "Quay số trúng thưởng");
-  fab.textContent = "🎁";
-  document.body.appendChild(fab);
-
-  function openWheel() {
-    overlay.classList.add("open");
-  }
-  function closeWheel() {
-    overlay.classList.remove("open");
-  }
-
-  fab.addEventListener("click", openWheel);
-  overlay.addEventListener("click", (e) => {
-    if (e.target === overlay) closeWheel();
-  });
-  overlay.querySelector("#wheel-close").addEventListener("click", closeWheel);
-
   const savedPhone = localStorage.getItem(PHONE_KEY);
-  if (savedPhone) overlay.querySelector("#wheel-save-phone").value = savedPhone;
+  if (savedPhone) mount.querySelector("#wheel-save-phone").value = savedPhone;
 
-  const spinBtn = overlay.querySelector("#wheel-spin-btn");
-  const resultBox = overlay.querySelector("#wheel-result");
-  const resultText = overlay.querySelector("#wheel-result-text");
-  const resultActions = overlay.querySelector("#wheel-result-actions");
+  const spinBtn = mount.querySelector("#wheel-spin-btn");
+  const resultBox = mount.querySelector("#wheel-result");
+  const resultText = mount.querySelector("#wheel-result-text");
+  const resultActions = mount.querySelector("#wheel-result-actions");
   let spinning = false;
-  let wonPrize = false; // Đã trúng mã trong lần mở popup này thì khoá nút quay lại,
-  // tránh bấm "Quay tiếp" lỡ tay làm mất luôn mã vừa hiện trên màn hình
+  let wonPrize = false; // Đã trúng mã thì khoá nút quay lại, tránh bấm "Quay tiếp"
+  // lỡ tay làm mất luôn mã vừa hiện trên màn hình
 
   spinBtn.addEventListener("click", async () => {
     if (spinning || wonPrize) return;
@@ -1574,21 +1544,20 @@ async function loadWheel() {
     }
   });
 
-  overlay.querySelector("#wheel-use-now").addEventListener("click", async () => {
+  mount.querySelector("#wheel-use-now").addEventListener("click", async () => {
     const code = resultActions.dataset.code;
     if (!code) return;
     saveCouponCode(code);
-    closeWheel();
     await syncCoupon();
     openCart();
     if (couponInfo && couponInfo.ok) couponMsg(`Đã áp dụng mã ${couponInfo.code} 🎉`, false);
   });
 
-  overlay.querySelector("#wheel-save-form").addEventListener("submit", async (e) => {
+  mount.querySelector("#wheel-save-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const code = resultActions.dataset.code;
-    const phone = overlay.querySelector("#wheel-save-phone").value;
-    const msgEl = overlay.querySelector("#wheel-save-msg");
+    const phone = mount.querySelector("#wheel-save-phone").value;
+    const msgEl = mount.querySelector("#wheel-save-msg");
     if (!code) return;
     try {
       const res = await fetch(`/api/coupons/${encodeURIComponent(code)}/save-phone`, {
@@ -1607,17 +1576,6 @@ async function loadWheel() {
       msgEl.classList.add("err");
     }
   });
-
-  // Tự bật popup sau khoảng thời gian cấu hình, mỗi ngày tự bật tối đa 1 lần
-  // (bấm nút 🎁 mở tay thì không giới hạn số lần)
-  if (localStorage.getItem(WHEEL_LAST_AUTO_KEY) !== ngayHomNay()) {
-    setTimeout(() => {
-      if (!overlay.classList.contains("open")) {
-        localStorage.setItem(WHEEL_LAST_AUTO_KEY, ngayHomNay());
-        openWheel();
-      }
-    }, Math.max(0, (cfg.delaySeconds || 10) * 1000));
-  }
 }
 
 /* ---------- Khởi tạo ---------- */
