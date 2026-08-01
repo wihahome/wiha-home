@@ -1227,6 +1227,49 @@ def reorder_slides(body: dict = Body(...), x_auth_token: str | None = Header(Non
     return {"ok": True}
 
 
+# ---------------- Nút liên hệ nổi (đọc: công khai, sửa: cai-dat) ----------------
+
+CONTACT_DEFAULT = {"on": True, "phone": "", "messenger": "", "zalo": ""}
+
+
+def contact_config() -> dict:
+    return {**CONTACT_DEFAULT, **(storage.read("contact", {}) or {})}
+
+
+@app.get("/api/contact")
+def get_contact():
+    """Công khai — mấy thông tin này vốn để khách bấm gọi, không phải bí mật."""
+    return contact_config()
+
+
+@app.put("/api/contact")
+def update_contact(body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "cai-dat")
+
+    # Số gọi: giữ dấu + và chữ số, bỏ khoảng trắng/gạch cho tel: chạy đúng
+    phone = re.sub(r"[^\d+]", "", str(body.get("phone") or ""))[:20]
+
+    def link_hoac_ten(raw: str, mau: str) -> str:
+        """Khai được cả link đầy đủ lẫn mỗi tên trang / số điện thoại."""
+        v = str(raw or "").strip()
+        if not v:
+            return ""
+        if v.startswith(("http://", "https://")):
+            return clean_link(v)
+        # Chỉ còn là tên trang hoặc số — ghép vào mẫu sẵn
+        v = re.sub(r"[^\w.\-]", "", v)[:60]
+        return mau.format(v) if v else ""
+
+    cfg = {
+        "on": bool(body.get("on", True)),
+        "phone": phone,
+        "messenger": link_hoac_ten(body.get("messenger"), "https://m.me/{}"),
+        "zalo": link_hoac_ten(body.get("zalo"), "https://zalo.me/{}"),
+    }
+    storage.write("contact", cfg)
+    return cfg
+
+
 # ---------------- Logo thương hiệu (đọc: công khai, sửa: cai-dat) ----------------
 
 @app.get("/api/branding")

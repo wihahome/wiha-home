@@ -633,7 +633,7 @@ async function boot() {
   if (hasPerm("danh-gia")) jobs.push(refreshReviews());
   if (hasPerm("quan-tri")) jobs.push(refreshUsers());
   if (hasPerm("cai-dat"))
-    jobs.push(refreshBranding(), refreshTracking(), refreshSlides(), refreshShipping(), refreshAi(), refreshSocial(), refreshHome());
+    jobs.push(refreshBranding(), refreshContact(), refreshTracking(), refreshSlides(), refreshShipping(), refreshAi(), refreshSocial(), refreshHome());
   jobs.push(loadLogoBadge());
 
   // Khung nhờ AI chỉ hiện với người có quyền viết blog
@@ -2275,6 +2275,55 @@ function askDelete({ title, text = "", warn = "", yes = "Xoá", icon = "🗑️"
   return new Promise((resolve) => {
     confirmResolve = resolve;
   });
+}
+
+/* ================== NÚT LIÊN HỆ NỔI ================== */
+const contactForm = document.getElementById("contact-form");
+
+function renderContact(cfg) {
+  const f = contactForm.elements;
+  f.on.checked = cfg.on !== false;
+  f.phone.value = cfg.phone || "";
+  f.messenger.value = cfg.messenger || "";
+  f.zalo.value = cfg.zalo || "";
+}
+
+contactForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = contactForm.elements;
+  const btn = contactForm.querySelector('button[type="submit"]');
+  btn.disabled = true;
+  btn.textContent = "Đang lưu…";
+  try {
+    const saved = await api("/api/contact", {
+      method: "PUT",
+      body: JSON.stringify({
+        on: f.on.checked,
+        phone: f.phone.value,
+        messenger: f.messenger.value,
+        zalo: f.zalo.value,
+      }),
+    });
+    // Server ghép tên trang thành link đầy đủ — hiện lại để shop thấy link thật
+    renderContact(saved);
+    const soKenh = [saved.phone, saved.messenger, saved.zalo].filter(Boolean).length;
+    showToast(
+      !saved.on
+        ? "Đã lưu — nút liên hệ đang TẮT"
+        : soKenh
+          ? `Đã lưu — nút liên hệ có ${soKenh} kênh ✓`
+          : "Đã lưu, nhưng chưa khai kênh nào nên nút chưa hiện"
+    );
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Lưu nút liên hệ";
+  }
+});
+
+async function refreshContact() {
+  renderContact(await api("/api/contact"));
 }
 
 /* ================== CÁC PHẦN TRÊN TRANG CHỦ ================== */

@@ -534,6 +534,118 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 .cat-card:nth-child(8n + 7) { background: var(--blush-soft); }
 .cat-card:nth-child(8n + 8) { background: #e3ecf4; }
 
+/* ---------- Nút liên hệ nổi ---------- */
+.contact-fab {
+  position: fixed;
+  z-index: 90;
+  /* Khung đúng bằng cái nút — menu neo tuyệt đối quanh nó, không chiếm chỗ,
+     nhờ vậy JS tính vị trí theo đúng cỡ nút chứ không lệch vì menu đang ẩn */
+  --fab-size: 56px;
+  width: var(--fab-size);
+  height: var(--fab-size);
+  /* Toạ độ do JS đặt; touch-action none để kéo trên điện thoại không cuộn trang */
+  touch-action: none;
+}
+
+.contact-toggle {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-size: 1.5rem;
+  cursor: grab;
+  box-shadow: 0 6px 20px rgba(90, 62, 40, 0.28);
+  display: grid;
+  place-items: center;
+  transition: transform 0.18s, background 0.18s;
+  /* Kéo nút thì đừng bôi đen chữ */
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.contact-toggle:hover { transform: scale(1.06); }
+.contact-fab.dang-keo .contact-toggle { cursor: grabbing; transform: scale(1.12); }
+
+/* Đổi 💬 thành ✕ khi menu đang mở */
+.contact-toggle .ct-dong { display: none; }
+.contact-fab.open .contact-toggle .ct-mo { display: none; }
+.contact-fab.open .contact-toggle .ct-dong { display: block; }
+.contact-fab.open .contact-toggle { background: var(--ink-soft); }
+
+.contact-items {
+  position: absolute;
+  right: 0;
+  /* Mặc định bung xuống dưới; nút nằm nửa dưới màn hình thì lật lên trên */
+  top: calc(100% + 10px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  /* Chưa mở thì thu lại, không chắn mất nội dung phía sau */
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-8px) scale(0.94);
+  transform-origin: top right;
+  transition: opacity 0.18s, transform 0.18s, visibility 0.18s;
+}
+
+.contact-fab.bung-len .contact-items {
+  top: auto;
+  bottom: calc(100% + 10px);
+  transform: translateY(8px) scale(0.94);
+  transform-origin: bottom right;
+}
+
+.contact-fab.open .contact-items {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+
+.contact-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 16px 9px 10px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 0.92rem;
+  white-space: nowrap;
+  text-decoration: none;
+  box-shadow: 0 4px 14px rgba(90, 62, 40, 0.18);
+  transition: transform 0.15s;
+}
+
+.contact-item:hover { transform: translateX(-3px); }
+
+.ci-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.95rem;
+  color: #fff;
+  flex: 0 0 auto;
+}
+
+.contact-item.goi .ci-icon { background: #3fa06b; }
+.contact-item.mess .ci-icon { background: #0084ff; }
+.contact-item.zalo .ci-icon { background: #0068ff; font-weight: 800; }
+
+@media (max-width: 640px) {
+  .contact-fab { --fab-size: 50px; }
+  .contact-toggle { font-size: 1.3rem; }
+  .contact-item { font-size: 0.86rem; padding: 8px 14px 8px 8px; }
+  .ci-icon { width: 27px; height: 27px; }
+}
+
 /* ---------- Tìm kiếm sản phẩm ---------- */
 .search-bar {
   display: flex;

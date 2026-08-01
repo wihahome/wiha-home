@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=36" />
+  <link rel="stylesheet" href="css/style.css?v=39" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -516,6 +516,39 @@
 
       <hr style="margin:28px 0; border:none; border-top:2px dashed var(--blush)" />
 
+      <h3 style="margin-bottom:6px">💬 Nút liên hệ nổi</h3>
+      <p style="color:var(--ink-soft); font-size:0.93rem; margin-bottom:20px">
+        Nút tròn nổi ở góc mọi trang bán hàng. Khách bấm là bung ra
+        <b>Gọi điện · Messenger · Zalo</b>. Khách còn kéo nút sang chỗ khác được nếu thấy vướng.
+        Ô nào bỏ trống thì ẩn kênh đó đi.
+      </p>
+
+      <form class="admin-form" id="contact-form">
+        <label class="span2" style="display:flex; align-items:center; gap:10px; background:var(--sage-soft); padding:12px 16px; border-radius:14px">
+          <input type="checkbox" name="on" style="width:auto; margin:0" />
+          <span>Hiện nút liên hệ trên web <small style="font-weight:600; color:var(--ink-soft)">(bỏ tick để tạm ẩn)</small></span>
+        </label>
+
+        <label>📞 Số điện thoại
+          <input name="phone" placeholder="VD: 0912345678" />
+          <small class="field-hint">Bấm là máy khách tự mở màn hình gọi</small>
+        </label>
+
+        <label>💬 Messenger
+          <input name="messenger" placeholder="VD: wihahome" />
+          <small class="field-hint">Điền tên trang Facebook, hoặc dán link m.me/... đầy đủ</small>
+        </label>
+
+        <label class="span2">🔵 Zalo
+          <input name="zalo" placeholder="VD: 0912345678" />
+          <small class="field-hint">Điền số Zalo, hoặc dán link zalo.me/... đầy đủ</small>
+        </label>
+
+        <button type="submit" class="btn btn-primary span2">Lưu nút liên hệ</button>
+      </form>
+
+      <hr style="margin:28px 0; border:none; border-top:2px dashed var(--blush)" />
+
       <h3 style="margin-bottom:6px">Mã theo dõi (Pixel) &amp; mã chèn thêm</h3>
       <p style="color:var(--ink-soft); font-size:0.93rem; margin-bottom:20px">
         Dán mã ở đây là tự động chạy trên <b>toàn bộ trang bán hàng</b> (không chạy ở trang quản trị,
@@ -933,6 +966,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=36"></script>
+  <script src="js/admin.js?v=39"></script>
 </body>
 </html>

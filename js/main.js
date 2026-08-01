@@ -962,6 +962,150 @@ function initFilter() {
   apply();
 }
 
+/* ---------- Nút liên hệ nổi ----------
+   Nút tròn nổi trên mọi trang bán hàng, bấm bung ra các kênh liên hệ.
+   Khách kéo được sang chỗ khác nếu thấy vướng, chỗ đã kéo nhớ cho lần sau. */
+
+const CONTACT_POS_KEY = "wh_contact_pos";
+
+async function loadContactWidget() {
+  let cfg;
+  try {
+    cfg = await (await fetch("/api/contact")).json();
+  } catch {
+    return; // Không lấy được thì thôi, web vẫn chạy bình thường
+  }
+  if (!cfg?.on) return;
+
+  const kenh = [
+    cfg.phone && { href: `tel:${cfg.phone}`, icon: "📞", ten: "Gọi điện", cls: "goi" },
+    cfg.messenger && { href: cfg.messenger, icon: "💬", ten: "Messenger", cls: "mess", moiTab: true },
+    cfg.zalo && { href: cfg.zalo, icon: "Z", ten: "Zalo", cls: "zalo", moiTab: true },
+  ].filter(Boolean);
+  if (!kenh.length) return; // Chưa khai kênh nào thì khỏi hiện nút rỗng
+
+  const fab = document.createElement("div");
+  fab.className = "contact-fab";
+  fab.innerHTML = `
+    <div class="contact-items">
+      ${kenh
+        .map(
+          (k) => `
+        <a class="contact-item ${k.cls}" href="${esc(k.href)}"
+           ${k.moiTab ? 'target="_blank" rel="noopener"' : ""}>
+          <span class="ci-icon">${esc(k.icon)}</span><span>${esc(k.ten)}</span>
+        </a>`
+        )
+        .join("")}
+    </div>
+    <button class="contact-toggle" type="button" aria-expanded="false" aria-label="Liên hệ với shop">
+      <span class="ct-mo">💬</span><span class="ct-dong">✕</span>
+    </button>`;
+  document.body.appendChild(fab);
+
+  const nut = fab.querySelector(".contact-toggle");
+
+  /** Đặt nút vào toạ độ, luôn kéo lại cho nằm trong màn hình. */
+  function datViTri(left, top) {
+    const r = fab.getBoundingClientRect();
+    const maxL = Math.max(8, window.innerWidth - r.width - 8);
+    const maxT = Math.max(8, window.innerHeight - r.height - 8);
+    const l = Math.min(Math.max(8, left), maxL);
+    const t = Math.min(Math.max(8, top), maxT);
+    fab.style.left = `${l}px`;
+    fab.style.top = `${t}px`;
+    // Nút nằm nửa dưới thì menu bung lên trên cho khỏi lọt khỏi màn hình
+    fab.classList.toggle("bung-len", t + r.height / 2 > window.innerHeight / 2);
+  }
+
+  function viTriMacDinh() {
+    const r = fab.getBoundingClientRect();
+    datViTri(window.innerWidth - r.width - 18, window.innerHeight - r.height - 18);
+  }
+
+  let daLuu = null;
+  try {
+    daLuu = JSON.parse(localStorage.getItem(CONTACT_POS_KEY));
+  } catch {
+    /* Chỗ cũ hỏng thì dùng chỗ mặc định */
+  }
+  if (daLuu && Number.isFinite(daLuu.left) && Number.isFinite(daLuu.top)) datViTri(daLuu.left, daLuu.top);
+  else viTriMacDinh();
+
+  /* ---- Kéo thả ---- */
+  let dangKeo = false;
+  let daDiChuyen = false;
+  let batX = 0;
+  let batY = 0;
+  let goc = { left: 0, top: 0 };
+
+  /** Bắt/nhả con trỏ có thể ném lỗi (chuột nhả ngoài cửa sổ, id lạ…). Ném ở đây
+      mà không bọc thì đoạn bên dưới không chạy, bấm nút không ra menu. */
+  function batConTro(fn, id) {
+    try {
+      nut[fn]?.(id);
+    } catch {
+      /* Không bắt được thì kéo vẫn chạy bằng toạ độ, bỏ qua */
+    }
+  }
+
+  nut.addEventListener("pointerdown", (e) => {
+    dangKeo = true;
+    daDiChuyen = false;
+    batX = e.clientX;
+    batY = e.clientY;
+    const r = fab.getBoundingClientRect();
+    goc = { left: r.left, top: r.top };
+    batConTro("setPointerCapture", e.pointerId);
+  });
+
+  nut.addEventListener("pointermove", (e) => {
+    if (!dangKeo) return;
+    const dx = e.clientX - batX;
+    const dy = e.clientY - batY;
+    // Ngón tay rung vài pixel vẫn tính là bấm, không phải kéo
+    if (!daDiChuyen && Math.hypot(dx, dy) < 6) return;
+    if (!daDiChuyen) {
+      daDiChuyen = true;
+      fab.classList.add("dang-keo");
+      fab.classList.remove("open"); // Đang kéo thì thu menu lại
+    }
+    datViTri(goc.left + dx, goc.top + dy);
+  });
+
+  function ketThucKeo(e) {
+    if (!dangKeo) return;
+    dangKeo = false;
+    batConTro("releasePointerCapture", e.pointerId);
+    fab.classList.remove("dang-keo");
+
+    if (daDiChuyen) {
+      const r = fab.getBoundingClientRect();
+      localStorage.setItem(CONTACT_POS_KEY, JSON.stringify({ left: r.left, top: r.top }));
+      return; // Vừa kéo xong thì đừng bung menu ra
+    }
+    const mo = fab.classList.toggle("open");
+    nut.setAttribute("aria-expanded", String(mo));
+  }
+
+  nut.addEventListener("pointerup", ketThucKeo);
+  nut.addEventListener("pointercancel", ketThucKeo);
+
+  // Bấm ra ngoài thì thu menu lại
+  document.addEventListener("click", (e) => {
+    if (!fab.contains(e.target)) {
+      fab.classList.remove("open");
+      nut.setAttribute("aria-expanded", "false");
+    }
+  });
+
+  // Xoay ngang màn hình / đổi cỡ cửa sổ thì kéo nút về lại trong màn
+  window.addEventListener("resize", () => {
+    const r = fab.getBoundingClientRect();
+    datViTri(r.left, r.top);
+  });
+}
+
 /* ---------- Menu mobile ---------- */
 document.getElementById("menu-toggle").addEventListener("click", () => {
   document.getElementById("nav").classList.toggle("open");
@@ -1012,6 +1156,7 @@ if (headerSearch) {
 renderCart();
 loadSlides();
 loadLogo();
+loadContactWidget();
 
 (async () => {
   // Phí ship phải có trước để nhãn {freeship} trong ô cam kết hiện đúng số,
