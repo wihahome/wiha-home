@@ -2874,18 +2874,24 @@ const emailForm = document.getElementById("email-form");
 
 function renderEmail(cfg) {
   const f = emailForm.elements;
-  f.fromEmail.value = cfg.fromEmail || "";
-  f.resendKey.value = ""; // Không bao giờ điền lại khoá — server không gửi khoá về
-  document.getElementById("resend-status").innerHTML = cfg.hasResendKey
-    ? "✅ Đã có khoá — để trống nếu không muốn đổi"
-    : "⚠️ Chưa có khoá — quên mật khẩu sẽ không gửi được email";
+  f.gmailAddress.value = cfg.gmailAddress || "";
+  f.fromName.value = cfg.fromName || "";
+  f.gmailAppPassword.value = ""; // Không bao giờ điền lại mật khẩu — server không gửi về
+  document.getElementById("gmail-status").innerHTML = cfg.hasAppPassword
+    ? "✅ Đã có Mật khẩu ứng dụng — để trống nếu không muốn đổi"
+    : "⚠️ Chưa có Mật khẩu ứng dụng — quên mật khẩu sẽ không gửi được email";
 }
 
 async function saveEmail(extra = {}) {
   const f = emailForm.elements;
   return api("/api/email/settings", {
     method: "PUT",
-    body: JSON.stringify({ resendKey: f.resendKey.value, fromEmail: f.fromEmail.value, ...extra }),
+    body: JSON.stringify({
+      gmailAddress: f.gmailAddress.value,
+      gmailAppPassword: f.gmailAppPassword.value,
+      fromName: f.fromName.value,
+      ...extra,
+    }),
   });
 }
 
@@ -2905,17 +2911,17 @@ emailForm.addEventListener("submit", async (e) => {
   }
 });
 
-document.getElementById("clear-resend-key").addEventListener("click", async () => {
+document.getElementById("clear-app-password").addEventListener("click", async () => {
   const ok = await askDelete({
     icon: "🔑",
-    title: "Xoá khoá API Resend?",
-    text: "Sau đó email quên mật khẩu sẽ không gửi được nữa, tới khi khai lại khoá mới.",
-    yes: "Xoá khoá",
+    title: "Xoá Mật khẩu ứng dụng?",
+    text: "Sau đó email quên mật khẩu sẽ không gửi được nữa, tới khi khai lại mật khẩu mới.",
+    yes: "Xoá mật khẩu",
   });
   if (!ok) return;
   try {
-    renderEmail(await saveEmail({ clearResendKey: true }));
-    showToast("Đã xoá khoá Resend");
+    renderEmail(await saveEmail({ clearAppPassword: true }));
+    showToast("Đã xoá Mật khẩu ứng dụng");
   } catch (err) {
     if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
   }

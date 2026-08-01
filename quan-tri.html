@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=46" />
+  <link rel="stylesheet" href="css/style.css?v=47" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -702,26 +702,28 @@
 
       <h3 style="margin-bottom:6px">📧 Gửi email (quên mật khẩu)</h3>
       <p style="color:var(--ink-soft); font-size:0.93rem; margin-bottom:20px">
-        Dùng để gửi email "Đặt lại mật khẩu" khi khách quên mật khẩu tài khoản. Đăng ký miễn phí tại
-        <a href="https://resend.com" target="_blank" rel="noopener">resend.com</a>, lấy khoá API rồi dán vào đây.
-        Muốn gửi được tới email của <b>bất kỳ khách nào</b> (không chỉ email bạn dùng đăng ký Resend),
-        cần xác minh tên miền của shop trong Resend rồi đổi ô "Gửi từ" bên dưới cho khớp.
+        Dùng để gửi email "Đặt lại mật khẩu" khi khách quên mật khẩu tài khoản — gửi qua chính Gmail của bạn,
+        không cần tên miền riêng. Cần bật <b>Xác minh 2 bước</b> cho tài khoản Google trước, sau đó lấy
+        <b>Mật khẩu ứng dụng (App Password)</b> tại đường link bên dưới rồi dán vào đây.
       </p>
 
       <form class="admin-form" id="email-form">
-        <label>Khoá API Resend
-          <input name="resendKey" type="password" autocomplete="off" placeholder="re_..." />
-          <small class="field-hint" id="resend-status"></small>
+        <label>Email Gmail dùng để gửi
+          <input name="gmailAddress" type="email" placeholder="shopcuaban@gmail.com" />
         </label>
 
-        <label>Gửi từ (tên + email)
-          <input name="fromEmail" placeholder="WIHA HOME <no-reply@wihahome.click>" />
-          <small class="field-hint">Chưa xác minh tên miền thì chỉ gửi được tới đúng email bạn dùng đăng ký Resend</small>
+        <label>Mật khẩu ứng dụng (App Password)
+          <input name="gmailAppPassword" type="password" autocomplete="off" placeholder="16 ký tự Google cấp" />
+          <small class="field-hint" id="gmail-status"></small>
+        </label>
+
+        <label class="span2">Tên hiển thị (hiện trong email khách nhận được)
+          <input name="fromName" placeholder="WIHA HOME" />
         </label>
 
         <div class="ai-actions span2">
-          <button type="button" class="btn-sm btn-del" id="clear-resend-key">Xoá khoá</button>
-          <a class="btn-sm btn-edit" style="text-decoration:none" href="https://resend.com/api-keys" target="_blank" rel="noopener">Lấy khoá ↗</a>
+          <button type="button" class="btn-sm btn-del" id="clear-app-password">Xoá mật khẩu</button>
+          <a class="btn-sm btn-edit" style="text-decoration:none" href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">Lấy Mật khẩu ứng dụng ↗</a>
         </div>
 
         <button type="submit" class="btn btn-primary span2">Lưu cài đặt email</button>
@@ -1129,6 +1131,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=46"></script>
+  <script src="js/admin.js?v=47"></script>
 </body>
 </html>

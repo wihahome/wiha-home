@@ -27,10 +27,12 @@ import json
 import random
 import re
 import secrets
+import smtplib
 import unicodedata
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta
+from email.message import EmailMessage
 from pathlib import Path
 
 import time
@@ -2315,11 +2317,12 @@ def update_tracking(body: dict = Body(...), x_auth_token: str | None = Header(No
     return cfg
 
 
-# ---------------- Gửi email (quên mật khẩu) — qua Resend, quyền: cai-dat ----------------
+# ---------------- Gửi email (quên mật khẩu) — qua Gmail SMTP, quyền: cai-dat ----------------
 
 EMAIL_DEFAULT = {
-    "resendKey": "",
-    "fromEmail": "WIHA HOME <onboarding@resend.dev>",
+    "gmailAddress": "",
+    "gmailAppPassword": "",
+    "fromName": "WIHA HOME",
 }
 
 
@@ -2329,25 +2332,32 @@ def email_settings() -> dict:
 
 def public_email_settings() -> dict:
     cfg = email_settings()
-    return {"hasResendKey": bool(cfg["resendKey"]), "fromEmail": cfg["fromEmail"]}
+    return {
+        "gmailAddress": cfg["gmailAddress"],
+        "hasAppPassword": bool(cfg["gmailAppPassword"]),
+        "fromName": cfg["fromName"],
+    }
 
 
 def send_email(to: str, subject: str, html: str) -> bool:
-    """Gửi email qua Resend. Không có khoá hoặc gửi lỗi thì lặng lẽ trả False —
-    các chỗ gọi hàm này không nên để cả API sập chỉ vì gửi email trục trặc."""
+    """Gửi email qua Gmail SMTP (Mật khẩu ứng dụng). Chưa cấu hình hoặc gửi lỗi
+    thì lặng lẽ trả False — các chỗ gọi hàm này không nên để cả API sập chỉ vì
+    gửi email trục trặc."""
     cfg = email_settings()
-    if not cfg["resendKey"]:
+    if not cfg["gmailAddress"] or not cfg["gmailAppPassword"]:
         return False
     try:
-        http_post_json(
-            "https://api.resend.com/emails",
-            {"from": cfg["fromEmail"], "to": [to], "subject": subject, "html": html},
-            {"Authorization": f"Bearer {cfg['resendKey']}"},
-            15,
-        )
+        msg = EmailMessage()
+        msg["Subject"] = subject
+        msg["From"] = f'{cfg["fromName"]} <{cfg["gmailAddress"]}>'
+        msg["To"] = to
+        msg.set_content("Mẹ cần trình đọc email hỗ trợ HTML để xem nội dung này.")
+        msg.add_alternative(html, subtype="html")
+        with smtplib.SMTP("smtp.gmail.com", 587, timeout=15) as server:
+            server.starttls()
+            server.login(cfg["gmailAddress"], cfg["gmailAppPassword"])
+            server.send_message(msg)
         return True
-    except urllib.error.HTTPError:
-        return False
     except Exception:
         return False
 
@@ -2363,16 +2373,25 @@ def update_email_settings(body: dict = Body(...), x_auth_token: str | None = Hea
     require_perm(x_auth_token, "cai-dat")
     cfg = email_settings()
 
-    if body.get("clearResendKey"):
-        cfg["resendKey"] = ""
-    else:
-        new_key = (body.get("resendKey") or "").strip()
-        if new_key:
-            cfg["resendKey"] = new_key[:300]
+    gmail = (body.get("gmailAddress") or "").strip().lower()
+    if gmail:
+        if not EMAIL_RE.match(gmail):
+            raise HTTPException(400, "Email Gmail chưa đúng định dạng")
+        cfg["gmailAddress"] = gmail
 
-    from_email = (body.get("fromEmail") or "").strip()
-    if from_email:
-        cfg["fromEmail"] = from_email[:200]
+    if body.get("clearAppPassword"):
+        cfg["gmailAppPassword"] = ""
+    else:
+        new_pw = (body.get("gmailAppPassword") or "").strip()
+        if new_pw:
+            # Google hiện Mật khẩu ứng dụng có khoảng trắng cho dễ đọc (dạng "abcd efgh
+            # ijkl mnop") nhưng mật khẩu thật không có khoảng trắng — lỡ khách dán
+            # nguyên cả khoảng trắng thì đăng nhập SMTP sẽ sai, nên bỏ đi cho chắc
+            cfg["gmailAppPassword"] = new_pw.replace(" ", "")[:100]
+
+    from_name = (body.get("fromName") or "").strip()
+    if from_name:
+        cfg["fromName"] = from_name[:100]
 
     storage.write("email", cfg)
     return public_email_settings()
