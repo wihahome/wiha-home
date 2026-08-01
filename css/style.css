@@ -1455,9 +1455,24 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 
 .wheel-subtitle { color: var(--ink-soft); font-size: 0.9rem; margin: 0 0 16px; }
 
+.wheel-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 36px;
+  align-items: center;
+}
+
+.wheel-info { text-align: left; }
+.wheel-action { text-align: center; }
+
 .wheel-inline .wheel-spin-btn { max-width: 280px; margin: 0 auto; }
 
 .wheel-inline .wheel-result { max-width: 360px; margin: 16px auto 0; }
+
+@media (max-width: 720px) {
+  .wheel-split { grid-template-columns: 1fr; gap: 8px; }
+  .wheel-info { text-align: center; }
+}
 
 .wheel-stage {
   position: relative;

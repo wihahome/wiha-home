@@ -1833,23 +1833,29 @@ async function loadWheel() {
     <span class="wheel-deco wheel-deco-1">✨</span>
     <span class="wheel-deco wheel-deco-2">🎊</span>
     <span class="wheel-deco wheel-deco-3">🎉</span>
-    <h2>${esc(cfg.title || "Quay là trúng 🎡")}</h2>
-    ${cfg.subtitle ? `<p class="wheel-subtitle">${esc(cfg.subtitle)}</p>` : ""}
-    <div class="wheel-stage">
-      ${lightsHtml}
-      <div class="wheel-pointer">▼</div>
-      <div class="wheel-circle" id="wheel-circle" style="background:${stops ? `conic-gradient(${stops})` : "var(--sage-soft)"}">
-        ${labelsHtml}
-        <div class="wheel-hub">🎁</div>
+    <div class="wheel-split">
+      <div class="wheel-info">
+        <h2>${esc(cfg.title || "Quay là trúng 🎡")}</h2>
+        ${cfg.subtitle ? `<p class="wheel-subtitle">${esc(cfg.subtitle)}</p>` : ""}
       </div>
-    </div>
-    <button class="btn btn-primary wheel-spin-btn" id="wheel-spin-btn" type="button">QUAY NGAY 🎉</button>
-    <div class="wheel-result hidden" id="wheel-result">
-      <div class="wheel-result-text" id="wheel-result-text"></div>
-      <div class="wheel-result-actions hidden" id="wheel-result-actions">
-        <button class="btn btn-primary" id="wheel-use-now" type="button">Dùng mã này ngay</button>
-        <button class="btn btn-sage" id="wheel-view-saved" type="button">Xem mã đã lưu</button>
-        <small class="wheel-save-note">Mã đã được lưu theo số điện thoại tài khoản của mẹ — xem lại bất cứ lúc nào bằng nút "Có mã đã lưu? Tra cứu" trong giỏ hàng.</small>
+      <div class="wheel-action">
+        <div class="wheel-stage">
+          ${lightsHtml}
+          <div class="wheel-pointer">▼</div>
+          <div class="wheel-circle" id="wheel-circle" style="background:${stops ? `conic-gradient(${stops})` : "var(--sage-soft)"}">
+            ${labelsHtml}
+            <div class="wheel-hub">🎁</div>
+          </div>
+        </div>
+        <button class="btn btn-primary wheel-spin-btn" id="wheel-spin-btn" type="button">QUAY NGAY 🎉</button>
+        <div class="wheel-result hidden" id="wheel-result">
+          <div class="wheel-result-text" id="wheel-result-text"></div>
+          <div class="wheel-result-actions hidden" id="wheel-result-actions">
+            <button class="btn btn-primary" id="wheel-use-now" type="button">Dùng mã này ngay</button>
+            <button class="btn btn-sage" id="wheel-view-saved" type="button">Xem mã đã lưu</button>
+            <small class="wheel-save-note">Mã đã được lưu theo số điện thoại tài khoản của mẹ — xem lại bất cứ lúc nào bằng nút "Có mã đã lưu? Tra cứu" trong giỏ hàng.</small>
+          </div>
+        </div>
       </div>
     </div>`;
   section.classList.remove("hidden");
