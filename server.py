@@ -23,6 +23,7 @@ Các quyền:
 import base64
 import hashlib
 import hmac
+import html
 import json
 import random
 import re
@@ -1336,10 +1337,12 @@ def spin_wheel(x_customer_token: str | None = Header(None)):
 
 
 @app.get("/api/coupons/lookup")
-def lookup_coupons(phone: str = ""):
-    """Công khai — khách gõ số điện thoại để xem lại các mã đã trúng từ vòng
-    quay (mã được tự gắn theo số điện thoại của tài khoản lúc quay trúng)."""
-    phone_digits = digits_only(phone)
+def lookup_coupons(x_customer_token: str | None = Header(None)):
+    """Chỉ khách đã đăng nhập mới tra được, và luôn dùng SĐT của chính tài
+    khoản đang đăng nhập — không nhận SĐT tuỳ ý từ client nữa, tránh việc
+    ai đó dò/đoán số điện thoại người khác để lấy trộm mã giảm giá của họ."""
+    cust = current_customer(x_customer_token)
+    phone_digits = digits_only(cust["phone"])
     if not phone_digits:
         return []
     today = hom_nay()
@@ -1690,7 +1693,7 @@ def forgot_password(body: dict = Body(...), request: Request = None):
             cust["email"],
             "Đặt lại mật khẩu — WIHA HOME",
             f"""
-            <p>Chào {cust['name']},</p>
+            <p>Chào {html.escape(cust['name'])},</p>
             <p>Bạn (hoặc ai đó) vừa yêu cầu đặt lại mật khẩu cho tài khoản WIHA HOME.
             Bấm vào link bên dưới để đặt mật khẩu mới — link có hiệu lực trong {RESET_TOKEN_HOURS} giờ:</p>
             <p><a href="{link}">{link}</a></p>
@@ -1753,7 +1756,11 @@ def update_customer(cid: str, body: dict = Body(...), x_auth_token: str | None =
         if c["id"] == cid:
             c["note"] = (body.get("note") or "").strip()
             storage.write("customers", customers)
-            return c
+            # Không trả chuỗi mật khẩu ra ngoài, kể cả cho quản trị viên đã có
+            # quyền — giống cách GET /api/customers đang làm
+            out = {**c, "hasPassword": bool(c.get("password"))}
+            out.pop("password", None)
+            return out
     raise HTTPException(404, "Không tìm thấy khách hàng")
 
 

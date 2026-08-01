@@ -1773,8 +1773,11 @@ async function openLookupModal() {
   resultsEl.innerHTML = '<div class="lookup-empty">Đang tra…</div>';
   lookupModal.classList.add("open");
   try {
-    const list = await (await fetch(`/api/coupons/lookup?phone=${encodeURIComponent(currentCustomer.phone)}`)).json();
-    if (!Array.isArray(list) || !list.length) {
+    const res = await fetch("/api/coupons/lookup", {
+      headers: { "x-customer-token": localStorage.getItem(CUSTOMER_TOKEN_KEY) || "" },
+    });
+    const list = await res.json();
+    if (!res.ok || !Array.isArray(list) || !list.length) {
       resultsEl.innerHTML = '<div class="lookup-empty">Mẹ chưa có mã nào được lưu.</div>';
       return;
     }
