@@ -1825,15 +1825,22 @@ async function loadWheel() {
       return `<span class="wheel-slot-label" data-angle="${angle}">${esc(s.label)}</span>`;
     })
     .join("");
+  // Dãy đèn nhấp nháy quanh vòng quay cho có không khí hội chợ — thuần trang
+  // trí, không liên quan số ô phần thưởng nên cố định 16 bóng cho đều đẹp
+  const lightsHtml = Array.from({ length: 16 }, (_, i) => `<span class="wheel-light" data-angle="${(360 / 16) * i}"></span>`).join("");
 
   mount.innerHTML = `
+    <span class="wheel-deco wheel-deco-1">✨</span>
+    <span class="wheel-deco wheel-deco-2">🎊</span>
+    <span class="wheel-deco wheel-deco-3">🎉</span>
     <h2>${esc(cfg.title || "Quay là trúng 🎡")}</h2>
     ${cfg.subtitle ? `<p class="wheel-subtitle">${esc(cfg.subtitle)}</p>` : ""}
     <div class="wheel-stage">
+      ${lightsHtml}
       <div class="wheel-pointer">▼</div>
       <div class="wheel-circle" id="wheel-circle" style="background:${stops ? `conic-gradient(${stops})` : "var(--sage-soft)"}">
         ${labelsHtml}
-        <div class="wheel-hub"></div>
+        <div class="wheel-hub">🎁</div>
       </div>
     </div>
     <button class="btn btn-primary wheel-spin-btn" id="wheel-spin-btn" type="button">QUAY NGAY 🎉</button>
@@ -1854,6 +1861,11 @@ async function loadWheel() {
     mount.querySelectorAll(".wheel-slot-label").forEach((el) => {
       const angle = Number(el.dataset.angle) || 0;
       el.style.transform = `translate(-50%, -50%) rotate(${angle}deg) translateY(${-r}px) rotate(${-angle}deg)`;
+    });
+    const lightR = circle.clientWidth / 2 + 9;
+    mount.querySelectorAll(".wheel-light").forEach((el) => {
+      const angle = Number(el.dataset.angle) || 0;
+      el.style.transform = `translate(-50%, -50%) rotate(${angle}deg) translateY(${-lightR}px)`;
     });
   }
   layoutWheelLabels();

@@ -1433,12 +1433,23 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 
 /* ---------- Vòng quay may mắn (nhúng ngay trong trang, cạnh khối đăng ký thành viên) ---------- */
 .wheel-inline {
+  position: relative;
   background: linear-gradient(135deg, var(--blush-soft) 0%, var(--sage-soft) 100%);
   border-radius: calc(var(--radius) + 8px);
   padding: 40px 24px;
   text-align: center;
   box-shadow: var(--shadow-soft);
 }
+
+.wheel-deco {
+  position: absolute;
+  font-size: 1.5rem;
+  opacity: 0.6;
+  pointer-events: none;
+}
+.wheel-deco-1 { top: 18px; left: 22px; }
+.wheel-deco-2 { top: 26px; right: 26px; font-size: 1.3rem; }
+.wheel-deco-3 { bottom: 22px; left: 34px; font-size: 1.2rem; }
 
 .wheel-inline h2 { font-family: var(--font-head); font-size: 1.6rem; margin-bottom: 6px; }
 
@@ -1464,6 +1475,26 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   color: var(--accent-dark);
   z-index: 3;
   filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.2));
+}
+
+.wheel-light {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffd97a;
+  box-shadow: 0 0 6px 2px rgba(255, 199, 79, 0.75);
+  animation: wheel-light-twinkle 1.6s ease-in-out infinite;
+}
+.wheel-light:nth-child(odd) { animation-delay: 0.35s; }
+.wheel-light:nth-child(3n) { animation-delay: 0.7s; }
+.wheel-light:nth-child(4n) { animation-delay: 1.05s; }
+
+@keyframes wheel-light-twinkle {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
 }
 
 .wheel-circle {
@@ -1492,15 +1523,21 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   background: var(--cream-soft);
   box-shadow: var(--shadow-soft);
   transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  font-size: 1.1rem;
 }
 
-.wheel-spin-btn { width: 100%; }
+.wheel-spin-btn {
+  width: 100%;
+  box-shadow: 0 0 0 4px rgba(217, 142, 126, 0.18);
+}
 
 .wheel-result { margin-top: 16px; }
 
@@ -1527,6 +1564,10 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   .wheel-inline { padding: 30px 16px; }
   .wheel-stage { width: 200px; height: 200px; }
   .wheel-slot-label { width: 68px; font-size: 0.66rem; }
+  .wheel-deco { font-size: 1.1rem; opacity: 0.5; }
+  .wheel-deco-1 { top: 10px; left: 10px; }
+  .wheel-deco-2 { top: 14px; right: 12px; font-size: 1rem; }
+  .wheel-deco-3 { bottom: 12px; left: 16px; font-size: 0.95rem; }
 }
 
 .cart-note {
