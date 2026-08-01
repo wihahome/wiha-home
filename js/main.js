@@ -1803,6 +1803,30 @@ function updateCouponLookupVisibility() {
 }
 document.addEventListener("bm-account-changed", updateCouponLookupVisibility);
 
+/** Pháo hoa bắn ra từ tâm vòng quay lúc trúng thưởng — thuần trang trí,
+    tự dọn sạch DOM sau khi bay xong, không tồn lại làm nặng trang. */
+function fireWheelConfetti(container) {
+  if (!container) return;
+  const bits = ["🎆", "✨", "🎉", "⭐", "💥", "🎊"];
+  const frag = document.createDocumentFragment();
+  const spawned = [];
+  for (let i = 0; i < 26; i++) {
+    const angle = Math.random() * 360;
+    const dist = 70 + Math.random() * 100;
+    const el = document.createElement("span");
+    el.className = "wheel-confetti";
+    el.textContent = bits[Math.floor(Math.random() * bits.length)];
+    el.style.setProperty("--tx", `${Math.cos((angle * Math.PI) / 180) * dist}px`);
+    el.style.setProperty("--ty", `${Math.sin((angle * Math.PI) / 180) * dist}px`);
+    el.style.setProperty("--rot", `${Math.random() * 480 - 240}deg`);
+    el.style.animationDelay = `${Math.random() * 0.15}s`;
+    frag.appendChild(el);
+    spawned.push(el);
+  }
+  container.appendChild(frag);
+  setTimeout(() => spawned.forEach((el) => el.remove()), 1500);
+}
+
 /* ---------- Vòng quay may mắn (nhúng ngay trong trang, không hiện popup, bắt buộc đăng nhập mới quay được) ---------- */
 async function loadWheel() {
   const section = document.getElementById("wheel-section");
@@ -1933,6 +1957,7 @@ async function loadWheel() {
         resultActions.classList.remove("hidden");
         resultActions.dataset.code = data.prize.code;
         wonPrize = true;
+        fireWheelConfetti(mount.querySelector(".wheel-stage"));
       } else {
         resultText.innerHTML = esc(data.label || "Chúc mẹ may mắn lần sau 💛");
         delete resultActions.dataset.code;
