@@ -29,6 +29,35 @@ function esc(s) {
 const escHtml = esc;
 const escAttr = esc;
 
+/** Thêm nút 👁️ ẩn/hiện cho một ô mật khẩu. Gọi được nhiều lần trên cùng một ô
+    mà không lặp nút — dùng cho mọi ô type="password" trên trang, kể cả những
+    ô dựng bằng JS (modal đăng nhập/đăng ký…). */
+function addPasswordToggle(input) {
+  if (!input || input.dataset.pwToggle) return;
+  input.dataset.pwToggle = "1";
+  const wrap = document.createElement("div");
+  wrap.className = "pw-field";
+  input.parentNode.insertBefore(wrap, input);
+  wrap.appendChild(input);
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "pw-toggle";
+  btn.setAttribute("aria-label", "Hiện/ẩn mật khẩu");
+  btn.textContent = "👁️";
+  btn.addEventListener("click", () => {
+    const showing = input.type === "text";
+    input.type = showing ? "password" : "text";
+    btn.textContent = showing ? "👁️" : "🙈";
+  });
+  wrap.appendChild(btn);
+}
+
+/** Quét toàn trang, gắn nút ẩn/hiện cho mọi ô mật khẩu đang có — gọi lại được
+    an toàn sau khi có modal mới vừa dựng thêm ô mật khẩu. */
+function addAllPasswordToggles() {
+  document.querySelectorAll('input[type="password"]').forEach(addPasswordToggle);
+}
+
 /** Bỏ dấu + chữ thường, để gõ "bim sua" vẫn tìm ra "bỉm sữa". */
 function noAccent(s) {
   return String(s || "")
@@ -1176,6 +1205,76 @@ function openAuthModal(mode, onSuccess) {
   authModal.classList.add("open");
 }
 
+/* ---------- Đổi mật khẩu (khách đã đăng nhập) ---------- */
+function buildChangePasswordModal() {
+  const wrap = document.createElement("div");
+  wrap.className = "modal-overlay";
+  wrap.id = "change-pw-modal";
+  wrap.innerHTML = `
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Đổi mật khẩu 🔑</h3>
+        <button class="cart-close" id="change-pw-close" aria-label="Đóng">✕</button>
+      </div>
+      <form id="change-pw-form">
+        <label>Mật khẩu hiện tại <input name="current" type="password" required autocomplete="current-password" /></label>
+        <label>Mật khẩu mới <input name="new" type="password" required minlength="6" placeholder="Ít nhất 6 ký tự" autocomplete="new-password" /></label>
+        <button type="submit" class="btn btn-primary" style="width:100%">Đổi mật khẩu</button>
+        <button type="button" class="auth-link-btn" id="change-pw-forgot-link">Quên mật khẩu hiện tại?</button>
+        <p class="form-msg hidden" id="change-pw-msg"></p>
+      </form>
+    </div>`;
+  document.body.appendChild(wrap);
+
+  const form = wrap.querySelector("#change-pw-form");
+  const msgEl = wrap.querySelector("#change-pw-msg");
+
+  wrap.addEventListener("click", (e) => {
+    if (e.target === wrap) wrap.classList.remove("open");
+  });
+  wrap.querySelector("#change-pw-close").addEventListener("click", () => wrap.classList.remove("open"));
+
+  wrap.querySelector("#change-pw-forgot-link").addEventListener("click", () => {
+    wrap.classList.remove("open");
+    openAuthModal("login");
+    authModal.querySelector("#auth-forgot-link").click();
+  });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(form));
+    const btn = form.querySelector('button[type="submit"]');
+    msgEl.classList.add("hidden");
+    btn.disabled = true;
+    btn.textContent = "Đang lưu…";
+    try {
+      const res = await fetch("/api/customers/change-password", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-customer-token": localStorage.getItem(CUSTOMER_TOKEN_KEY) || "",
+        },
+        body: JSON.stringify(data),
+      });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(result.detail || "Đổi mật khẩu chưa được, thử lại nhé");
+      wrap.classList.remove("open");
+      form.reset();
+      showToast("Đã đổi mật khẩu ✓");
+    } catch (err) {
+      msgEl.textContent = err.message || "Đổi mật khẩu chưa được, thử lại nhé";
+      msgEl.classList.remove("hidden");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Đổi mật khẩu";
+    }
+  });
+
+  return wrap;
+}
+
+const changePwModal = buildChangePasswordModal();
+
 /* ---------- Nút tài khoản trên header ---------- */
 const accountBtn = document.getElementById("account-btn");
 let accountMenuEl = null;
@@ -1199,11 +1298,18 @@ accountBtn?.addEventListener("click", () => {
   accountMenuEl.innerHTML = `
     <div class="who">👋 ${esc(currentCustomer.name)}</div>
     <div class="sub">@${esc(currentCustomer.username)}</div>
+    <button type="button" id="account-change-pw-btn">Đổi mật khẩu</button>
     <button type="button" id="account-logout-btn">Đăng xuất</button>`;
   document.body.appendChild(accountMenuEl);
   const r = accountBtn.getBoundingClientRect();
   accountMenuEl.style.top = `${r.bottom + 8}px`;
   accountMenuEl.style.right = `${window.innerWidth - r.right}px`;
+  accountMenuEl.querySelector("#account-change-pw-btn").addEventListener("click", () => {
+    closeAccountMenu();
+    changePwModal.querySelector("#change-pw-form").reset();
+    changePwModal.querySelector("#change-pw-msg").classList.add("hidden");
+    changePwModal.classList.add("open");
+  });
   accountMenuEl.querySelector("#account-logout-btn").addEventListener("click", () => {
     clearCustomerSession();
     closeAccountMenu();
@@ -1852,6 +1958,7 @@ loadFooter();
 loadContactWidget();
 fetchCustomerMe();
 loadWheel();
+addAllPasswordToggles();
 
 (async () => {
   // Phí ship phải có trước để nhãn {freeship} trong ô cam kết hiện đúng số,

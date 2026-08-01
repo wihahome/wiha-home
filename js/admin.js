@@ -44,6 +44,32 @@ function formatVnd(n) {
   return n.toLocaleString("vi-VN") + "đ";
 }
 
+/** Thêm nút 👁️ ẩn/hiện cho một ô mật khẩu/khoá API — dùng chung cho mọi ô
+    type="password" trong trang quản trị. Gọi lại an toàn, không lặp nút. */
+function addPasswordToggle(input) {
+  if (!input || input.dataset.pwToggle) return;
+  input.dataset.pwToggle = "1";
+  const wrap = document.createElement("div");
+  wrap.className = "pw-field";
+  input.parentNode.insertBefore(wrap, input);
+  wrap.appendChild(input);
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "pw-toggle";
+  btn.setAttribute("aria-label", "Hiện/ẩn mật khẩu");
+  btn.textContent = "👁️";
+  btn.addEventListener("click", () => {
+    const showing = input.type === "text";
+    input.type = showing ? "password" : "text";
+    btn.textContent = showing ? "👁️" : "🙈";
+  });
+  wrap.appendChild(btn);
+}
+
+function addAllPasswordToggles() {
+  document.querySelectorAll('input[type="password"]').forEach(addPasswordToggle);
+}
+
 function token() {
   return localStorage.getItem(TOKEN_KEY) || "";
 }
@@ -3026,6 +3052,7 @@ async function refreshEmail() {
 }
 
 /* ---------- Khởi tạo: còn phiên thì vào thẳng ---------- */
+addAllPasswordToggles();
 if (token()) {
   boot().catch(() => showLogin());
 } else {

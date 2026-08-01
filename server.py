@@ -1644,6 +1644,32 @@ def customer_me(x_customer_token: str | None = Header(None)):
     return public_customer(current_customer(x_customer_token))
 
 
+@app.post("/api/customers/change-password")
+def customer_change_password(body: dict = Body(...), x_customer_token: str | None = Header(None)):
+    cust = current_customer(x_customer_token)
+    if not verify_password(body.get("current") or "", cust.get("password") or ""):
+        raise HTTPException(400, "Mật khẩu hiện tại chưa đúng")
+    new = body.get("new") or ""
+    if len(new) < 6:
+        raise HTTPException(400, "Mật khẩu mới cần ít nhất 6 ký tự")
+
+    customers = storage.read("customers", [])
+    for c in customers:
+        if c["id"] == cust["id"]:
+            c["password"] = hash_password(new)
+    storage.write("customers", customers)
+
+    # Đá mọi phiên khác của chính khách này ra, giữ lại phiên đang đổi mật khẩu
+    sessions = load_customer_sessions()
+    con_lai = {
+        t: s for t, s in sessions.items()
+        if s["customerId"] != cust["id"] or t == x_customer_token
+    }
+    if len(con_lai) != len(sessions):
+        storage.write("customer_sessions", con_lai)
+    return {"ok": True}
+
+
 @app.post("/api/customers/forgot-password")
 def forgot_password(body: dict = Body(...), request: Request = None):
     """Luôn trả {"ok": True} dù email có trong hệ thống hay không — tránh lộ
