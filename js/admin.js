@@ -619,6 +619,9 @@ async function boot() {
 
   document.getElementById("whoami").textContent = `👋 ${me.name}`;
 
+  // Còn dùng mật khẩu cấp lần đầu thì nhắc cho tới khi đổi
+  document.getElementById("canh-bao-mat-khau").classList.toggle("hidden", !me.matKhauMacDinh);
+
   // Hiện thống kê + tab theo quyền
   document.querySelectorAll("[data-perm]").forEach((el) => {
     el.classList.toggle("hidden", !hasPerm(el.dataset.perm));
@@ -2638,6 +2641,10 @@ document.getElementById("change-pass-btn").addEventListener("click", () => {
   passModal.classList.add("open");
 });
 
+document.getElementById("doi-mat-khau-ngay").addEventListener("click", () => {
+  document.getElementById("change-pass-btn").click();
+});
+
 document.getElementById("pass-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = e.target.elements;
@@ -2647,7 +2654,9 @@ document.getElementById("pass-form").addEventListener("submit", async (e) => {
       body: JSON.stringify({ current: f.current.value, new: f.new.value }),
     });
     passModal.classList.remove("open");
-    showToast("Đã đổi mật khẩu ✓");
+    // Đổi xong thì cảnh báo mật khẩu mặc định biến mất
+    document.getElementById("canh-bao-mat-khau").classList.add("hidden");
+    showToast("Đã đổi mật khẩu ✓ — các máy khác đang đăng nhập đã bị đăng xuất");
   } catch (err) {
     if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
   }

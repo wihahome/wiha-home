@@ -2194,6 +2194,30 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 
 .model-chips button:hover { background: var(--blush-soft); border-color: var(--accent); }
 
+/* ---- Cảnh báo mật khẩu mặc định ---- */
+.canh-bao-mat-khau {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: #f8e3de;
+  border: 2px solid #c4553f;
+}
+
+.canh-bao-mat-khau b { color: #a8402f; font-size: 1rem }
+
+.canh-bao-mat-khau p {
+  margin-top: 4px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.canh-bao-mat-khau > div { flex: 1; min-width: 240px }
+
 /* ---- Hộp xác nhận xoá ---- */
 .confirm-box { text-align: center; }
 

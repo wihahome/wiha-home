@@ -32,7 +32,8 @@ import urllib.request
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from fastapi import Body, FastAPI, Header, HTTPException, Response
+import time
+from fastapi import Body, FastAPI, Header, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 
 import storage
@@ -43,6 +44,10 @@ ALL_PERMS = [
     "quan-tri", "san-pham", "don-hang", "blog", "khach-hang", "danh-gia", "cai-dat",
 ]
 SESSION_DAYS = 7
+
+# Mật khẩu cấp lần đầu. Ai cũng đoán được nên trang quản trị sẽ cảnh báo đỏ
+# cho tới khi đổi — xem cờ "matKhauMacDinh" trả về lúc đăng nhập.
+DEFAULT_PASSWORD = "wiha123"
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s.]+\.[^@\s]+$")
 DATA_URL_RE = re.compile(r"^data:(image/(?:jpeg|png|webp));base64,(.+)$", re.S)
@@ -65,6 +70,22 @@ CATEGORY_SEED = [
 ]
 
 app = FastAPI(title="WIHA HOME API")
+
+
+@app.middleware("http")
+async def them_header_bao_mat(request: Request, call_next):
+    """Vài dòng header giúp trình duyệt tự bảo vệ khách."""
+    res = await call_next(request)
+    # Đừng đoán kiểu file — chặn trò gửi ảnh nhưng ép trình duyệt chạy như script
+    res.headers.setdefault("X-Content-Type-Options", "nosniff")
+    # Không cho web khác nhúng trang mình vào iframe để lừa khách bấm nhầm
+    res.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    # Sang web khác thì đừng gửi kèm đường dẫn đầy đủ đang xem
+    res.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    # Bắt buộc HTTPS cho lần sau — chỉ khai khi đang thật sự chạy HTTPS
+    if request.headers.get("x-forwarded-proto") == "https":
+        res.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    return res
 
 
 def slugify(text: str) -> str:
@@ -161,7 +182,7 @@ def ensure_seed():
         storage.write("users", [{
             "username": "admin",
             "name": "Chủ shop",
-            "password": hash_password("wiha123"),
+            "password": hash_password(DEFAULT_PASSWORD),
             "perms": ALL_PERMS,
         }])
     if storage.read("products", None) is None:
@@ -271,14 +292,50 @@ def health():
 
 # ---------------- Đăng nhập ----------------
 
+LOGIN_MAX_TRIES = 8      # Sai quá số này trong khoảng dưới thì phải chờ
+LOGIN_WINDOW = 300       # 5 phút
+_login_tries: dict[str, list[float]] = {}
+
+
+def client_ip(request: Request) -> str:
+    """IP thật của khách. Render đứng sau proxy nên phải đọc X-Forwarded-For."""
+    fwd = request.headers.get("x-forwarded-for", "")
+    ip = fwd.split(",")[0].strip() or (request.client.host if request.client else "?")
+    return ip[:45]
+
+
+def chan_do_mat_khau(ip: str):
+    """Chặn dò mật khẩu: gõ sai nhiều lần từ cùng một máy thì bắt chờ.
+
+    Không có cái này thì máy tự động thử vài nghìn mật khẩu mỗi phút, mật khẩu
+    ngắn kiểu gì cũng ra.
+    """
+    now = time.time()
+    lan = [t for t in _login_tries.get(ip, []) if now - t < LOGIN_WINDOW]
+    _login_tries[ip] = lan
+    if len(lan) >= LOGIN_MAX_TRIES:
+        cho = int((LOGIN_WINDOW - (now - lan[0])) / 60) + 1
+        raise HTTPException(429, f"Sai quá nhiều lần — thử lại sau khoảng {cho} phút")
+
+
 @app.post("/api/auth/login")
-def login(body: dict = Body(...)):
+def login(body: dict = Body(...), request: Request = None):
+    ip = client_ip(request) if request else "?"
+    chan_do_mat_khau(ip)
+
     username = (body.get("username") or "").strip().lower()
     password = body.get("password") or ""
     user = get_user(username)
     if not user or not verify_password(password, user["password"]):
+        _login_tries.setdefault(ip, []).append(time.time())
         raise HTTPException(401, "Sai tên đăng nhập hoặc mật khẩu")
-    return {"token": create_session(username), "user": public_user(user)}
+
+    _login_tries.pop(ip, None)  # Vào được rồi thì xoá lịch sử gõ sai
+    return {
+        "token": create_session(username),
+        "user": public_user(user),
+        "matKhauMacDinh": verify_password(DEFAULT_PASSWORD, user["password"]),
+    }
 
 
 @app.post("/api/auth/logout")
@@ -290,7 +347,8 @@ def logout(x_auth_token: str | None = Header(None)):
 
 @app.get("/api/auth/me")
 def me(x_auth_token: str | None = Header(None)):
-    return public_user(current_user(x_auth_token))
+    user = current_user(x_auth_token)
+    return {**public_user(user), "matKhauMacDinh": verify_password(DEFAULT_PASSWORD, user["password"])}
 
 
 @app.post("/api/auth/change-password")
@@ -301,11 +359,24 @@ def change_password(body: dict = Body(...), x_auth_token: str | None = Header(No
     new = body.get("new") or ""
     if len(new) < 6:
         raise HTTPException(400, "Mật khẩu mới cần ít nhất 6 ký tự")
+    if new == DEFAULT_PASSWORD:
+        raise HTTPException(400, "Mật khẩu này ai cũng đoán được — chọn mật khẩu khác nhé")
+
     users = storage.read("users", [])
     for u in users:
         if u["username"] == user["username"]:
             u["password"] = hash_password(new)
     storage.write("users", users)
+
+    # Đá mọi phiên khác của chính người này ra. Đổi mật khẩu thường là vì nghi
+    # bị lộ — mà không cắt phiên cũ thì kẻ cầm token vẫn vào được như thường.
+    sessions = load_sessions()
+    con_lai = {
+        t: s for t, s in sessions.items()
+        if s["username"] != user["username"] or t == x_auth_token
+    }
+    if len(con_lai) != len(sessions):
+        storage.write("sessions", con_lai)
     return {"ok": True}
 
 
