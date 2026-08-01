@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đặt lại mật khẩu — WIHA HOME</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css?v=46" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧸</text></svg>" />
+</head>
+<body>
+
+  <!-- ======================= HEADER ======================= -->
+  <header class="header">
+    <div class="header-inner">
+      <a class="logo" href="index.html">
+        <span class="logo-badge">🧸</span>
+        <span>WIHA <em>HOME</em></span>
+      </a>
+
+      <nav class="nav" id="nav">
+        <a href="index.html">Trang chủ</a>
+        <a href="san-pham.html">Sản phẩm</a>
+        <a href="san-pham.html?cat=tui">Túi bỉm sữa</a>
+        <a href="cam-nang.html">Cẩm nang mẹ</a>
+        <a href="dang-ky.html">Đăng ký ưu đãi</a>
+      </nav>
+
+      <div class="header-actions">
+        <button class="search-toggle" id="search-toggle" aria-label="Tìm sản phẩm">🔎</button>
+        <form class="header-search" id="header-search" role="search">
+          <input type="search" id="header-search-input" placeholder="Tìm sản phẩm…"
+                 aria-label="Tìm sản phẩm" autocomplete="off" />
+          <button type="submit" aria-label="Tìm">🔎</button>
+        </form>
+        <button class="account-btn" id="account-btn" aria-label="Tài khoản">👤</button>
+        <button class="cart-btn" id="cart-open" aria-label="Giỏ hàng">
+          🛒
+          <span class="cart-count" id="cart-count">0</span>
+        </button>
+        <button class="menu-toggle" id="menu-toggle" aria-label="Menu">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ======================= ĐẶT LẠI MẬT KHẨU ======================= -->
+  <section class="section">
+    <div class="container" style="max-width:440px">
+      <div class="checklist-card">
+        <h3 style="margin-bottom:6px">Đặt lại mật khẩu 🔑</h3>
+        <p style="color:var(--ink-soft); font-size:0.92rem; margin-bottom:18px" id="reset-hint">
+          Nhập mật khẩu mới cho tài khoản của mẹ.
+        </p>
+
+        <form id="reset-form" class="reg-form">
+          <label>Mật khẩu mới <span class="req">*</span>
+            <input name="password" type="password" required minlength="6" placeholder="Ít nhất 6 ký tự" />
+          </label>
+          <label>Nhập lại mật khẩu mới <span class="req">*</span>
+            <input name="confirm" type="password" required minlength="6" placeholder="Gõ lại cho khớp" />
+          </label>
+          <button type="submit" class="btn btn-primary" style="width:100%; margin-top:6px">Đặt lại mật khẩu</button>
+          <p class="form-msg hidden" id="reset-msg"></p>
+        </form>
+
+        <div class="reg-success hidden" id="reset-success">
+          <div style="font-size:3rem">🎉</div>
+          <h3 style="margin:10px 0 8px">Đã đổi mật khẩu!</h3>
+          <p style="color:var(--ink-soft)">Mẹ đã đăng nhập sẵn, đang đưa về trang chủ…</p>
+        </div>
+
+        <div class="hidden" id="reset-invalid">
+          <p style="color:var(--ink-soft)">
+            Link đặt lại mật khẩu không hợp lệ hoặc đã hết hạn. Mẹ quay lại và bấm
+            <b>"Quên mật khẩu?"</b> ở form đăng nhập để lấy link mới nhé.
+          </p>
+          <a class="btn btn-sage" href="index.html" style="margin-top:16px; display:inline-block">Về trang chủ →</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= FOOTER ======================= -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-bottom" style="border-top:none; padding-top:0" id="footer-bottom">
+        © 2026 WIHA HOME — Túi bỉm sữa &amp; đồ cho bé. Made with 🤎 cho các mẹ Việt.
+      </div>
+    </div>
+  </footer>
+
+  <!-- ======================= GIỎ HÀNG ======================= -->
+  <div class="cart-overlay" id="cart-overlay"></div>
+  <aside class="cart-drawer" id="cart-drawer" aria-label="Giỏ hàng">
+    <div class="cart-head">
+      <h3>Giỏ hàng 🛒</h3>
+      <button class="cart-close" id="cart-close" aria-label="Đóng">✕</button>
+    </div>
+    <div class="cart-items" id="cart-items"></div>
+    <div class="cart-foot">
+      <div class="cart-line"><span>Tạm tính</span><span id="cart-total">0đ</span></div>
+      <div class="cart-line"><span>Phí giao hàng</span><span id="cart-ship">—</span></div>
+      <div class="freeship-hint hidden" id="freeship-hint"></div>
+      <div class="coupon-box" id="coupon-box">
+        <div class="coupon-row" id="coupon-row">
+          <input type="text" id="coupon-input" placeholder="Mã giảm giá (nếu có)" maxlength="20" autocomplete="off" />
+          <button type="button" id="coupon-apply-btn">Áp dụng</button>
+        </div>
+        <div class="coupon-applied hidden" id="coupon-applied">
+          <span>🏷️ Mã <b id="coupon-applied-code"></b></span>
+          <button type="button" id="coupon-remove-btn" aria-label="Bỏ mã">✕</button>
+        </div>
+        <div class="coupon-msg hidden" id="coupon-msg"></div>
+        <button type="button" class="coupon-lookup-link" id="coupon-lookup-btn">Có mã đã lưu? Tra cứu 🔍</button>
+      </div>
+      <div class="cart-line discount-line hidden" id="cart-discount-line"><span>Giảm giá</span><span id="cart-discount">−0đ</span></div>
+      <div class="cart-total"><span>Tổng cộng</span><span id="cart-grand">0đ</span></div>
+      <button class="btn btn-primary" id="checkout-btn">Đặt hàng 🧡</button>
+      <div class="cart-note">Tụi mình sẽ gọi xác nhận đơn trước khi gửi hàng.</div>
+    </div>
+  </aside>
+
+  <div class="toast" id="toast">…</div>
+
+  <script src="js/main.js?v=46"></script>
+  <script src="js/tracking.js?v=46"></script>
+  <script>
+    (() => {
+      const token = new URLSearchParams(location.search).get("token") || "";
+      const form = document.getElementById("reset-form");
+      const msgEl = document.getElementById("reset-msg");
+
+      if (!token) {
+        form.classList.add("hidden");
+        document.getElementById("reset-hint").classList.add("hidden");
+        document.getElementById("reset-invalid").classList.remove("hidden");
+        return;
+      }
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const password = form.password.value;
+        const confirm = form.confirm.value;
+        const btn = form.querySelector('button[type="submit"]');
+        msgEl.classList.add("hidden");
+
+        if (password !== confirm) {
+          msgEl.textContent = "Hai ô mật khẩu chưa khớp nhau, mẹ gõ lại giúp nhé";
+          msgEl.classList.remove("hidden");
+          return;
+        }
+
+        btn.disabled = true;
+        btn.textContent = "Đang lưu…";
+        try {
+          const res = await fetch("/api/customers/reset-password", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token, password }),
+          });
+          const result = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(result.detail || "Đặt lại mật khẩu chưa được, thử lại nhé");
+
+          setCustomerSession(result.token, result.customer);
+          form.classList.add("hidden");
+          document.getElementById("reset-hint").classList.add("hidden");
+          document.getElementById("reset-success").classList.remove("hidden");
+          setTimeout(() => { location.href = "index.html"; }, 2200);
+        } catch (err) {
+          msgEl.textContent = err.message || "Đặt lại mật khẩu chưa được, thử lại nhé";
+          msgEl.classList.remove("hidden");
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Đặt lại mật khẩu";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

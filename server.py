@@ -233,6 +233,29 @@ def optional_customer(token: str | None) -> dict | None:
     return get_customer_by_id(session["customerId"])
 
 
+RESET_TOKEN_HOURS = 1
+
+
+def load_reset_tokens() -> dict:
+    tokens = storage.read("password_resets", {}) or {}
+    now = datetime.now().isoformat()
+    alive = {t: v for t, v in tokens.items() if v.get("exp", "") > now}
+    if len(alive) != len(tokens):
+        storage.write("password_resets", alive)
+    return alive
+
+
+def create_reset_token(customer_id: str) -> str:
+    tokens = load_reset_tokens()
+    token = secrets.token_urlsafe(32)
+    tokens[token] = {
+        "customerId": customer_id,
+        "exp": (datetime.now() + timedelta(hours=RESET_TOKEN_HOURS)).isoformat(),
+    }
+    storage.write("password_resets", tokens)
+    return token
+
+
 # ---------------- Khởi tạo dữ liệu lần đầu ----------------
 
 def bundled(name: str, default):
@@ -1619,6 +1642,68 @@ def customer_me(x_customer_token: str | None = Header(None)):
     return public_customer(current_customer(x_customer_token))
 
 
+@app.post("/api/customers/forgot-password")
+def forgot_password(body: dict = Body(...), request: Request = None):
+    """Luôn trả {"ok": True} dù email có trong hệ thống hay không — tránh lộ
+    email nào đã đăng ký tài khoản. Có khoá Resend mới gửi được email thật."""
+    ip = client_ip(request) if request else "?"
+    chan_do_mat_khau(ip)
+
+    email = (body.get("email") or "").strip().lower()
+    cust = next(
+        (c for c in storage.read("customers", []) if c["email"].lower() == email and c.get("password")),
+        None,
+    )
+    if cust:
+        token = create_reset_token(cust["id"])
+        base = str(request.base_url).rstrip("/") if request else ""
+        link = f"{base}/dat-lai-mat-khau.html?token={token}"
+        send_email(
+            cust["email"],
+            "Đặt lại mật khẩu — WIHA HOME",
+            f"""
+            <p>Chào {cust['name']},</p>
+            <p>Bạn (hoặc ai đó) vừa yêu cầu đặt lại mật khẩu cho tài khoản WIHA HOME.
+            Bấm vào link bên dưới để đặt mật khẩu mới — link có hiệu lực trong {RESET_TOKEN_HOURS} giờ:</p>
+            <p><a href="{link}">{link}</a></p>
+            <p>Nếu không phải bạn yêu cầu, cứ bỏ qua email này, mật khẩu hiện tại vẫn giữ nguyên.</p>
+            """,
+        )
+    return {"ok": True}
+
+
+@app.post("/api/customers/reset-password")
+def reset_password(body: dict = Body(...)):
+    token = str(body.get("token") or "").strip()
+    new_password = body.get("password") or ""
+    if len(new_password) < 6:
+        raise HTTPException(400, "Mật khẩu cần ít nhất 6 ký tự")
+
+    entry = load_reset_tokens().get(token)
+    if not entry:
+        raise HTTPException(400, "Link đặt lại mật khẩu đã hết hạn hoặc không hợp lệ, mẹ yêu cầu gửi lại nhé")
+
+    customers = storage.read("customers", [])
+    cust = next((c for c in customers if c["id"] == entry["customerId"]), None)
+    if not cust:
+        raise HTTPException(404, "Không tìm thấy tài khoản")
+
+    cust["password"] = hash_password(new_password)
+    storage.write("customers", customers)
+
+    tokens = load_reset_tokens()
+    tokens.pop(token, None)
+    storage.write("password_resets", tokens)
+
+    # Lỡ mật khẩu cũ bị lộ mới cần đổi thì nên đăng xuất hết các phiên cũ luôn
+    sessions = load_customer_sessions()
+    con_lai = {t: s for t, s in sessions.items() if s["customerId"] != cust["id"]}
+    if len(con_lai) != len(sessions):
+        storage.write("customer_sessions", con_lai)
+
+    return {"token": create_customer_session(cust["id"]), "customer": public_customer(cust)}
+
+
 @app.get("/api/customers")
 def list_customers(x_auth_token: str | None = Header(None)):
     require_perm(x_auth_token, "khach-hang")
@@ -2228,6 +2313,69 @@ def update_tracking(body: dict = Body(...), x_auth_token: str | None = Header(No
 
     storage.write("tracking", cfg)
     return cfg
+
+
+# ---------------- Gửi email (quên mật khẩu) — qua Resend, quyền: cai-dat ----------------
+
+EMAIL_DEFAULT = {
+    "resendKey": "",
+    "fromEmail": "WIHA HOME <onboarding@resend.dev>",
+}
+
+
+def email_settings() -> dict:
+    return {**EMAIL_DEFAULT, **(storage.read("email", {}) or {})}
+
+
+def public_email_settings() -> dict:
+    cfg = email_settings()
+    return {"hasResendKey": bool(cfg["resendKey"]), "fromEmail": cfg["fromEmail"]}
+
+
+def send_email(to: str, subject: str, html: str) -> bool:
+    """Gửi email qua Resend. Không có khoá hoặc gửi lỗi thì lặng lẽ trả False —
+    các chỗ gọi hàm này không nên để cả API sập chỉ vì gửi email trục trặc."""
+    cfg = email_settings()
+    if not cfg["resendKey"]:
+        return False
+    try:
+        http_post_json(
+            "https://api.resend.com/emails",
+            {"from": cfg["fromEmail"], "to": [to], "subject": subject, "html": html},
+            {"Authorization": f"Bearer {cfg['resendKey']}"},
+            15,
+        )
+        return True
+    except urllib.error.HTTPError:
+        return False
+    except Exception:
+        return False
+
+
+@app.get("/api/email/settings")
+def get_email_settings(x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "cai-dat")
+    return public_email_settings()
+
+
+@app.put("/api/email/settings")
+def update_email_settings(body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "cai-dat")
+    cfg = email_settings()
+
+    if body.get("clearResendKey"):
+        cfg["resendKey"] = ""
+    else:
+        new_key = (body.get("resendKey") or "").strip()
+        if new_key:
+            cfg["resendKey"] = new_key[:300]
+
+    from_email = (body.get("fromEmail") or "").strip()
+    if from_email:
+        cfg["fromEmail"] = from_email[:200]
+
+    storage.write("email", cfg)
+    return public_email_settings()
 
 
 # ============================================================================

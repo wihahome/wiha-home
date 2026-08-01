@@ -638,7 +638,7 @@ async function boot() {
   if (hasPerm("quan-tri")) jobs.push(refreshUsers());
   if (hasPerm("khuyen-mai")) jobs.push(refreshCoupons(), refreshWheel());
   if (hasPerm("cai-dat"))
-    jobs.push(refreshBranding(), refreshContact(), refreshFooter(), refreshTracking(), refreshSlides(), refreshShipping(), refreshAi(), refreshSocial(), refreshHome());
+    jobs.push(refreshBranding(), refreshContact(), refreshFooter(), refreshTracking(), refreshSlides(), refreshShipping(), refreshAi(), refreshSocial(), refreshHome(), refreshEmail());
   jobs.push(loadLogoBadge());
 
   // Khung nhờ AI chỉ hiện với người có quyền viết blog
@@ -2869,6 +2869,58 @@ trackingForm.addEventListener("submit", async (e) => {
   }
 });
 
+/* ---------- Gửi email (quên mật khẩu) ---------- */
+const emailForm = document.getElementById("email-form");
+
+function renderEmail(cfg) {
+  const f = emailForm.elements;
+  f.fromEmail.value = cfg.fromEmail || "";
+  f.resendKey.value = ""; // Không bao giờ điền lại khoá — server không gửi khoá về
+  document.getElementById("resend-status").innerHTML = cfg.hasResendKey
+    ? "✅ Đã có khoá — để trống nếu không muốn đổi"
+    : "⚠️ Chưa có khoá — quên mật khẩu sẽ không gửi được email";
+}
+
+async function saveEmail(extra = {}) {
+  const f = emailForm.elements;
+  return api("/api/email/settings", {
+    method: "PUT",
+    body: JSON.stringify({ resendKey: f.resendKey.value, fromEmail: f.fromEmail.value, ...extra }),
+  });
+}
+
+emailForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = emailForm.querySelector('button[type="submit"]');
+  btn.disabled = true;
+  btn.textContent = "Đang lưu…";
+  try {
+    renderEmail(await saveEmail());
+    showToast("Đã lưu cài đặt email ✓");
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Lưu cài đặt email";
+  }
+});
+
+document.getElementById("clear-resend-key").addEventListener("click", async () => {
+  const ok = await askDelete({
+    icon: "🔑",
+    title: "Xoá khoá API Resend?",
+    text: "Sau đó email quên mật khẩu sẽ không gửi được nữa, tới khi khai lại khoá mới.",
+    yes: "Xoá khoá",
+  });
+  if (!ok) return;
+  try {
+    renderEmail(await saveEmail({ clearResendKey: true }));
+    showToast("Đã xoá khoá Resend");
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  }
+});
+
 /* ---------- Đổi mật khẩu ---------- */
 const passModal = document.getElementById("pass-modal");
 
@@ -2961,6 +3013,10 @@ async function refreshSocial() {
 
 async function refreshTracking() {
   renderTracking(await api("/api/tracking"));
+}
+
+async function refreshEmail() {
+  renderEmail(await api("/api/email/settings"));
 }
 
 /* ---------- Khởi tạo: còn phiên thì vào thẳng ---------- */

@@ -1014,13 +1014,21 @@ function buildAuthModal() {
         <label>SĐT / Email / Username <input name="identifier" required autocomplete="username" /></label>
         <label>Mật khẩu <input name="password" type="password" required autocomplete="current-password" /></label>
         <button type="submit" class="btn btn-primary" style="width:100%">Đăng nhập</button>
+        <button type="button" class="auth-link-btn" id="auth-forgot-link">Quên mật khẩu?</button>
         <p class="form-msg hidden" id="auth-login-msg"></p>
+      </form>
+      <form id="auth-forgot-form" class="hidden">
+        <p style="color:var(--ink-soft); font-size:0.88rem; margin:-6px 0 14px">Nhập email đã đăng ký, mẹ sẽ nhận được link đặt lại mật khẩu.</p>
+        <label>Email <input name="email" type="email" required /></label>
+        <button type="submit" class="btn btn-primary" style="width:100%">Gửi link đặt lại mật khẩu</button>
+        <button type="button" class="auth-link-btn" id="auth-back-to-login">← Quay lại đăng nhập</button>
+        <p class="form-msg hidden" id="auth-forgot-msg"></p>
       </form>
       <form id="auth-register-form" class="hidden">
         <label>Họ tên <input name="name" required /></label>
         <label>Số điện thoại <input name="phone" type="tel" required pattern="[0-9 +().\-]{9,20}" placeholder="09xx xxx xxx" /></label>
         <label>Email <input name="email" type="email" required /></label>
-        <label>Username <input name="username" required pattern="[a-z0-9_]{3,20}" placeholder="chữ thường, số, gạch dưới" /></label>
+        <label>Username <input name="username" required pattern="[A-Za-z0-9_]{3,20}" placeholder="không phân biệt hoa/thường" /></label>
         <label>Mật khẩu <input name="password" type="password" required minlength="6" placeholder="Ít nhất 6 ký tự" /></label>
         <button type="submit" class="btn btn-primary" style="width:100%">Tạo tài khoản</button>
         <p class="form-msg hidden" id="auth-register-msg"></p>
@@ -1030,14 +1038,24 @@ function buildAuthModal() {
 
   const loginForm = wrap.querySelector("#auth-login-form");
   const registerForm = wrap.querySelector("#auth-register-form");
+  const forgotForm = wrap.querySelector("#auth-forgot-form");
   const tabs = wrap.querySelectorAll(".auth-tab");
 
   function switchMode(mode) {
     tabs.forEach((t) => t.classList.toggle("active", t.dataset.mode === mode));
     loginForm.classList.toggle("hidden", mode !== "login");
     registerForm.classList.toggle("hidden", mode !== "register");
+    forgotForm.classList.add("hidden");
   }
   tabs.forEach((t) => t.addEventListener("click", () => switchMode(t.dataset.mode)));
+
+  wrap.querySelector("#auth-forgot-link").addEventListener("click", () => {
+    tabs.forEach((t) => t.classList.remove("active"));
+    loginForm.classList.add("hidden");
+    registerForm.classList.add("hidden");
+    forgotForm.classList.remove("hidden");
+  });
+  wrap.querySelector("#auth-back-to-login").addEventListener("click", () => switchMode("login"));
 
   wrap.addEventListener("click", (e) => {
     if (e.target === wrap) wrap.classList.remove("open");
@@ -1078,6 +1096,36 @@ function buildAuthModal() {
     } finally {
       btn.disabled = false;
       btn.textContent = "Đăng nhập";
+    }
+  });
+
+  forgotForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const data = Object.fromEntries(new FormData(form));
+    const msgEl = wrap.querySelector("#auth-forgot-msg");
+    const btn = form.querySelector('button[type="submit"]');
+    msgEl.classList.add("hidden");
+    btn.disabled = true;
+    btn.textContent = "Đang gửi…";
+    try {
+      await fetch("/api/customers/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      // Server luôn báo thành công dù email có tài khoản hay không, tránh lộ
+      // email nào đã đăng ký — chỉ báo lỗi khi thật sự không kết nối được
+      msgEl.textContent = "Nếu email này có tài khoản, mẹ sẽ nhận được link đặt lại mật khẩu trong ít phút. Nhớ kiểm tra cả mục Spam nhé.";
+      msgEl.classList.remove("hidden");
+      msgEl.classList.add("ok");
+      form.reset();
+    } catch {
+      msgEl.textContent = "Không kết nối được, mẹ kiểm tra mạng rồi thử lại nhé";
+      msgEl.classList.remove("hidden", "ok");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Gửi link đặt lại mật khẩu";
     }
   });
 
@@ -1124,6 +1172,7 @@ function openAuthModal(mode, onSuccess) {
   authModal.querySelectorAll(".auth-tab").forEach((t) => t.classList.toggle("active", t.dataset.mode === mode));
   authModal.querySelector("#auth-login-form").classList.toggle("hidden", mode !== "login");
   authModal.querySelector("#auth-register-form").classList.toggle("hidden", mode !== "register");
+  authModal.querySelector("#auth-forgot-form").classList.add("hidden");
   authModal.classList.add("open");
 }
 

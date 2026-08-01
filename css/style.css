@@ -2085,6 +2085,22 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   font-size: 0.9rem;
   font-weight: 600;
 }
+.form-msg.ok { background: var(--sage-soft); color: #3d5c2e; }
+
+.auth-link-btn {
+  display: block;
+  width: 100%;
+  text-align: center;
+  background: none;
+  border: none;
+  padding: 10px 0 0;
+  color: var(--accent-dark);
+  font-weight: 700;
+  font-size: 0.85rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.auth-link-btn:hover { color: var(--ink); }
 
 .reg-success { text-align: center; padding: 20px 0; }
 

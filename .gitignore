@@ -23,6 +23,8 @@ data/customer_sessions.json
 # Chứa khoá API và token mạng xã hội — TUYỆT ĐỐI không đưa lên git
 data/ai.json
 data/social.json
+data/email.json
+data/password_resets.json
 
 __pycache__/
 *.pyc
