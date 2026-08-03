@@ -2457,10 +2457,15 @@ function dieuKienLabel(c) {
   return c.minOrder ? `Đơn từ ${formatVnd(c.minOrder)}` : "—";
 }
 
-function couponRowHtml(c, today) {
+function couponDangChay(c, today) {
   const hetHan = c.expiresAt && c.expiresAt < today;
   const hetLuot = c.usageLimit != null && c.usedCount >= c.usageLimit;
-  const dangChay = c.active && !hetHan && !hetLuot;
+  return c.active && !hetHan && !hetLuot;
+}
+
+function couponRowHtml(c, today, stt) {
+  const hetHan = c.expiresAt && c.expiresAt < today;
+  const hetLuot = c.usageLimit != null && c.usedCount >= c.usageLimit;
   const trangThai = !c.active
     ? '<span class="order-status status-moi">🚫 Tạm tắt</span>'
     : hetHan
@@ -2468,41 +2473,83 @@ function couponRowHtml(c, today) {
       : hetLuot
         ? '<span class="order-status status-moi">🔒 Hết lượt</span>'
         : '<span class="order-status status-xac-nhan">✅ Đang chạy</span>';
-  return {
-    dangChay,
-    html: `
-      <tr data-code="${esc(c.code)}">
-        <td><b>${esc(c.code)}</b>${c.note ? `<br><small style="color:var(--ink-soft)">${esc(c.note)}</small>` : ""}</td>
-        <td>${giamGiaLabel(c)}</td>
-        <td>${dieuKienLabel(c)}</td>
-        <td>${c.usedCount}${c.usageLimit != null ? ` / ${c.usageLimit}` : ""}</td>
-        <td>${c.expiresAt || "Vô hạn"}</td>
-        <td>${trangThai}</td>
-        <td style="white-space:nowrap">
-          <button class="btn-sm btn-edit" data-act="edit">Sửa</button>
-          <button class="btn-sm btn-del" data-act="del">Xoá</button>
-        </td>
-      </tr>`,
-  };
+  return `
+    <tr data-code="${esc(c.code)}">
+      <td>${stt}</td>
+      <td><b>${esc(c.code)}</b>${c.note ? `<br><small style="color:var(--ink-soft)">${esc(c.note)}</small>` : ""}</td>
+      <td>${giamGiaLabel(c)}</td>
+      <td>${dieuKienLabel(c)}</td>
+      <td>${c.usedCount}${c.usageLimit != null ? ` / ${c.usageLimit}` : ""}</td>
+      <td>${c.expiresAt || "Vô hạn"}</td>
+      <td>${trangThai}</td>
+      <td style="white-space:nowrap">
+        <button class="btn-sm btn-edit" data-act="edit">Sửa</button>
+        <button class="btn-sm btn-del" data-act="del">Xoá</button>
+      </td>
+    </tr>`;
+}
+
+const COUPON_PAGE_SIZE = 10;
+let couponPage = { shop: 1, wheel: 1 };
+
+/** Cắt 1 danh sách theo trang, tự kéo về trang cuối nếu trang cũ đã vượt
+ * quá (VD: đang ở trang 3 mà xoá bớt mã làm chỉ còn 2 trang). */
+function paginate(items, page, pageSize) {
+  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+  const cur = Math.min(Math.max(1, page), totalPages);
+  const start = (cur - 1) * pageSize;
+  return { pageItems: items.slice(start, start + pageSize), totalPages, page: cur, start };
+}
+
+function paginationHtml(page, totalPages) {
+  if (totalPages <= 1) return "";
+  let btns = `<button type="button" data-page="${page - 1}" ${page === 1 ? "disabled" : ""}>‹</button>`;
+  for (let p = 1; p <= totalPages; p++) {
+    btns += `<button type="button" class="${p === page ? "active" : ""}" data-page="${p}">${p}</button>`;
+  }
+  btns += `<button type="button" data-page="${page + 1}" ${page === totalPages ? "disabled" : ""}>›</button>`;
+  return btns;
 }
 
 // Mã shop tự tạo (dùng chung, nhập tay) và mã do vòng quay tự sinh cho từng
 // khách trúng thưởng được tách 2 danh sách riêng — mã vòng quay có thể rất
-// nhiều (mỗi khách trúng 1 mã), gộp chung sẽ làm bảng dài, rối
+// nhiều (mỗi khách trúng 1 mã), gộp chung sẽ làm bảng dài, rối. Mỗi danh
+// sách phân trang riêng, có số thứ tự để dễ đếm/tra cứu.
 function renderCoupons() {
   const today = new Date().toISOString().slice(0, 10);
   const shop = coupons.filter((c) => c.source !== "wheel");
   const wheel = coupons.filter((c) => c.source === "wheel");
 
-  document.getElementById("coupon-rows").innerHTML = shop.map((c) => couponRowHtml(c, today).html).join("");
+  const shopPag = paginate(shop, couponPage.shop, COUPON_PAGE_SIZE);
+  couponPage.shop = shopPag.page;
+  document.getElementById("coupon-rows").innerHTML = shopPag.pageItems
+    .map((c, i) => couponRowHtml(c, today, shopPag.start + i + 1))
+    .join("");
+  document.getElementById("coupon-pagination").innerHTML = paginationHtml(shopPag.page, shopPag.totalPages);
 
-  const wheelRows = wheel.map((c) => couponRowHtml(c, today));
-  document.getElementById("wheel-coupon-rows").innerHTML = wheelRows.map((r) => r.html).join("");
-  const dangChay = wheelRows.filter((r) => r.dangChay).length;
+  const dangChay = wheel.filter((c) => couponDangChay(c, today)).length;
   document.getElementById("wheel-coupon-summary").textContent = wheel.length
     ? `${wheel.length} mã đã tạo từ vòng quay — ${dangChay} còn dùng được, ${wheel.length - dangChay} đã dùng/hết hạn`
     : "Chưa có khách nào trúng mã";
+
+  const wheelPag = paginate(wheel, couponPage.wheel, COUPON_PAGE_SIZE);
+  couponPage.wheel = wheelPag.page;
+  document.getElementById("wheel-coupon-rows").innerHTML = wheelPag.pageItems
+    .map((c, i) => couponRowHtml(c, today, wheelPag.start + i + 1))
+    .join("");
+  document.getElementById("wheel-coupon-pagination").innerHTML = paginationHtml(wheelPag.page, wheelPag.totalPages);
 }
+
+function handleCouponPageClick(key, containerId) {
+  return (e) => {
+    const btn = e.target.closest("[data-page]");
+    if (!btn || btn.disabled) return;
+    couponPage[key] = Number(btn.dataset.page);
+    renderCoupons();
+  };
+}
+document.getElementById("coupon-pagination").addEventListener("click", handleCouponPageClick("shop", "coupon-pagination"));
+document.getElementById("wheel-coupon-pagination").addEventListener("click", handleCouponPageClick("wheel", "wheel-coupon-pagination"));
 
 const couponModal = document.getElementById("coupon-modal");
 const couponForm = document.getElementById("coupon-form");

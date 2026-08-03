@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=59" />
+  <link rel="stylesheet" href="css/style.css?v=60" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -199,11 +199,12 @@
       <div style="overflow-x:auto">
         <table class="admin-table">
           <thead>
-            <tr><th>Mã</th><th>Giảm</th><th>Điều kiện</th><th>Đã dùng</th><th>Hạn</th><th>Trạng thái</th><th></th></tr>
+            <tr><th>STT</th><th>Mã</th><th>Giảm</th><th>Điều kiện</th><th>Đã dùng</th><th>Hạn</th><th>Trạng thái</th><th></th></tr>
           </thead>
           <tbody id="coupon-rows"></tbody>
         </table>
       </div>
+      <div class="pagination" id="coupon-pagination"></div>
 
       <h3 style="margin:24px 0 6px">🎡 Mã khách trúng từ vòng quay</h3>
       <p style="color:var(--ink-soft); font-size:0.93rem; margin-bottom:10px" id="wheel-coupon-summary">Chưa có khách nào trúng mã</p>
@@ -212,11 +213,12 @@
         <div style="overflow-x:auto; margin-top:12px">
           <table class="admin-table">
             <thead>
-              <tr><th>Mã</th><th>Giảm</th><th>Điều kiện</th><th>Đã dùng</th><th>Hạn</th><th>Trạng thái</th><th></th></tr>
+              <tr><th>STT</th><th>Mã</th><th>Giảm</th><th>Điều kiện</th><th>Đã dùng</th><th>Hạn</th><th>Trạng thái</th><th></th></tr>
             </thead>
             <tbody id="wheel-coupon-rows"></tbody>
           </table>
         </div>
+        <div class="pagination" id="wheel-coupon-pagination"></div>
       </details>
 
       <hr style="margin:28px 0; border:none; border-top:2px dashed var(--blush)" />
@@ -1145,6 +1147,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=59"></script>
+  <script src="js/admin.js?v=60"></script>
 </body>
 </html>
