@@ -1206,10 +1206,10 @@ def clean_wheel_slot(s: dict) -> dict | None:
     except (TypeError, ValueError):
         weight = 0
     kind = str(s.get("type") or "none").strip()
-    if kind not in ("percent", "fixed", "none"):
+    if kind not in ("percent", "fixed", "none", "luck"):
         kind = "none"
     value = 0
-    if kind != "none":
+    if kind in ("percent", "fixed"):
         try:
             value = max(0, int(s.get("value") or 0))
         except (TypeError, ValueError):
@@ -1300,11 +1300,16 @@ def spin_wheel(x_customer_token: str | None = Header(None)):
     if not cust.get("unlimitedSpins") and da_quay >= cfg["spinsPerDay"]:
         raise HTTPException(400, "Hôm nay quay hết lượt rồi, mai quay tiếp nhé")
 
+    # Ô "Không trúng" chỉ để vẽ cho vòng quay đỡ trống, KHÔNG bao giờ được bốc
+    # làm kết quả thật. Ô "Chúc bạn may mắn" thì ngược lại — vẫn tính vào lượt
+    # bốc bình thường như ô có quà, khách có thể quay trúng thật vào đây, chỉ
+    # là không có mã giảm giá nào được cấp thôi.
+    kho_qua = [s for s in slots if s["type"] != "none"] or slots
+
     # Bốc ngẫu nhiên có trọng số bằng random.choices — an toàn cho trò chơi
     # thông thường (không phải mật mã), và đơn giản hơn hẳn tự viết CSPRNG
-    # có trọng số. Ô "Không trúng" vẫn tính vào lượt bốc bình thường như các
-    # ô khác — khách có thể quay trúng thật vào ô này.
-    trung = random.choices(slots, weights=[s["weight"] for s in slots], k=1)[0]
+    # có trọng số
+    trung = random.choices(kho_qua, weights=[s["weight"] for s in kho_qua], k=1)[0]
 
     spins.setdefault(cust["id"], {})[ngay] = da_quay + 1
     # Dọn bớt ngày cũ, khỏi phình file vô hạn theo thời gian
@@ -1312,7 +1317,7 @@ def spin_wheel(x_customer_token: str | None = Header(None)):
     storage.write("wheel_spins", spins)
 
     prize = None
-    if trung["type"] != "none":
+    if trung["type"] in ("percent", "fixed"):
         code = gen_coupon_code()
         coupon = {
             "code": code,

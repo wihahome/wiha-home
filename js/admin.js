@@ -2656,10 +2656,11 @@ function slotRowHtml(s) {
         <button type="button" data-s-down title="Chuyển xuống">↓</button>
       </div>
       <input type="text" data-s-label maxlength="40" placeholder="Tên ô — VD: Giảm 10%" value="${esc(s.label || "")}" style="flex:1.3" />
-      <select data-s-type style="flex:0 0 120px">
+      <select data-s-type style="flex:0 0 130px">
         <option value="none">Không trúng</option>
         <option value="percent">Theo %</option>
         <option value="fixed">Số tiền</option>
+        <option value="luck">Chúc bạn may mắn</option>
       </select>
       <input type="number" min="0" data-s-value placeholder="Giá trị" value="${s.value || ""}" style="flex:0 0 90px" />
       <input type="number" min="0" data-s-weight placeholder="Tỉ lệ" value="${s.weight ?? 10}" style="flex:0 0 70px" title="Tỉ lệ trúng — số càng lớn càng dễ ra, 0 = không bao giờ ra" />
@@ -2677,14 +2678,17 @@ function updateSlotMoveButtons() {
   });
 }
 
-/** Ô "Không trúng" không bao giờ được vòng quay chọn trúng thật (xem server),
- * nhưng tên hiển thị vẫn để mẹ tự sửa thoải mái — chỉ đổi gợi ý placeholder
- * cho dễ đặt tên nhất quán, không ép giá trị. */
+/** "Không trúng" là ô trang trí, không bao giờ được vòng quay chọn trúng
+ * thật (xem server). "Chúc bạn may mắn" thì có trúng thật, chỉ là không có
+ * quà thôi. Tên hiển thị của cả 2 loại vẫn để mẹ tự sửa thoải mái — chỉ đổi
+ * gợi ý placeholder cho dễ đặt tên, không ép giá trị. */
 function syncSlotTypeHint(row) {
-  const isNone = row.querySelector("[data-s-type]").value === "none";
-  row.querySelector("[data-s-label]").placeholder = isNone
-    ? "VD: Chúc bạn may mắn lần sau"
-    : "Tên ô — VD: Giảm 10%";
+  const type = row.querySelector("[data-s-type]").value;
+  const hints = {
+    none: "Tên ô trang trí — không bao giờ quay trúng thật",
+    luck: "VD: Chúc bạn may mắn lần sau",
+  };
+  row.querySelector("[data-s-label]").placeholder = hints[type] || "Tên ô — VD: Giảm 10%";
 }
 
 function renderWheelSlots(slots) {
