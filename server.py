@@ -3456,6 +3456,82 @@ def delete_post(pid: str, x_auth_token: str | None = Header(None)):
     if len(remaining) == len(posts):
         raise HTTPException(404, "Không tìm thấy bài viết")
     storage.write("posts", remaining)
+    # Dọn luôn bình luận của bài đã xoá, khỏi để mồ côi trong storage
+    comments = storage.read("comments", [])
+    storage.write("comments", [c for c in comments if c["postId"] != pid])
+    return {"ok": True}
+
+
+# ---------------- Bình luận bài viết (xem: công khai, viết: khách đăng nhập, xoá: chủ bình luận hoặc quyền blog) ----------------
+
+MAX_COMMENT_LEN = 1000
+
+
+@app.get("/api/comments")
+def list_all_comments(x_auth_token: str | None = Header(None)):
+    """Cho trang quản trị xem toàn bộ bình luận của mọi bài để duyệt/xoá,
+    khỏi phải mở từng bài một mới thấy bình luận không phù hợp."""
+    require_perm(x_auth_token, "blog")
+    posts_by_id = {p["id"]: p["title"] for p in storage.read("posts", [])}
+    comments = storage.read("comments", [])
+    return [{**c, "postTitle": posts_by_id.get(c["postId"], "(bài đã xoá)")} for c in reversed(comments)]
+
+
+@app.get("/api/posts/{pid}/comments")
+def list_comments(pid: str):
+    if not any(p["id"] == pid for p in storage.read("posts", [])):
+        raise HTTPException(404, "Không tìm thấy bài viết")
+    return [c for c in storage.read("comments", []) if c["postId"] == pid]
+
+
+@app.post("/api/posts/{pid}/comments")
+def create_comment(pid: str, body: dict = Body(...), x_customer_token: str | None = Header(None)):
+    """Bắt buộc đăng nhập mới bình luận được — hạn chế spam nặc danh, và tên
+    hiện ra là tên tài khoản thật chứ không tự gõ tuỳ ý được."""
+    cust = current_customer(x_customer_token)
+    post = next((p for p in storage.read("posts", []) if p["id"] == pid and p["status"] == "published"), None)
+    if not post:
+        raise HTTPException(404, "Không tìm thấy bài viết")
+
+    text = (body.get("text") or "").strip()
+    if not text:
+        raise HTTPException(400, "Mẹ viết gì đó trước khi gửi nhé")
+    if len(text) > MAX_COMMENT_LEN:
+        raise HTTPException(400, "Bình luận dài quá, mẹ rút gọn giúp nhé")
+
+    comments = storage.read("comments", [])
+    comment = {
+        "id": secrets.token_hex(6),
+        "postId": pid,
+        "customerId": cust["id"],
+        "name": cust["name"],
+        "text": text,
+        "ts": datetime.now().strftime("%Y-%m-%d %H:%M"),
+    }
+    comments.append(comment)
+    storage.write("comments", comments)
+    return comment
+
+
+@app.delete("/api/comments/{cid}")
+def delete_comment(
+    cid: str,
+    x_customer_token: str | None = Header(None),
+    x_auth_token: str | None = Header(None),
+):
+    """Khách xoá được đúng bình luận của chính mình; chủ shop (quyền 'blog')
+    xoá được bình luận bất kỳ để dọn nội dung không phù hợp."""
+    comments = storage.read("comments", [])
+    comment = next((c for c in comments if c["id"] == cid), None)
+    if not comment:
+        raise HTTPException(404, "Không tìm thấy bình luận")
+
+    cust = optional_customer(x_customer_token)
+    is_owner = bool(cust and cust["id"] == comment["customerId"])
+    if not is_owner:
+        require_perm(x_auth_token, "blog")
+
+    storage.write("comments", [c for c in comments if c["id"] != cid])
     return {"ok": True}
 
 

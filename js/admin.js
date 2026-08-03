@@ -658,7 +658,7 @@ async function boot() {
   const jobs = [];
   if (hasPerm("san-pham")) jobs.push(refreshCategories(), refreshProducts());
   if (hasPerm("don-hang")) jobs.push(refreshOrders());
-  if (hasPerm("blog")) jobs.push(refreshPosts());
+  if (hasPerm("blog")) jobs.push(refreshPosts(), refreshCommentAdmin());
   if (hasPerm("khach-hang")) jobs.push(refreshCustomers());
   if (hasPerm("danh-gia")) jobs.push(refreshReviews());
   if (hasPerm("quan-tri")) jobs.push(refreshUsers());
@@ -3146,6 +3146,71 @@ async function refreshPosts() {
   renderPosts();
   renderStats();
 }
+
+/* ================== BÌNH LUẬN BÀI VIẾT ================== */
+let adminComments = [];
+let commentAdminPage = 1;
+const COMMENT_PAGE_SIZE = 10;
+
+function commentAdminRowHtml(c, stt) {
+  const preview = c.text.length > 140 ? `${c.text.slice(0, 140)}…` : c.text;
+  return `
+    <tr data-id="${esc(c.id)}">
+      <td>${stt}</td>
+      <td>${esc(c.postTitle)}</td>
+      <td>${esc(c.name)}</td>
+      <td style="white-space:pre-wrap">${esc(preview)}</td>
+      <td>${esc(c.ts)}</td>
+      <td><button type="button" class="btn-sm btn-del" data-del-comment>Xoá</button></td>
+    </tr>`;
+}
+
+function renderCommentAdmin() {
+  const pag = paginate(adminComments, commentAdminPage, COMMENT_PAGE_SIZE);
+  commentAdminPage = pag.page;
+  document.getElementById("comment-admin-rows").innerHTML = pag.pageItems
+    .map((c, i) => commentAdminRowHtml(c, pag.start + i + 1))
+    .join("");
+  document.getElementById("comment-admin-pagination").innerHTML = paginationHtml(pag.page, pag.totalPages);
+  document.getElementById("comment-admin-summary").textContent = adminComments.length
+    ? `${adminComments.length} bình luận`
+    : "Chưa có bình luận nào";
+}
+
+async function refreshCommentAdmin() {
+  adminComments = await api("/api/comments");
+  renderCommentAdmin();
+}
+
+document.getElementById("comment-admin-rows").addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-del-comment]");
+  if (!btn) return;
+  const id = btn.closest("tr").dataset.id;
+  const c = adminComments.find((x) => x.id === id);
+  if (!c) return;
+  const ok = await askDelete({
+    icon: "💬",
+    title: "Xoá bình luận này?",
+    text: c.text.length > 100 ? `${c.text.slice(0, 100)}…` : c.text,
+    warn: "Xoá rồi không lấy lại được.",
+    yes: "Xoá bình luận",
+  });
+  if (!ok) return;
+  try {
+    await api(`/api/comments/${encodeURIComponent(id)}`, { method: "DELETE" });
+    showToast("Đã xoá bình luận");
+    await refreshCommentAdmin();
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  }
+});
+
+document.getElementById("comment-admin-pagination").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-page]");
+  if (!btn || btn.disabled) return;
+  commentAdminPage = Number(btn.dataset.page);
+  renderCommentAdmin();
+});
 
 async function refreshCustomers() {
   customers = await api("/api/customers");

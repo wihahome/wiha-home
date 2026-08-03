@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=63" />
+  <link rel="stylesheet" href="css/style.css?v=64" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧸</text></svg>" />
 </head>
 <body>
@@ -52,6 +52,12 @@
       <article id="post-body" style="margin-top:20px">
         <p style="color:var(--ink-soft)">Đang tải bài viết…</p>
       </article>
+
+      <section class="comments-section hidden" id="comments-section">
+        <h3 id="comments-heading">Bình luận</h3>
+        <div id="comment-compose"></div>
+        <div id="comments-list"></div>
+      </section>
     </div>
   </section>
 
@@ -97,8 +103,8 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/main.js?v=63"></script>
-  <script src="js/tracking.js?v=63"></script>
+  <script src="js/main.js?v=64"></script>
+  <script src="js/tracking.js?v=64"></script>
   <script>
     (async () => {
       const body = document.getElementById("post-body");
@@ -136,10 +142,132 @@
           <div style="margin-top:32px; padding:20px; background:var(--blush-soft); border-radius:16px">
             🎒 Mẹ đang chuẩn bị đồ đi sinh? Xem <a href="san-pham.html?cat=tui" style="font-weight:800; color:var(--accent-dark)">túi bỉm sữa của WIHA HOME</a> nhé!
           </div>`;
+
+        document.getElementById("comments-section").classList.remove("hidden");
+        initComments(p.id, escText);
       } catch {
         body.innerHTML = '<p style="color:var(--ink-soft)">Không tìm thấy bài viết. <a href="cam-nang.html" style="font-weight:800; color:var(--accent-dark)">Về trang cẩm nang</a></p>';
       }
     })();
+
+    /* ---------- Bình luận ---------- */
+    function initComments(postId, escText) {
+      const listEl = document.getElementById("comments-list");
+      const composeEl = document.getElementById("comment-compose");
+      const headingEl = document.getElementById("comments-heading");
+      let comments = [];
+
+      function commentItemHtml(c) {
+        const canDelete = currentCustomer && currentCustomer.id === c.customerId;
+        return `
+          <div class="comment-item" data-id="${escText(c.id)}">
+            <div class="comment-avatar">🧡</div>
+            <div class="comment-body">
+              <div class="comment-head"><b>${escText(c.name)}</b><small>${escText(c.ts)}</small></div>
+              <div class="comment-text">${escText(c.text)}</div>
+              ${canDelete ? `<button type="button" class="comment-del" data-del="${escText(c.id)}">Xoá</button>` : ""}
+            </div>
+          </div>`;
+      }
+
+      function renderComments() {
+        headingEl.textContent = `Bình luận (${comments.length})`;
+        listEl.innerHTML = comments.length
+          ? comments.map(commentItemHtml).join("")
+          : '<p class="comments-empty">Chưa có bình luận nào, mẹ để lại vài dòng nhé 💬</p>';
+      }
+
+      function renderCompose() {
+        if (currentCustomer) {
+          composeEl.innerHTML = `
+            <form class="comment-compose" id="comment-form">
+              <textarea id="comment-text" maxlength="1000" placeholder="Viết bình luận của mẹ…" required></textarea>
+              <button type="submit" class="btn btn-primary">Gửi bình luận</button>
+            </form>`;
+          composeEl.querySelector("#comment-form").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const textarea = composeEl.querySelector("#comment-text");
+            const text = textarea.value.trim();
+            if (!text) return;
+            const btn = composeEl.querySelector('button[type="submit"]');
+            btn.disabled = true;
+            btn.textContent = "Đang gửi…";
+            try {
+              const res = await fetch(`/api/posts/${encodeURIComponent(postId)}/comments`, {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "x-customer-token": localStorage.getItem(CUSTOMER_TOKEN_KEY) || "",
+                },
+                body: JSON.stringify({ text }),
+              });
+              const result = await res.json().catch(() => ({}));
+              if (!res.ok) throw new Error(result.detail || "Gửi bình luận chưa được, thử lại nhé");
+              textarea.value = "";
+              comments.push(result);
+              renderComments();
+              showToast("Đã đăng bình luận 💬");
+            } catch (err) {
+              showToast(err.message || "Gửi bình luận chưa được, thử lại nhé");
+            } finally {
+              btn.disabled = false;
+              btn.textContent = "Gửi bình luận";
+            }
+          });
+        } else {
+          composeEl.innerHTML = `
+            <div class="comment-login-prompt">
+              <span>Đăng nhập để bình luận cùng các mẹ khác nhé</span>
+              <button type="button" class="btn btn-sage" id="comment-login-btn">Đăng nhập</button>
+            </div>`;
+          composeEl.querySelector("#comment-login-btn").addEventListener("click", () => {
+            openAuthModal("login", renderCompose);
+          });
+        }
+      }
+
+      listEl.addEventListener("click", async (e) => {
+        const btn = e.target.closest("[data-del]");
+        if (!btn) return;
+        if (btn.dataset.confirm !== "1") {
+          btn.dataset.confirm = "1";
+          btn.textContent = "Chắc chắn xoá?";
+          setTimeout(() => {
+            if (btn.isConnected) {
+              btn.dataset.confirm = "";
+              btn.textContent = "Xoá";
+            }
+          }, 3000);
+          return;
+        }
+        const id = btn.dataset.del;
+        try {
+          const res = await fetch(`/api/comments/${encodeURIComponent(id)}`, {
+            method: "DELETE",
+            headers: { "x-customer-token": localStorage.getItem(CUSTOMER_TOKEN_KEY) || "" },
+          });
+          if (!res.ok) throw new Error();
+          comments = comments.filter((c) => c.id !== id);
+          renderComments();
+          showToast("Đã xoá bình luận");
+        } catch {
+          showToast("Xoá chưa được, thử lại nhé");
+        }
+      });
+
+      document.addEventListener("bm-account-changed", renderCompose);
+
+      (async () => {
+        try {
+          const res = await fetch(`/api/posts/${encodeURIComponent(postId)}/comments`);
+          comments = res.ok ? await res.json() : [];
+        } catch {
+          comments = [];
+        }
+        renderComments();
+        renderCompose();
+      })();
+    }
   </script>
 </body>
 </html>

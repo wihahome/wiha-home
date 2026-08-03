@@ -1462,6 +1462,66 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 
 .order-history-empty { text-align: center; color: var(--ink-soft); font-size: 0.9rem; padding: 20px 0; }
 
+/* ---------- Bình luận bài viết ---------- */
+.comments-section { margin-top: 40px; padding-top: 32px; border-top: 2px dashed var(--blush); }
+
+.comment-compose textarea {
+  width: 100%;
+  min-height: 90px;
+  resize: vertical;
+  padding: 12px 14px;
+  border: 2px solid var(--blush);
+  border-radius: 14px;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  margin-bottom: 10px;
+}
+
+.comment-login-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: var(--sage-soft);
+  padding: 14px 18px;
+  border-radius: 14px;
+  margin-bottom: 24px;
+}
+
+.comment-item { display: flex; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--blush-soft); }
+.comment-item:last-child { border-bottom: none; }
+
+.comment-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--blush-soft);
+  display: grid;
+  place-items: center;
+  font-size: 1.05rem;
+  flex-shrink: 0;
+}
+
+.comment-body { flex: 1; min-width: 0; }
+.comment-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.comment-head b { font-size: 0.93rem; }
+.comment-head small { color: var(--ink-soft); font-size: 0.8rem; }
+.comment-text { margin-top: 4px; font-size: 0.95rem; white-space: pre-wrap; word-break: break-word; }
+
+.comment-del {
+  background: none;
+  border: none;
+  color: var(--ink-soft);
+  cursor: pointer;
+  font-size: 0.8rem;
+  margin-top: 6px;
+  padding: 0;
+}
+.comment-del:hover { color: var(--accent-dark); }
+
+.comments-empty { color: var(--ink-soft); padding: 12px 0; }
+
 /* ---------- Vòng quay may mắn (nhúng ngay trong trang, cạnh khối đăng ký thành viên) ---------- */
 .wheel-inline {
   position: relative;
