@@ -1300,16 +1300,11 @@ def spin_wheel(x_customer_token: str | None = Header(None)):
     if not cust.get("unlimitedSpins") and da_quay >= cfg["spinsPerDay"]:
         raise HTTPException(400, "Hôm nay quay hết lượt rồi, mai quay tiếp nhé")
 
-    # Ô "Không trúng" chỉ để vẽ cho vòng quay đỡ trống, KHÔNG bao giờ được bốc
-    # làm kết quả thật — quay luôn trúng 1 trong các ô có quà thật, đúng như
-    # tiêu đề "Quay là trúng" đã hứa với khách. Chỉ khi shop chưa cấu hình ô
-    # quà thật nào thì mới cho bốc vào ô "Không trúng" để khỏi lỗi.
-    kho_qua = [s for s in slots if s["type"] != "none"] or slots
-
     # Bốc ngẫu nhiên có trọng số bằng random.choices — an toàn cho trò chơi
     # thông thường (không phải mật mã), và đơn giản hơn hẳn tự viết CSPRNG
-    # có trọng số
-    trung = random.choices(kho_qua, weights=[s["weight"] for s in kho_qua], k=1)[0]
+    # có trọng số. Ô "Không trúng" vẫn tính vào lượt bốc bình thường như các
+    # ô khác — khách có thể quay trúng thật vào ô này.
+    trung = random.choices(slots, weights=[s["weight"] for s in slots], k=1)[0]
 
     spins.setdefault(cust["id"], {})[ngay] = da_quay + 1
     # Dọn bớt ngày cũ, khỏi phình file vô hạn theo thời gian
