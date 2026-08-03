@@ -2457,35 +2457,51 @@ function dieuKienLabel(c) {
   return c.minOrder ? `Đơn từ ${formatVnd(c.minOrder)}` : "—";
 }
 
-function renderCoupons() {
-  const today = new Date().toISOString().slice(0, 10);
-  document.getElementById("coupon-rows").innerHTML = coupons
-    .map((c) => {
-      const hetHan = c.expiresAt && c.expiresAt < today;
-      const hetLuot = c.usageLimit != null && c.usedCount >= c.usageLimit;
-      const trangThai = !c.active
-        ? '<span class="order-status status-moi">🚫 Tạm tắt</span>'
-        : hetHan
-          ? '<span class="order-status status-moi">⏰ Hết hạn</span>'
-          : hetLuot
-            ? '<span class="order-status status-moi">🔒 Hết lượt</span>'
-            : '<span class="order-status status-xac-nhan">✅ Đang chạy</span>';
-      return `
+function couponRowHtml(c, today) {
+  const hetHan = c.expiresAt && c.expiresAt < today;
+  const hetLuot = c.usageLimit != null && c.usedCount >= c.usageLimit;
+  const dangChay = c.active && !hetHan && !hetLuot;
+  const trangThai = !c.active
+    ? '<span class="order-status status-moi">🚫 Tạm tắt</span>'
+    : hetHan
+      ? '<span class="order-status status-moi">⏰ Hết hạn</span>'
+      : hetLuot
+        ? '<span class="order-status status-moi">🔒 Hết lượt</span>'
+        : '<span class="order-status status-xac-nhan">✅ Đang chạy</span>';
+  return {
+    dangChay,
+    html: `
       <tr data-code="${esc(c.code)}">
         <td><b>${esc(c.code)}</b>${c.note ? `<br><small style="color:var(--ink-soft)">${esc(c.note)}</small>` : ""}</td>
         <td>${giamGiaLabel(c)}</td>
         <td>${dieuKienLabel(c)}</td>
         <td>${c.usedCount}${c.usageLimit != null ? ` / ${c.usageLimit}` : ""}</td>
         <td>${c.expiresAt || "Vô hạn"}</td>
-        <td>${c.source === "wheel" ? "🎡 Vòng quay" : "✍️ Tự tạo"}</td>
         <td>${trangThai}</td>
         <td style="white-space:nowrap">
           <button class="btn-sm btn-edit" data-act="edit">Sửa</button>
           <button class="btn-sm btn-del" data-act="del">Xoá</button>
         </td>
-      </tr>`;
-    })
-    .join("");
+      </tr>`,
+  };
+}
+
+// Mã shop tự tạo (dùng chung, nhập tay) và mã do vòng quay tự sinh cho từng
+// khách trúng thưởng được tách 2 danh sách riêng — mã vòng quay có thể rất
+// nhiều (mỗi khách trúng 1 mã), gộp chung sẽ làm bảng dài, rối
+function renderCoupons() {
+  const today = new Date().toISOString().slice(0, 10);
+  const shop = coupons.filter((c) => c.source !== "wheel");
+  const wheel = coupons.filter((c) => c.source === "wheel");
+
+  document.getElementById("coupon-rows").innerHTML = shop.map((c) => couponRowHtml(c, today).html).join("");
+
+  const wheelRows = wheel.map((c) => couponRowHtml(c, today));
+  document.getElementById("wheel-coupon-rows").innerHTML = wheelRows.map((r) => r.html).join("");
+  const dangChay = wheelRows.filter((r) => r.dangChay).length;
+  document.getElementById("wheel-coupon-summary").textContent = wheel.length
+    ? `${wheel.length} mã đã tạo từ vòng quay — ${dangChay} còn dùng được, ${wheel.length - dangChay} đã dùng/hết hạn`
+    : "Chưa có khách nào trúng mã";
 }
 
 const couponModal = document.getElementById("coupon-modal");
@@ -2515,7 +2531,7 @@ function openCouponModal(c) {
 
 document.getElementById("add-coupon-btn").addEventListener("click", () => openCouponModal(null));
 
-document.getElementById("coupon-rows").addEventListener("click", async (e) => {
+async function handleCouponRowClick(e) {
   const row = e.target.closest("tr");
   if (!row) return;
   const code = row.dataset.code;
@@ -2541,7 +2557,10 @@ document.getElementById("coupon-rows").addEventListener("click", async (e) => {
       if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
     }
   }
-});
+}
+
+document.getElementById("coupon-rows").addEventListener("click", handleCouponRowClick);
+document.getElementById("wheel-coupon-rows").addEventListener("click", handleCouponRowClick);
 
 couponForm.addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -2611,28 +2630,14 @@ function updateSlotMoveButtons() {
   });
 }
 
-const WHEEL_NO_WIN_LABEL = "Chúc bạn may mắn lần sau";
-
 /** Ô "Không trúng" không bao giờ được vòng quay chọn trúng thật (xem server),
- * nên khoá luôn tên hiển thị về đúng 1 câu — khỏi lặp lại lỗi đặt tên kiểu
- * "1 triệu" khiến khách tưởng nhầm là giải thật. */
-function syncSlotTypeLock(row) {
+ * nhưng tên hiển thị vẫn để mẹ tự sửa thoải mái — chỉ đổi gợi ý placeholder
+ * cho dễ đặt tên nhất quán, không ép giá trị. */
+function syncSlotTypeHint(row) {
   const isNone = row.querySelector("[data-s-type]").value === "none";
-  const labelInput = row.querySelector("[data-s-label]");
-  const valueInput = row.querySelector("[data-s-value]");
-  labelInput.readOnly = isNone;
-  labelInput.style.opacity = isNone ? "0.65" : "";
-  labelInput.title = isNone
-    ? 'Ô "Không trúng" luôn hiện đúng câu này, không đổi tên được — vì ô này không bao giờ được vòng quay chọn trúng'
-    : "";
-  if (isNone) {
-    labelInput.value = WHEEL_NO_WIN_LABEL;
-  } else if (labelInput.value === WHEEL_NO_WIN_LABEL) {
-    labelInput.value = "";
-  }
-  valueInput.disabled = isNone;
-  valueInput.style.opacity = isNone ? "0.5" : "";
-  if (isNone) valueInput.value = "";
+  row.querySelector("[data-s-label]").placeholder = isNone
+    ? "VD: Chúc bạn may mắn lần sau"
+    : "Tên ô — VD: Giảm 10%";
 }
 
 function renderWheelSlots(slots) {
@@ -2642,14 +2647,14 @@ function renderWheelSlots(slots) {
     const sid = row.dataset.sid;
     const s = slots.find((x) => x.id === sid);
     if (s) row.querySelector("[data-s-type]").value = s.type;
-    syncSlotTypeLock(row);
+    syncSlotTypeHint(row);
   });
   updateSlotMoveButtons();
 }
 
 wheelSlotsBox.addEventListener("change", (e) => {
   if (e.target.matches("[data-s-type]")) {
-    syncSlotTypeLock(e.target.closest(".wheel-slot-row"));
+    syncSlotTypeHint(e.target.closest(".wheel-slot-row"));
   }
 });
 
@@ -2685,7 +2690,7 @@ document.getElementById("add-slot-btn").addEventListener("click", () => {
     "beforeend",
     slotRowHtml({ id: `new${++wheelSlotSeq}`, label: "", type: "none", value: "", weight: 10, color: "#f0d9c8" })
   );
-  syncSlotTypeLock(wheelSlotsBox.lastElementChild);
+  syncSlotTypeHint(wheelSlotsBox.lastElementChild);
   updateSlotMoveButtons();
 });
 

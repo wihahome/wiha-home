@@ -1198,6 +1198,9 @@ def wheel_config() -> dict:
 
 
 def clean_wheel_slot(s: dict) -> dict | None:
+    label = str(s.get("label") or "").strip()[:40]
+    if not label:
+        return None
     try:
         weight = max(0, int(s.get("weight") or 0))
     except (TypeError, ValueError):
@@ -1215,15 +1218,6 @@ def clean_wheel_slot(s: dict) -> dict | None:
             value = min(100, value)
         if value <= 0:
             kind, value = "none", 0  # Giải "0đ / 0%" thì coi như ô trật, khỏi sinh mã rác
-    if kind == "none":
-        # Ô trật luôn hiện đúng câu này, không cho đặt tên kiểu "1 triệu" nữa —
-        # tránh khách hiểu lầm là giải thật, nhất là từ khi ô này không bao giờ
-        # được vòng quay chọn trúng (xem spin_wheel bên dưới)
-        label = "Chúc bạn may mắn lần sau"
-    else:
-        label = str(s.get("label") or "").strip()[:40]
-        if not label:
-            return None
     color = str(s.get("color") or "#f0d9c8").strip()
     if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
         color = "#f0d9c8"
