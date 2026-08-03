@@ -1882,7 +1882,11 @@ def delete_review(rid: str, x_auth_token: str | None = Header(None)):
 # ---------------- Slide trang chủ (đọc: công khai, sửa: cai-dat) ----------------
 
 def clean_link(raw) -> str:
-    """Chỉ nhận link nội bộ (trang.html, #muc) hoặc https — chặn javascript:."""
+    """Chỉ nhận link nội bộ (trang.html, #muc) hoặc https — chặn javascript:.
+    Mẹ hay dán link kiểu "tiktok.com/@wihahome" hoặc "www.facebook.com/..."
+    quên mất "https://" ở đầu — trước đây bị coi là link lỗi và âm thầm biến
+    thành "#" (mẹ tưởng đã lưu nhưng link vẫn không bấm được), giờ tự thêm
+    "https://" vào giúp nếu thấy giống 1 tên miền."""
     u = (raw or "").strip()
     if not u:
         return ""
@@ -1890,6 +1894,8 @@ def clean_link(raw) -> str:
         raise HTTPException(400, "Đường dẫn không hợp lệ")
     if u.startswith(("http://", "https://", "/", "#")) or re.match(r"^[\w.-]+\.html", u):
         return u[:300]
+    if re.match(r"^[\w.-]+\.[a-zA-Z]{2,}(/\S*)?$", u):
+        return ("https://" + u)[:300]
     raise HTTPException(400, "Đường dẫn phải là trang trong web hoặc link https")
 
 
