@@ -2611,6 +2611,30 @@ function updateSlotMoveButtons() {
   });
 }
 
+const WHEEL_NO_WIN_LABEL = "Chúc bạn may mắn lần sau";
+
+/** Ô "Không trúng" không bao giờ được vòng quay chọn trúng thật (xem server),
+ * nên khoá luôn tên hiển thị về đúng 1 câu — khỏi lặp lại lỗi đặt tên kiểu
+ * "1 triệu" khiến khách tưởng nhầm là giải thật. */
+function syncSlotTypeLock(row) {
+  const isNone = row.querySelector("[data-s-type]").value === "none";
+  const labelInput = row.querySelector("[data-s-label]");
+  const valueInput = row.querySelector("[data-s-value]");
+  labelInput.readOnly = isNone;
+  labelInput.style.opacity = isNone ? "0.65" : "";
+  labelInput.title = isNone
+    ? 'Ô "Không trúng" luôn hiện đúng câu này, không đổi tên được — vì ô này không bao giờ được vòng quay chọn trúng'
+    : "";
+  if (isNone) {
+    labelInput.value = WHEEL_NO_WIN_LABEL;
+  } else if (labelInput.value === WHEEL_NO_WIN_LABEL) {
+    labelInput.value = "";
+  }
+  valueInput.disabled = isNone;
+  valueInput.style.opacity = isNone ? "0.5" : "";
+  if (isNone) valueInput.value = "";
+}
+
 function renderWheelSlots(slots) {
   wheelSlotsBox.innerHTML = slots.map(slotRowHtml).join("");
   // Chọn đúng loại đang lưu cho từng ô — <select> không đặt được value qua HTML string
@@ -2618,9 +2642,16 @@ function renderWheelSlots(slots) {
     const sid = row.dataset.sid;
     const s = slots.find((x) => x.id === sid);
     if (s) row.querySelector("[data-s-type]").value = s.type;
+    syncSlotTypeLock(row);
   });
   updateSlotMoveButtons();
 }
+
+wheelSlotsBox.addEventListener("change", (e) => {
+  if (e.target.matches("[data-s-type]")) {
+    syncSlotTypeLock(e.target.closest(".wheel-slot-row"));
+  }
+});
 
 wheelSlotsBox.addEventListener("click", (e) => {
   if (e.target.closest("[data-s-del]")) {
@@ -2654,6 +2685,7 @@ document.getElementById("add-slot-btn").addEventListener("click", () => {
     "beforeend",
     slotRowHtml({ id: `new${++wheelSlotSeq}`, label: "", type: "none", value: "", weight: 10, color: "#f0d9c8" })
   );
+  syncSlotTypeLock(wheelSlotsBox.lastElementChild);
   updateSlotMoveButtons();
 });
 

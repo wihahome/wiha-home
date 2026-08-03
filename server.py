@@ -1198,9 +1198,6 @@ def wheel_config() -> dict:
 
 
 def clean_wheel_slot(s: dict) -> dict | None:
-    label = str(s.get("label") or "").strip()[:40]
-    if not label:
-        return None
     try:
         weight = max(0, int(s.get("weight") or 0))
     except (TypeError, ValueError):
@@ -1218,6 +1215,15 @@ def clean_wheel_slot(s: dict) -> dict | None:
             value = min(100, value)
         if value <= 0:
             kind, value = "none", 0  # Giải "0đ / 0%" thì coi như ô trật, khỏi sinh mã rác
+    if kind == "none":
+        # Ô trật luôn hiện đúng câu này, không cho đặt tên kiểu "1 triệu" nữa —
+        # tránh khách hiểu lầm là giải thật, nhất là từ khi ô này không bao giờ
+        # được vòng quay chọn trúng (xem spin_wheel bên dưới)
+        label = "Chúc bạn may mắn lần sau"
+    else:
+        label = str(s.get("label") or "").strip()[:40]
+        if not label:
+            return None
     color = str(s.get("color") or "#f0d9c8").strip()
     if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
         color = "#f0d9c8"
@@ -1300,10 +1306,16 @@ def spin_wheel(x_customer_token: str | None = Header(None)):
     if not cust.get("unlimitedSpins") and da_quay >= cfg["spinsPerDay"]:
         raise HTTPException(400, "Hôm nay quay hết lượt rồi, mai quay tiếp nhé")
 
+    # Ô "Không trúng" chỉ để vẽ cho vòng quay đỡ trống, KHÔNG bao giờ được bốc
+    # làm kết quả thật — quay luôn trúng 1 trong các ô có quà thật, đúng như
+    # tiêu đề "Quay là trúng" đã hứa với khách. Chỉ khi shop chưa cấu hình ô
+    # quà thật nào thì mới cho bốc vào ô "Không trúng" để khỏi lỗi.
+    kho_qua = [s for s in slots if s["type"] != "none"] or slots
+
     # Bốc ngẫu nhiên có trọng số bằng random.choices — an toàn cho trò chơi
     # thông thường (không phải mật mã), và đơn giản hơn hẳn tự viết CSPRNG
     # có trọng số
-    trung = random.choices(slots, weights=[s["weight"] for s in slots], k=1)[0]
+    trung = random.choices(kho_qua, weights=[s["weight"] for s in kho_qua], k=1)[0]
 
     spins.setdefault(cust["id"], {})[ngay] = da_quay + 1
     # Dọn bớt ngày cũ, khỏi phình file vô hạn theo thời gian
