@@ -2076,6 +2076,28 @@ fetchCustomerMe();
 loadWheel();
 addAllPasswordToggles();
 
+/* ---------- Hiện dần lên khi cuộn tới các phần trang chủ ---------- */
+(() => {
+  const els = document.querySelectorAll(".reveal");
+  if (!els.length) return;
+  if (!("IntersectionObserver" in window)) {
+    els.forEach((el) => el.classList.add("is-visible"));
+    return;
+  }
+  const io = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          io.unobserve(entry.target);
+        }
+      });
+    },
+    { threshold: 0.12, rootMargin: "0px 0px -60px 0px" }
+  );
+  els.forEach((el) => io.observe(el));
+})();
+
 (async () => {
   // Phí ship phải có trước để nhãn {freeship} trong ô cam kết hiện đúng số,
   // và cấu hình trang chủ phải có trước khi vẽ lưới sản phẩm nổi bật/combo.
