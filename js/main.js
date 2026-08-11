@@ -1,4 +1,4 @@
-/* WIHA HOME — render sản phẩm từ API + giỏ hàng + đặt hàng + menu mobile */
+/* WIHA BABY — render sản phẩm từ API + giỏ hàng + đặt hàng + menu mobile */
 
 const CART_KEY = "bm_cart";
 const PHONE_KEY = "bm_phone";
@@ -1178,7 +1178,7 @@ function buildAuthModal() {
       setCustomerSession(result.token, result.customer);
       wrap.classList.remove("open");
       form.reset();
-      showToast(`Chào mừng ${result.name} đến với WIHA HOME 🎉`);
+      showToast(`Chào mừng ${result.name} đến với WIHA BABY 🎉`);
       runPendingAction();
     } catch (err) {
       msgEl.textContent = err.message || "Tạo tài khoản chưa được, thử lại nhé";

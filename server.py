@@ -1,4 +1,4 @@
-"""WIHA HOME — backend cho web bán hàng + quản trị phân quyền.
+"""WIHA BABY — backend cho web bán hàng + quản trị phân quyền.
 
 Chạy trên máy:   uvicorn server:app --app-dir D:\\website --port 8899
 Chạy trên mây:   đặt biến DATABASE_URL (Supabase) — xem HUONG-DAN-DEPLOY.md
@@ -75,7 +75,7 @@ CATEGORY_SEED = [
     {"id": "combo", "label": "Combo", "icon": "🎁"},
 ]
 
-app = FastAPI(title="WIHA HOME API")
+app = FastAPI(title="WIHA BABY API")
 
 
 @app.middleware("http")
@@ -288,7 +288,7 @@ def ensure_seed():
             "title": "Checklist đi sinh — trong túi bỉm sữa cần có gì?",
             "content": (
                 "Lần đầu đi sinh, mẹ nào cũng sợ thiếu đồ. Đây là danh sách tụi mình "
-                "tổng hợp từ kinh nghiệm của hàng trăm mẹ đã mua túi ở WIHA HOME.\n\n"
+                "tổng hợp từ kinh nghiệm của hàng trăm mẹ đã mua túi ở WIHA BABY.\n\n"
                 "1. Giấy tờ: sổ khám thai, CCCD, thẻ BHYT — để ngăn khoá kéo trên cùng "
                 "cho dễ lấy.\n\n"
                 "2. Đồ cho bé: 5 bộ quần áo sơ sinh, mũ, bao tay bao chân, khăn quấn, "
@@ -340,7 +340,7 @@ def migrate():
             storage.write("slides", [{
                 "id": "SL0001",
                 "image": "",
-                "title": "WIHA HOME",
+                "title": "WIHA BABY",
                 "subtitle": "Túi bỉm sữa & đồ yêu cho bé — đồng hành cùng mẹ trên mọi hành trình",
                 "text": (
                     "Từ chiếc balo bỉm sữa gọn gàng cho ngày đầu ra ngoài, đến từng "
@@ -1710,10 +1710,10 @@ def forgot_password(body: dict = Body(...), request: Request = None):
         link = f"{base}/dat-lai-mat-khau.html?token={token}"
         send_email(
             cust["email"],
-            "Đặt lại mật khẩu — WIHA HOME",
+            "Đặt lại mật khẩu — WIHA BABY",
             f"""
             <p>Chào {html.escape(cust['name'])},</p>
-            <p>Bạn (hoặc ai đó) vừa yêu cầu đặt lại mật khẩu cho tài khoản WIHA HOME.
+            <p>Bạn (hoặc ai đó) vừa yêu cầu đặt lại mật khẩu cho tài khoản WIHA BABY.
             Bấm vào link bên dưới để đặt mật khẩu mới — link có hiệu lực trong {RESET_TOKEN_HOURS} giờ:</p>
             <p><a href="{link}">{link}</a></p>
             <p>Nếu không phải bạn yêu cầu, cứ bỏ qua email này, mật khẩu hiện tại vẫn giữ nguyên.</p>
@@ -2062,7 +2062,7 @@ FOOTER_DEFAULT = {
             ],
         },
     ],
-    "bottom": "© 2026 WIHA HOME — Túi bỉm sữa & đồ cho bé. Made with 🤎 cho các mẹ Việt.",
+    "bottom": "© 2026 WIHA BABY — Túi bỉm sữa & đồ cho bé. Made with 🤎 cho các mẹ Việt.",
 }
 
 
@@ -2154,7 +2154,7 @@ HOMEPAGE_DEFAULT = {
     },
     "live": {
         "on": True,
-        "badge": "WIHA HOME LIVE!",
+        "badge": "WIHA BABY LIVE!",
         "title": "Xem live — hỏi trực tiếp, chốt deal riêng 🔴",
         "text": (
             "Tối thứ 3 · 5 · 7 lúc 20h trên TikTok, tụi mình mở túi cho xem từng ngăn, "
@@ -2192,7 +2192,7 @@ HOMEPAGE_DEFAULT = {
     "join": {
         "on": True,
         "icon": "🎁",
-        "title": "Thành viên WIHA HOME — giảm 10% đơn đầu tiên",
+        "title": "Thành viên WIHA BABY — giảm 10% đơn đầu tiên",
         "text": (
             "Đăng ký một lần để nhận ưu đãi riêng, biết trước hàng mới và có quà "
             "sinh nhật cho bé. Miễn phí, chỉ mất 30 giây."
@@ -2385,7 +2385,7 @@ def update_tracking(body: dict = Body(...), x_auth_token: str | None = Header(No
 EMAIL_DEFAULT = {
     "gmailAddress": "",
     "gmailAppPassword": "",
-    "fromName": "WIHA HOME",
+    "fromName": "WIHA BABY",
 }
 
 
@@ -2942,7 +2942,7 @@ def ai_write(body: dict = Body(...), x_auth_token: str | None = Header(None)):
         paragraphs = 6
 
     system = (
-        "Bạn là người viết nội dung cho WIHA HOME — shop bán túi bỉm sữa và đồ cho bé "
+        "Bạn là người viết nội dung cho WIHA BABY — shop bán túi bỉm sữa và đồ cho bé "
         "tại Việt Nam. Viết TIẾNG VIỆT tự nhiên, đúng chính tả, không dùng markdown, "
         "không dùng dấu ** hay ##.\n\n"
         f"Giọng văn thương hiệu: {cfg['brandVoice']}\n\n"
@@ -3014,7 +3014,7 @@ def ai_ideas(body: dict = Body(...), x_auth_token: str | None = Header(None)):
     da_viet = " | ".join(p["title"] for p in storage.read("posts", [])[-20:]) or "(chưa có bài nào)"
 
     system = (
-        "Bạn là người lên kế hoạch nội dung cho WIHA HOME — shop túi bỉm sữa và đồ cho bé "
+        "Bạn là người lên kế hoạch nội dung cho WIHA BABY — shop túi bỉm sữa và đồ cho bé "
         "tại Việt Nam. Nhiệm vụ: gợi ý chủ đề bài blog hữu ích, mẹ Việt thật sự tìm kiếm.\n\n"
         f"Sản phẩm shop đang bán: {ten_sp}\n"
         f"Bài đã viết (ĐỪNG gợi ý lại): {da_viet}\n\n"
@@ -3556,7 +3556,7 @@ def with_og_tags(filename: str, title: str, desc: str, image: str, url: str) -> 
         f'<meta property="og:type" content="article" />\n'
         f'<meta property="og:title" content="{og_escape(title)}" />\n'
         f'<meta property="og:description" content="{og_escape(desc)}" />\n'
-        f'<meta property="og:site_name" content="WIHA HOME" />\n'
+        f'<meta property="og:site_name" content="WIHA BABY" />\n'
         f'<meta name="twitter:card" content="summary_large_image" />\n'
     )
     if abs_image:
@@ -3584,7 +3584,7 @@ def blog_page(id: str = ""):
     tom_tat = " ".join(post["content"].split())[:200]
     return with_og_tags(
         "bai-viet.html",
-        f"{post['title']} — WIHA HOME",
+        f"{post['title']} — WIHA BABY",
         tom_tat,
         post.get("cover") or "",
         f"/bai-viet.html?id={id}",
@@ -3602,8 +3602,8 @@ def product_page(id: str = ""):
     desc = product.get("shortDesc") or " ".join((product.get("desc") or "").split())[:200]
     return with_og_tags(
         "san-pham-chi-tiet.html",
-        f"{product['name']} — WIHA HOME",
-        desc or f"{product['name']} tại WIHA HOME",
+        f"{product['name']} — WIHA BABY",
+        desc or f"{product['name']} tại WIHA BABY",
         (product.get("images") or [""])[0],
         f"/san-pham-chi-tiet.html?id={id}",
     )

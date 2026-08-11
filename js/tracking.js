@@ -1,4 +1,4 @@
-/* WIHA HOME — nạp mã theo dõi (pixel) từ phần Cài đặt trong quản trị.
+/* WIHA BABY — nạp mã theo dõi (pixel) từ phần Cài đặt trong quản trị.
    File này chỉ chạy trên các trang công khai, KHÔNG chạy ở trang quản trị
    để không đếm nhầm lượt xem của chính nhân viên. */
 

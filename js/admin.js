@@ -1,4 +1,4 @@
-/* WIHA HOME — trang quản trị: đăng nhập tài khoản, phân quyền, sản phẩm, đơn hàng, blog, người dùng */
+/* WIHA BABY — trang quản trị: đăng nhập tài khoản, phân quyền, sản phẩm, đơn hàng, blog, người dùng */
 
 const TOKEN_KEY = "wh_token";
 

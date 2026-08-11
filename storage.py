@@ -1,4 +1,4 @@
-"""Tầng lưu trữ WIHA HOME.
+"""Tầng lưu trữ WIHA BABY.
 
 - Có biến môi trường DATABASE_URL (chuỗi kết nối Postgres của Supabase)
   → lưu vào Supabase, dữ liệu không mất khi redeploy.

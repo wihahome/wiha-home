@@ -1,4 +1,4 @@
-# Đưa WIHA HOME lên mạng — hướng dẫn từng bước
+# Đưa WIHA BABY lên mạng — hướng dẫn từng bước
 
 Tổng thời gian: **~30–40 phút**. Chi phí: **0đ** (chưa tính tên miền).
 
