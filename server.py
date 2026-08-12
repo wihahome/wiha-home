@@ -1523,7 +1523,7 @@ def list_orders(x_auth_token: str | None = Header(None)):
 def update_order(oid: str, body: dict = Body(...), x_auth_token: str | None = Header(None)):
     require_perm(x_auth_token, "don-hang")
     status = body.get("status")
-    if status not in ("moi", "xac-nhan", "da-gui", "huy"):
+    if status not in ("moi", "xac-nhan", "da-gui", "da-nhan", "huy"):
         raise HTTPException(400, "Trạng thái không hợp lệ")
     orders = storage.read("orders", [])
     for o in orders:

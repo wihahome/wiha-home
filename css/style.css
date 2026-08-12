@@ -3199,6 +3199,7 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 .status-moi { background: #f9e8c8; color: #8a6220; }
 .status-xac-nhan { background: var(--sage-soft); color: #4c6234; }
 .status-da-gui { background: #dce7f2; color: #3c5474; }
+.status-da-nhan { background: var(--sage-soft); color: #2f5233; }
 .status-huy { background: #f3d3cd; color: #8a3d2e; }
 
 .order-items { font-size: 0.9rem; color: var(--ink-soft); margin: 6px 0 8px; }

@@ -1280,6 +1280,7 @@ const ORDER_STATUS_LABELS = {
   moi: "Mới",
   "xac-nhan": "Đã xác nhận",
   "da-gui": "Đã gửi hàng",
+  "da-nhan": "Đã giao xong",
   huy: "Đã huỷ",
 };
 

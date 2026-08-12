@@ -10,6 +10,7 @@ const STATUS_LABELS = {
   moi: "Mới",
   "xac-nhan": "Đã xác nhận",
   "da-gui": "Đã gửi hàng",
+  "da-nhan": "Đã giao xong",
   huy: "Đã huỷ",
 };
 
@@ -1055,6 +1056,7 @@ function renderOrders() {
         <div class="order-actions">
           <button class="btn-sm btn-edit" data-status="xac-nhan">Xác nhận</button>
           <button class="btn-sm btn-edit" data-status="da-gui">Đã gửi hàng</button>
+          <button class="btn-sm btn-edit" data-status="da-nhan">Đã giao xong</button>
           <button class="btn-sm btn-del" data-status="huy">Huỷ đơn</button>
         </div>
       </div>`
