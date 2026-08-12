@@ -19,6 +19,7 @@ data/coupons.json
 data/wheel.json
 data/wheel_spins.json
 data/customer_sessions.json
+data/comments.json
 
 # Chứa khoá API và token mạng xã hội — TUYỆT ĐỐI không đưa lên git
 data/ai.json
