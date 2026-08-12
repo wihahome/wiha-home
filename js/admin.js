@@ -665,7 +665,7 @@ async function boot() {
   if (hasPerm("quan-tri")) jobs.push(refreshUsers());
   if (hasPerm("khuyen-mai")) jobs.push(refreshCoupons(), refreshWheel());
   if (hasPerm("cai-dat"))
-    jobs.push(refreshBranding(), refreshContact(), refreshFooter(), refreshTracking(), refreshSlides(), refreshShipping(), refreshAi(), refreshSocial(), refreshHome(), refreshEmail());
+    jobs.push(refreshBranding(), refreshContact(), refreshFooter(), refreshTracking(), refreshSlides(), refreshShipping(), refreshAi(), refreshSocial(), refreshHome(), refreshEmail(), refreshPancake());
   jobs.push(loadLogoBadge());
 
   // Khung nhờ AI chỉ hiện với người có quyền viết blog
@@ -3096,6 +3096,107 @@ document.getElementById("clear-app-password").addEventListener("click", async ()
     showToast("Đã xoá Mật khẩu ứng dụng");
   } catch (err) {
     if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  }
+});
+
+/* ---------- Kết nối Pancake POS ---------- */
+const pancakeForm = document.getElementById("pancake-form");
+
+function renderPancake(cfg) {
+  const f = pancakeForm.elements;
+  f.enabled.checked = !!cfg.enabled;
+  f.shopId.value = cfg.shopId || "";
+  f.apiKey.value = ""; // Không bao giờ điền lại khoá — server không gửi về
+  f.pushOrders.checked = cfg.pushOrders !== false;
+  document.getElementById("pancake-key-status").innerHTML = cfg.hasApiKey
+    ? "✅ Đã có API Key — để trống nếu không muốn đổi"
+    : "⚠️ Chưa có API Key — kết nối chưa hoạt động được";
+
+  // Giữ lại kho đã lưu trong dropdown ngay cả khi chưa bấm "Kiểm tra kết nối"
+  // lần nào (dropdown chỉ có đúng 1 lựa chọn, đủ để hiện đúng cái đang dùng)
+  const sel = f.warehouseId;
+  if (cfg.warehouseId && ![...sel.options].some((o) => o.value === cfg.warehouseId)) {
+    sel.insertAdjacentHTML("beforeend", `<option value="${esc(cfg.warehouseId)}">${esc(cfg.warehouseId)}</option>`);
+  }
+  sel.value = cfg.warehouseId || "";
+
+  const webhookInfo = document.getElementById("pancake-webhook-info");
+  webhookInfo.classList.toggle("hidden", !cfg.webhookSecret);
+  if (cfg.webhookSecret) {
+    document.getElementById("pancake-webhook-url").textContent = `${location.origin}/api/webhooks/pancake`;
+    document.getElementById("pancake-webhook-secret").textContent = cfg.webhookSecret;
+  }
+}
+
+async function savePancake(extra = {}) {
+  const f = pancakeForm.elements;
+  return api("/api/pancake/settings", {
+    method: "PUT",
+    body: JSON.stringify({
+      enabled: f.enabled.checked,
+      shopId: f.shopId.value,
+      apiKey: f.apiKey.value,
+      warehouseId: f.warehouseId.value,
+      pushOrders: f.pushOrders.checked,
+      ...extra,
+    }),
+  });
+}
+
+async function refreshPancake() {
+  renderPancake(await api("/api/pancake/settings"));
+}
+
+pancakeForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const btn = pancakeForm.querySelector('button[type="submit"]');
+  btn.disabled = true;
+  btn.textContent = "Đang lưu…";
+  try {
+    renderPancake(await savePancake());
+    showToast("Đã lưu kết nối Pancake ✓");
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Lưu kết nối Pancake";
+  }
+});
+
+document.getElementById("pancake-clear-key").addEventListener("click", async () => {
+  const ok = await askDelete({
+    icon: "🔑",
+    title: "Xoá API Key Pancake?",
+    text: "Sau đó web sẽ không đẩy đơn hay nhận cập nhật trạng thái từ Pancake được nữa.",
+    yes: "Xoá API Key",
+  });
+  if (!ok) return;
+  try {
+    renderPancake(await savePancake({ clearApiKey: true }));
+    showToast("Đã xoá API Key");
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  }
+});
+
+document.getElementById("pancake-test-btn").addEventListener("click", async () => {
+  const btn = document.getElementById("pancake-test-btn");
+  btn.disabled = true;
+  btn.textContent = "Đang kiểm tra…";
+  try {
+    // Lưu trước để server kiểm tra đúng khoá/Shop ID vừa gõ, kể cả chưa bấm "Lưu"
+    await savePancake();
+    const result = await api("/api/pancake/test");
+    const sel = pancakeForm.elements.warehouseId;
+    const current = sel.value;
+    sel.innerHTML = result.warehouses.map((w) => `<option value="${esc(w.id)}">${esc(w.name)}</option>`).join("");
+    sel.value = current && result.warehouses.some((w) => w.id === current) ? current : result.warehouses[0]?.id || "";
+    showToast(`Kết nối OK — tìm thấy ${result.warehouses.length} kho hàng ✓`);
+  } catch (err) {
+    if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Kiểm tra kết nối";
   }
 });
 

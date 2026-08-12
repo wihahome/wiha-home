@@ -26,6 +26,7 @@ data/ai.json
 data/social.json
 data/email.json
 data/password_resets.json
+data/pancake.json
 
 __pycache__/
 *.pyc

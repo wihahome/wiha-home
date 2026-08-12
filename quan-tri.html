@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=67" />
+  <link rel="stylesheet" href="css/style.css?v=68" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -756,6 +756,60 @@
 
         <button type="submit" class="btn btn-primary span2">Lưu cài đặt email</button>
       </form>
+
+      <hr style="margin:28px 0; border:none; border-top:2px dashed var(--blush)" />
+
+      <h3 style="margin-bottom:6px">🔗 Kết nối Pancake POS</h3>
+      <p style="color:var(--ink-soft); font-size:0.93rem; margin-bottom:20px">
+        Khi bật, đơn đặt trên web sẽ tự động đẩy sang Pancake để đóng gói/giao hàng. Khi Pancake
+        báo đơn đổi trạng thái (đã gửi, đã giao...), trạng thái đơn trên web sẽ tự cập nhật theo,
+        không cần bấm tay.
+      </p>
+
+      <form class="admin-form" id="pancake-form">
+        <label class="span2" style="display:flex; align-items:center; gap:10px; background:var(--sage-soft); padding:12px 16px; border-radius:14px">
+          <input type="checkbox" name="enabled" style="width:auto; margin:0" />
+          <span>Bật kết nối Pancake POS</span>
+        </label>
+
+        <label>Shop ID
+          <input name="shopId" placeholder="VD: 1943072197" />
+          <small class="field-hint">Xem trong Pancake: Cấu hình → Nâng cao → Kết nối bên thứ 3 → Webhook/API</small>
+        </label>
+
+        <label>API Key
+          <input name="apiKey" type="password" autocomplete="off" placeholder="Dán API Key từ Pancake" />
+          <small class="field-hint" id="pancake-key-status"></small>
+        </label>
+
+        <label class="span2">Kho hàng mặc định
+          <select name="warehouseId">
+            <option value="">— Bấm "Kiểm tra kết nối" để tải danh sách kho —</option>
+          </select>
+        </label>
+
+        <label class="span2" style="display:flex; align-items:center; gap:10px; background:var(--sage-soft); padding:12px 16px; border-radius:14px">
+          <input type="checkbox" name="pushOrders" style="width:auto; margin:0" checked />
+          <span>Tự động đẩy đơn mới sang Pancake khi khách đặt hàng</span>
+        </label>
+
+        <div class="ai-actions span2">
+          <button type="button" class="btn-sm btn-del" id="pancake-clear-key">Xoá API Key</button>
+          <button type="button" class="btn-sm btn-sage" id="pancake-test-btn">Kiểm tra kết nối</button>
+        </div>
+
+        <div class="span2 warn-box hidden" id="pancake-webhook-info">
+          <b>Bước cuối — dán vào Pancake:</b> vào Pancake → Cấu hình → Nâng cao → Kết nối bên thứ 3 →
+          Webhook/API → tab <b>Webhook URL</b>, điền:
+          <ul style="margin:8px 0 0 18px">
+            <li>Webhook URL: <code id="pancake-webhook-url"></code></li>
+            <li>Webhook types: tick <code>orders</code></li>
+            <li>Webhook Headers: tên <code>x-webhook-secret</code>, giá trị <code id="pancake-webhook-secret"></code></li>
+          </ul>
+        </div>
+
+        <button type="submit" class="btn btn-primary span2">Lưu kết nối Pancake</button>
+      </form>
     </div>
   </div>
 
@@ -1159,6 +1213,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=67"></script>
+  <script src="js/admin.js?v=68"></script>
 </body>
 </html>

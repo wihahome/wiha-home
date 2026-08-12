@@ -1497,6 +1497,8 @@ def create_order(body: dict = Body(...), x_customer_token: str | None = Header(N
     if adjust_stock(clean_items, products, -1):
         storage.write("products", product_list)
 
+    push_order_to_pancake(order)
+
     return {
         "ok": True, "id": order["id"], "subtotal": subtotal,
         "discount": discount, "shipFee": ship_fee, "total": total,
@@ -1517,6 +1519,182 @@ def list_my_orders(x_customer_token: str | None = Header(None)):
 def list_orders(x_auth_token: str | None = Header(None)):
     require_perm(x_auth_token, "don-hang")
     return list(reversed(storage.read("orders", [])))
+
+
+# ---------------- Kết nối Pancake POS (đọc/ghi cấu hình: cai-dat, webhook: xác thực bằng secret riêng) ----------------
+
+PANCAKE_DEFAULT = {
+    "enabled": False,
+    "shopId": "",
+    "apiKey": "",
+    "warehouseId": "",
+    "pushOrders": True,
+    "webhookSecret": "",
+}
+
+# Trạng thái đơn của Pancake là số, WIHA BABY dùng chữ — chỉ map những trạng
+# thái có nghĩa tương ứng rõ ràng (0 Mới, 1 Đã xác nhận, 2 Đã gửi hàng,
+# 3 Đã nhận, 6 Đã huỷ). Các trạng thái khác của Pancake (đang đóng hàng,
+# đang hoàn, hoàn một phần, chờ in...) không có nghĩa tương ứng rõ ràng bên
+# web nên bỏ qua, không đoán mò kẻo cập nhật sai.
+PANCAKE_STATUS_MAP = {0: "moi", 1: "xac-nhan", 2: "da-gui", 3: "da-nhan", 6: "huy"}
+
+
+def pancake_settings() -> dict:
+    return {**PANCAKE_DEFAULT, **(storage.read("pancake", {}) or {})}
+
+
+def public_pancake_settings() -> dict:
+    cfg = pancake_settings()
+    return {
+        "enabled": cfg["enabled"],
+        "shopId": cfg["shopId"],
+        "hasApiKey": bool(cfg["apiKey"]),
+        "warehouseId": cfg["warehouseId"],
+        "pushOrders": cfg["pushOrders"],
+        # Không phải khoá bí mật một chiều như apiKey — cần hiện ra để mẹ copy
+        # dán vào ô "Webhook Headers" bên Pancake
+        "webhookSecret": cfg["webhookSecret"],
+    }
+
+
+def push_order_to_pancake(order: dict):
+    """Đẩy đơn mới sang Pancake để đóng gói/giao hàng — cố gắng hết sức, lỗi
+    thì bỏ qua êm, không được làm hỏng luồng đặt hàng của khách chỉ vì
+    Pancake trục trặc (giống send_email). custom_id = mã đơn của web, dùng
+    để khớp lại đúng đơn khi Pancake báo đổi trạng thái qua webhook.
+
+    Sản phẩm chưa được đối chiếu với danh mục hàng của Pancake (cần biết
+    variation_id từng món mới gửi được dòng hàng có cấu trúc), nên tạm thời
+    danh sách sản phẩm được gửi dưới dạng ghi chú — đơn vẫn tạo được ngay,
+    chỉ là Pancake sẽ không tự trừ kho theo từng sản phẩm."""
+    cfg = pancake_settings()
+    if not cfg["enabled"] or not cfg["pushOrders"] or not cfg["apiKey"] or not cfg["shopId"]:
+        return
+    try:
+        items_note = "\n".join(f'{it["name"]} x{it["qty"]}' for it in order["items"])
+        payload = {
+            "shop_id": int(cfg["shopId"]),
+            "custom_id": order["id"],
+            "bill_full_name": order["name"],
+            "bill_phone_number": order["phone"],
+            "shipping_address": {
+                "full_name": order["name"],
+                "phone_number": order["phone"],
+                "address": order["address"],
+            },
+            "note": items_note + (f'\nGhi chú khách: {order["note"]}' if order.get("note") else ""),
+            "shipping_fee": order.get("shipFee", 0),
+            "total_discount": order.get("discount", 0),
+            "status": 0,
+        }
+        if cfg["warehouseId"]:
+            payload["warehouse_id"] = cfg["warehouseId"]
+        url = f'https://pos.pages.fm/api/v1/shops/{cfg["shopId"]}/orders?api_key={cfg["apiKey"]}'
+        req = urllib.request.Request(
+            url, data=json.dumps(payload).encode("utf-8"), method="POST",
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=10) as res:
+            res.read()
+    except Exception:
+        pass
+
+
+@app.get("/api/pancake/settings")
+def get_pancake_settings(x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "cai-dat")
+    return public_pancake_settings()
+
+
+@app.put("/api/pancake/settings")
+def update_pancake_settings(body: dict = Body(...), x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "cai-dat")
+    cfg = pancake_settings()
+
+    cfg["enabled"] = bool(body.get("enabled", cfg["enabled"]))
+    cfg["pushOrders"] = bool(body.get("pushOrders", cfg["pushOrders"]))
+
+    shop_id = str(body.get("shopId") or "").strip()
+    if shop_id:
+        cfg["shopId"] = shop_id
+
+    # Khoá để trống = giữ khoá cũ (khỏi phải dán lại mỗi lần sửa cài đặt khác)
+    if body.get("clearApiKey"):
+        cfg["apiKey"] = ""
+    else:
+        new_key = (body.get("apiKey") or "").strip()
+        if new_key:
+            cfg["apiKey"] = new_key
+
+    if "warehouseId" in body:
+        cfg["warehouseId"] = str(body.get("warehouseId") or "").strip()
+
+    # Tự sinh 1 lần — mẹ copy dán vào Pancake, không phải tự nghĩ ra
+    if not cfg["webhookSecret"]:
+        cfg["webhookSecret"] = secrets.token_hex(16)
+
+    storage.write("pancake", cfg)
+    return public_pancake_settings()
+
+
+@app.get("/api/pancake/test")
+def test_pancake_connection(x_auth_token: str | None = Header(None)):
+    """Gọi thử API "Thông tin cửa hàng/kho" bằng khoá đã lưu — xác nhận khoá
+    còn dùng được, và trả về danh sách kho để mẹ chọn kho mặc định khi tạo
+    đơn (không tự đoán kho nào)."""
+    require_perm(x_auth_token, "cai-dat")
+    cfg = pancake_settings()
+    if not cfg["apiKey"] or not cfg["shopId"]:
+        raise HTTPException(400, "Chưa khai Shop ID và API Key")
+    try:
+        req = urllib.request.Request(
+            f'https://pos.pages.fm/api/v1/shops/{cfg["shopId"]}/warehouses?api_key={cfg["apiKey"]}',
+            method="GET",
+        )
+        with urllib.request.urlopen(req, timeout=10) as res:
+            data = json.loads(res.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        raise HTTPException(400, f"Pancake báo lỗi ({e.code}) — kiểm tra lại Shop ID/API Key")
+    except Exception:
+        raise HTTPException(400, "Không kết nối được tới Pancake, thử lại nhé")
+    if not data.get("success"):
+        raise HTTPException(400, "Pancake từ chối yêu cầu — kiểm tra lại Shop ID/API Key")
+    return {"ok": True, "warehouses": [{"id": w["id"], "name": w["name"]} for w in data.get("data", [])]}
+
+
+@app.post("/api/webhooks/pancake")
+async def pancake_webhook(request: Request):
+    """Pancake tự gọi vào đây mỗi khi đơn đổi trạng thái (cấu hình bên
+    Pancake: Cấu hình → Nâng cao → Kết nối bên thứ 3 → Webhook/API → tab
+    Webhook URL). Xác thực bằng 1 header bí mật tự sinh (dán vào ô "Webhook
+    Headers" bên Pancake) thay vì để công khai — chặn người lạ giả mạo báo
+    đổi trạng thái đơn hàng của khách."""
+    cfg = pancake_settings()
+    if not cfg["enabled"] or not cfg["webhookSecret"]:
+        raise HTTPException(404, "Chưa bật kết nối Pancake")
+    if request.headers.get("x-webhook-secret") != cfg["webhookSecret"]:
+        raise HTTPException(401, "Sai khoá xác thực webhook")
+
+    body = await request.json()
+    custom_id = str(body.get("custom_id") or "").strip()
+    new_status = PANCAKE_STATUS_MAP.get(body.get("status"))
+    if not custom_id or new_status is None:
+        return {"ok": True}  # Không nhận diện được thì bỏ qua êm, không báo lỗi cho Pancake
+
+    orders = storage.read("orders", [])
+    for o in orders:
+        if o["id"] == custom_id:
+            was_cancelled = o["status"] == "huy"
+            o["status"] = new_status
+            storage.write("orders", orders)
+            sign = 1 if (new_status == "huy" and not was_cancelled) else -1 if (was_cancelled and new_status != "huy") else 0
+            if sign:
+                product_list = storage.read("products", [])
+                if adjust_stock(o["items"], {p["id"]: p for p in product_list}, sign):
+                    storage.write("products", product_list)
+            break
+    return {"ok": True}
 
 
 @app.patch("/api/orders/{oid}")
