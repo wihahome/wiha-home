@@ -873,7 +873,7 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   margin-left: 8px;
 }
 
-.card-actions { display: flex; gap: 8px; margin-top: auto; }
+.card-actions { display: flex; gap: 6px; margin-top: auto; }
 
 .add-cart {
   margin-top: auto;
@@ -888,7 +888,16 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   transition: all 0.15s;
 }
 
-.card-actions .add-cart { margin-top: 0; flex: 1; }
+/* 2 nút chung 1 hàng nên chữ/khoảng đệm phải nhỏ lại, không thì "Thêm vào
+   giỏ" xuống dòng làm nút cao vọt lên so với thẻ */
+.card-actions .add-cart,
+.card-actions .buy-now {
+  margin-top: 0;
+  flex: 1;
+  font-size: 0.82rem;
+  padding: 9px 4px;
+  white-space: nowrap;
+}
 
 .add-cart:hover { background: var(--sage); }
 
@@ -3404,8 +3413,11 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   .product-tag { font-size: 0.72rem; }
 
   /* Thẻ hẹp lại nên chữ trên nút phải nhỏ hơn, kẻo xuống dòng */
-  .add-cart,
-  .buy-now,
   .choose-variant,
   .card-soldout { font-size: 0.84rem; padding: 9px 6px; }
+
+  /* 2 nút chung hàng càng cần nhỏ hơn nữa ở màn hẹp (2 thẻ/hàng thay vì 4) —
+     chọn cụ thể hơn .card-actions .add-cart để thắng được rule ở trên */
+  .card-actions .add-cart,
+  .card-actions .buy-now { font-size: 0.74rem; padding: 8px 2px; }
 }
