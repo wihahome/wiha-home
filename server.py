@@ -1555,14 +1555,25 @@ def public_pancake_settings() -> dict:
         # Không phải khoá bí mật một chiều như apiKey — cần hiện ra để mẹ copy
         # dán vào ô "Webhook Headers" bên Pancake
         "webhookSecret": cfg["webhookSecret"],
+        # Đơn đẩy sang lỗi trước giờ bị nuốt âm thầm (để không làm hỏng luồng
+        # đặt hàng của khách) nên mẹ không cách nào biết vì sao — lưu lại kết
+        # quả lần đẩy gần nhất để hiện ngay trên trang cài đặt, khỏi phải đoán
+        "lastPushAt": cfg.get("lastPushAt", ""),
+        "lastPushOk": cfg.get("lastPushOk"),
+        "lastPushOrderId": cfg.get("lastPushOrderId", ""),
+        "lastPushError": cfg.get("lastPushError", ""),
     }
 
 
 def push_order_to_pancake(order: dict):
     """Đẩy đơn mới sang Pancake để đóng gói/giao hàng — cố gắng hết sức, lỗi
-    thì bỏ qua êm, không được làm hỏng luồng đặt hàng của khách chỉ vì
-    Pancake trục trặc (giống send_email). custom_id = mã đơn của web, dùng
-    để khớp lại đúng đơn khi Pancake báo đổi trạng thái qua webhook.
+    thì không làm hỏng luồng đặt hàng của khách (giống send_email), nhưng có
+    lưu lại kết quả/lỗi lần gần nhất để hiện trên trang cài đặt — trước đây
+    lỗi bị nuốt hoàn toàn âm thầm nên không có cách nào biết vì sao đơn không
+    sang được Pancake.
+
+    custom_id = mã đơn của web, dùng để khớp lại đúng đơn khi Pancake báo đổi
+    trạng thái qua webhook.
 
     Sản phẩm chưa được đối chiếu với danh mục hàng của Pancake (cần biết
     variation_id từng món mới gửi được dòng hàng có cấu trúc), nên tạm thời
@@ -1571,6 +1582,15 @@ def push_order_to_pancake(order: dict):
     cfg = pancake_settings()
     if not cfg["enabled"] or not cfg["pushOrders"] or not cfg["apiKey"] or not cfg["shopId"]:
         return
+
+    def log_result(ok: bool, error: str = ""):
+        c = pancake_settings()
+        c["lastPushAt"] = datetime.now().strftime("%Y-%m-%d %H:%M")
+        c["lastPushOk"] = ok
+        c["lastPushOrderId"] = order["id"]
+        c["lastPushError"] = error
+        storage.write("pancake", c)
+
     try:
         items_note = "\n".join(f'{it["name"]} x{it["qty"]}' for it in order["items"])
         payload = {
@@ -1596,9 +1616,16 @@ def push_order_to_pancake(order: dict):
             headers={"Content-Type": "application/json"},
         )
         with urllib.request.urlopen(req, timeout=10) as res:
-            res.read()
-    except Exception:
-        pass
+            body = json.loads(res.read().decode("utf-8"))
+        if body.get("success") is False:
+            log_result(False, body.get("message") or "Pancake báo thất bại nhưng không rõ lý do")
+        else:
+            log_result(True)
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode("utf-8", "replace")[:300]
+        log_result(False, f"Pancake báo lỗi ({e.code}): {detail}")
+    except Exception as e:
+        log_result(False, f"Không gửi được: {e}")
 
 
 @app.get("/api/pancake/settings")

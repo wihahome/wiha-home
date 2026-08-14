@@ -3126,6 +3126,17 @@ function renderPancake(cfg) {
     document.getElementById("pancake-webhook-url").textContent = `${location.origin}/api/webhooks/pancake`;
     document.getElementById("pancake-webhook-secret").textContent = cfg.webhookSecret;
   }
+
+  const lastPushBox = document.getElementById("pancake-last-push");
+  if (cfg.lastPushAt) {
+    lastPushBox.classList.remove("hidden");
+    lastPushBox.style.background = cfg.lastPushOk ? "var(--sage-soft)" : "#f3d3cd";
+    lastPushBox.innerHTML = cfg.lastPushOk
+      ? `✅ Đơn <b>${esc(cfg.lastPushOrderId)}</b> đã đẩy sang Pancake thành công lúc ${esc(cfg.lastPushAt)}`
+      : `❌ Đơn <b>${esc(cfg.lastPushOrderId)}</b> đẩy sang Pancake thất bại lúc ${esc(cfg.lastPushAt)}<br>Lý do: ${esc(cfg.lastPushError || "không rõ")}`;
+  } else {
+    lastPushBox.classList.add("hidden");
+  }
 }
 
 async function savePancake(extra = {}) {
