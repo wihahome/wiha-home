@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=73" />
+  <link rel="stylesheet" href="css/style.css?v=74" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧸</text></svg>" />
 </head>
 <body>
@@ -120,8 +120,8 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/main.js?v=73"></script>
-  <script src="js/tracking.js?v=73"></script>
+  <script src="js/main.js?v=74"></script>
+  <script src="js/tracking.js?v=74"></script>
   <script>
     (async () => {
       const box = document.getElementById("detail");
@@ -483,10 +483,17 @@
         showToast(qty > 1 ? `Đã thêm ${qty} sản phẩm vào giỏ 🧡` : "Đã thêm vào giỏ 🧡");
       });
 
-      // Đặt ngay — thêm giỏ (giữ nguyên kiểm tra tồn kho) rồi mở thẳng form đặt hàng
+      // Đặt ngay — chỉ đặt đúng sản phẩm/số lượng này, không đụng tới giỏ hàng
       box.querySelector(".buy-now-detail").addEventListener("click", () => {
-        if (!addSelectedToCart(clampQty())) return;
-        document.getElementById("checkout-btn").click();
+        const qty = clampQty();
+        const left = stockLeft();
+        if (left !== null && qty > left) {
+          showToast(`Chỉ còn ${left} sản phẩm`);
+          return;
+        }
+        const cartId = selectedVariant ? `${p.id}::${selectedVariant.id}` : p.id;
+        const cartPrice = selectedVariant ? selectedVariant.price : p.price;
+        openBuyNow({ id: cartId, price: cartPrice, qty });
       });
 
       /* ---------- Đánh giá ---------- */

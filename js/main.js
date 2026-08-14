@@ -969,18 +969,12 @@ document.addEventListener("click", (e) => {
   showToast("Đã thêm vào giỏ 🧡");
 });
 
-/* ---------- Đặt ngay (thêm giỏ + mở thẳng form đặt hàng) ---------- */
+/* ---------- Đặt ngay (chỉ đặt đúng 1 sản phẩm này, không đụng giỏ hàng) ---------- */
 document.addEventListener("click", (e) => {
   const btn = e.target.closest(".buy-now");
   if (!btn) return;
   const card = btn.closest(".product-card");
-  addToCart({
-    id: card.dataset.id,
-    name: card.dataset.name,
-    price: parseInt(card.dataset.price, 10),
-    emoji: card.dataset.emoji || "🛍️",
-  });
-  document.getElementById("checkout-btn").click();
+  openBuyNow({ id: card.dataset.id, price: parseInt(card.dataset.price, 10), qty: 1 });
 });
 
 /* ---------- Nút +/− trong giỏ ---------- */
@@ -1442,9 +1436,15 @@ function buildCheckoutModal() {
   document.body.appendChild(wrap);
 
   wrap.addEventListener("click", (e) => {
-    if (e.target === wrap) wrap.classList.remove("open");
+    if (e.target === wrap) {
+      wrap.classList.remove("open");
+      buyNowItems = null;
+    }
   });
-  wrap.querySelector("#modal-close").addEventListener("click", () => wrap.classList.remove("open"));
+  wrap.querySelector("#modal-close").addEventListener("click", () => {
+    wrap.classList.remove("open");
+    buyNowItems = null;
+  });
 
   const accountRow = wrap.querySelector("#checkout-account-row");
   const form = wrap.querySelector("#order-form");
@@ -1467,8 +1467,10 @@ function buildCheckoutModal() {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const data = Object.fromEntries(new FormData(form));
-    const items = readCart().map((it) => ({ id: it.id, qty: it.qty }));
-    const couponCode = couponInfo && couponInfo.ok ? couponInfo.code : "";
+    // "Đặt ngay" đặt đúng 1 món đó thôi, không đụng tới giỏ hàng đang có sẵn
+    const isBuyNow = !!buyNowItems;
+    const items = isBuyNow ? buyNowItems : readCart().map((it) => ({ id: it.id, qty: it.qty }));
+    const couponCode = !isBuyNow && couponInfo && couponInfo.ok ? couponInfo.code : "";
     const customerToken = localStorage.getItem(CUSTOMER_TOKEN_KEY);
 
     const submitBtn = form.querySelector('button[type="submit"]');
@@ -1487,11 +1489,14 @@ function buildCheckoutModal() {
       if (!res.ok) throw new Error();
       const result = await res.json();
       if (data.phone) localStorage.setItem(PHONE_KEY, data.phone);
-      localStorage.removeItem(CART_KEY);
-      saveCouponCode("");
-      couponInfo = null;
-      renderCart();
-      closeCart();
+      if (!isBuyNow) {
+        localStorage.removeItem(CART_KEY);
+        saveCouponCode("");
+        couponInfo = null;
+        renderCart();
+        closeCart();
+      }
+      buyNowItems = null;
       wrap.classList.remove("open");
       form.reset();
       showToast(`Đã nhận đơn ${result.id} 🎉 Tụi mình sẽ gọi xác nhận sớm!`);
@@ -1508,15 +1513,17 @@ function buildCheckoutModal() {
 
 const checkoutModal = buildCheckoutModal();
 
-document.getElementById("checkout-btn").addEventListener("click", () => {
-  if (readCart().length === 0) {
-    showToast("Giỏ đang trống, mẹ chọn món trước nhé 🧺");
-    return;
-  }
+// "Đặt ngay" đặt đúng 1 sản phẩm, không đụng tới giỏ hàng đang có sẵn — khác
+// null nghĩa là đang ở chế độ này, submit sẽ chỉ gửi đúng món này lên
+let buyNowItems = null;
+
+/** Đổ số tiền (tạm tính/ship/giảm giá/tổng) vào modal rồi mở lên. Dùng chung
+ * cho cả "Đặt hàng" (từ giỏ, có áp mã) và "Đặt ngay" (1 món, không áp mã vì
+ * không có ô nhập mã trong luồng này). */
+function openCheckoutModal(sub, { allowCoupon = true } = {}) {
   checkoutModal.renderCheckoutAccountRow();
-  const sub = cartTotal();
   const ship = shipFeeFor(sub);
-  const discount = Math.min((couponInfo && couponInfo.discount) || 0, sub);
+  const discount = allowCoupon ? Math.min((couponInfo && couponInfo.discount) || 0, sub) : 0;
   document.getElementById("modal-sub").textContent = formatVnd(sub);
   document.getElementById("modal-ship").innerHTML =
     ship === 0 ? '<span class="free-ship">Miễn phí 🎉</span>' : formatVnd(ship);
@@ -1529,7 +1536,24 @@ document.getElementById("checkout-btn").addEventListener("click", () => {
   document.getElementById("modal-coupon-code").textContent = discount ? `(${couponInfo.code})` : "";
   document.getElementById("modal-total").textContent = formatVnd(Math.max(0, sub - discount) + ship);
   checkoutModal.classList.add("open");
+}
+
+document.getElementById("checkout-btn").addEventListener("click", () => {
+  if (readCart().length === 0) {
+    showToast("Giỏ đang trống, mẹ chọn món trước nhé 🧺");
+    return;
+  }
+  buyNowItems = null;
+  openCheckoutModal(cartTotal());
 });
+
+/** Gọi từ nút "Đặt ngay" — mở thẳng form đặt hàng cho đúng 1 sản phẩm này,
+ * không thêm vào giỏ, không đụng tới các món khác đang có sẵn trong giỏ. */
+function openBuyNow(item) {
+  const qty = Math.max(1, Number(item.qty) || 1);
+  buyNowItems = [{ id: item.id, qty }];
+  openCheckoutModal(item.price * qty, { allowCoupon: false });
+}
 
 /* ---------- Lọc danh mục (trang sản phẩm) ---------- */
 /* Lọc theo danh mục + tìm kiếm theo tên. Hai cái này áp dụng cùng lúc: đang ở

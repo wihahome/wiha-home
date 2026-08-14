@@ -2442,6 +2442,18 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 .pagination button.active { background: var(--sage-soft); font-weight: 700; }
 .pagination button:disabled { opacity: 0.4; cursor: not-allowed; }
 
+.page-size-select {
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 2px solid var(--blush);
+  background: var(--cream-soft);
+  color: var(--ink);
+  cursor: pointer;
+  margin-right: 4px;
+}
+
 .admin-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
 
 .admin-form label { font-weight: 700; font-size: 0.88rem; }

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=73" />
+  <link rel="stylesheet" href="css/style.css?v=74" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -122,11 +122,12 @@
       <div style="overflow-x:auto">
         <table class="admin-table">
           <thead>
-            <tr><th></th><th>Tên</th><th>Danh mục</th><th>Giá</th><th>Nổi bật</th><th>Trạng thái</th><th></th></tr>
+            <tr><th>STT</th><th></th><th>Tên</th><th>Danh mục</th><th>Giá</th><th>Nổi bật</th><th>Trạng thái</th><th></th></tr>
           </thead>
           <tbody id="product-rows"></tbody>
         </table>
       </div>
+      <div class="pagination" id="product-pagination"></div>
     </div>
 
     <!-- Tab đơn hàng -->
@@ -158,6 +159,7 @@
       </div>
 
       <div id="order-list"></div>
+      <div class="pagination" id="order-pagination"></div>
     </div>
 
     <!-- Tab blog -->
@@ -169,11 +171,12 @@
       <div style="overflow-x:auto">
         <table class="admin-table">
           <thead>
-            <tr><th>Tiêu đề</th><th>Trạng thái</th><th>Người viết</th><th>Ngày</th><th></th></tr>
+            <tr><th>STT</th><th>Tiêu đề</th><th>Trạng thái</th><th>Người viết</th><th>Ngày</th><th></th></tr>
           </thead>
           <tbody id="post-rows"></tbody>
         </table>
       </div>
+      <div class="pagination" id="post-pagination"></div>
 
       <h3 style="margin:24px 0 6px">💬 Bình luận</h3>
       <p style="color:var(--ink-soft); font-size:0.93rem; margin-bottom:10px" id="comment-admin-summary">Chưa có bình luận nào</p>
@@ -201,11 +204,12 @@
       <div style="overflow-x:auto">
         <table class="admin-table">
           <thead>
-            <tr><th>Mã</th><th>Tên</th><th>Username</th><th>Số điện thoại</th><th>Email</th><th>Giai đoạn bé</th><th>Tài khoản</th><th>Quay thưởng</th><th>Ngày ĐK</th><th></th></tr>
+            <tr><th>STT</th><th>Mã</th><th>Tên</th><th>Username</th><th>Số điện thoại</th><th>Email</th><th>Giai đoạn bé</th><th>Tài khoản</th><th>Quay thưởng</th><th>Ngày ĐK</th><th></th></tr>
           </thead>
           <tbody id="customer-rows"></tbody>
         </table>
       </div>
+      <div class="pagination" id="customer-pagination"></div>
     </div>
 
     <!-- Tab đánh giá -->
@@ -222,6 +226,7 @@
         Đánh giá mới của khách <b>mặc định bị ẩn</b> để tránh spam. Bấm <b>Hiện</b> thì mới lên web.
       </p>
       <div id="review-admin-list"></div>
+      <div class="pagination" id="review-pagination"></div>
     </div>
 
     <!-- Tab tài khoản -->
@@ -233,11 +238,12 @@
       <div style="overflow-x:auto">
         <table class="admin-table">
           <thead>
-            <tr><th>Tên đăng nhập</th><th>Tên hiển thị</th><th>Quyền</th><th></th></tr>
+            <tr><th>STT</th><th>Tên đăng nhập</th><th>Tên hiển thị</th><th>Quyền</th><th></th></tr>
           </thead>
           <tbody id="user-rows"></tbody>
         </table>
       </div>
+      <div class="pagination" id="user-pagination"></div>
     </div>
 
     <!-- Tab khuyến mãi: mã giảm giá + vòng quay may mắn -->
@@ -1253,6 +1259,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=73"></script>
+  <script src="js/admin.js?v=74"></script>
 </body>
 </html>

@@ -100,6 +100,66 @@ async function api(path, options = {}) {
   return res.json();
 }
 
+/* ================== PHÂN TRANG DÙNG CHUNG CHO MỌI DANH SÁCH ================== */
+// Đặt sớm ở đầu file (không phải hoisting như function) vì các hàm render*()
+// ở dưới gọi onPaginationChange() ngay khi định nghĩa — const khai báo muộn
+// hơn chỗ dùng sẽ lỗi "Cannot access before initialization"
+const PAGE_SIZE_OPTIONS = [10, 20, 30];
+const paginationState = {};
+const paginationRenders = {};
+
+function pageState(key, defaultSize = 10) {
+  if (!paginationState[key]) paginationState[key] = { page: 1, pageSize: defaultSize };
+  return paginationState[key];
+}
+
+/** Cắt 1 danh sách theo trang, tự kéo về trang cuối nếu trang cũ đã vượt
+ * quá (VD: đang ở trang 3 mà xoá/lọc bớt chỉ còn 2 trang). */
+function paginate(items, page, pageSize) {
+  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+  const cur = Math.min(Math.max(1, page), totalPages);
+  const start = (cur - 1) * pageSize;
+  return { pageItems: items.slice(start, start + pageSize), totalPages, page: cur, start };
+}
+
+/** HTML thanh phân trang dùng chung: nút chuyển trang + ô chọn số dòng/trang
+ * (10/20/30). pkey khớp với key trong paginationState để biết bấm/đổi cỡ
+ * trang của đúng danh sách nào — đăng ký hàm vẽ lại tương ứng bằng
+ * onPaginationChange(pkey, renderFn) một lần khi định nghĩa hàm render. */
+function paginationControlsHtml(pkey, page, totalPages, pageSize) {
+  const sizeSelect = `<select class="page-size-select" data-pkey="${pkey}">
+    ${PAGE_SIZE_OPTIONS.map((n) => `<option value="${n}" ${n === pageSize ? "selected" : ""}>${n}/trang</option>`).join("")}
+  </select>`;
+  if (totalPages <= 1) return sizeSelect;
+  let btns = `<button type="button" data-pkey="${pkey}" data-page="${page - 1}" ${page === 1 ? "disabled" : ""}>‹</button>`;
+  for (let p = 1; p <= totalPages; p++) {
+    btns += `<button type="button" class="${p === page ? "active" : ""}" data-pkey="${pkey}" data-page="${p}">${p}</button>`;
+  }
+  btns += `<button type="button" data-pkey="${pkey}" data-page="${page + 1}" ${page === totalPages ? "disabled" : ""}>›</button>`;
+  return sizeSelect + btns;
+}
+
+function onPaginationChange(pkey, renderFn) {
+  paginationRenders[pkey] = renderFn;
+}
+
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-page][data-pkey]");
+  if (!btn || btn.disabled) return;
+  const key = btn.dataset.pkey;
+  pageState(key).page = Number(btn.dataset.page);
+  paginationRenders[key]?.();
+});
+
+document.addEventListener("change", (e) => {
+  const sel = e.target.closest(".page-size-select[data-pkey]");
+  if (!sel) return;
+  const key = sel.dataset.pkey;
+  pageState(key).pageSize = Number(sel.value);
+  pageState(key).page = 1;
+  paginationRenders[key]?.();
+});
+
 /* ================== ẢNH: nén trong trình duyệt rồi tải lên ================== */
 
 const MAX_DIM = 1400;      // cạnh dài nhất — đủ nét cho ảnh sản phẩm phóng to
@@ -925,15 +985,21 @@ function renderProducts() {
 
   if (!list.length) {
     document.getElementById("product-rows").innerHTML =
-      '<tr><td colspan="7" style="text-align:center; color:var(--ink-soft); padding:26px">Không có sản phẩm nào khớp từ khoá.</td></tr>';
+      '<tr><td colspan="8" style="text-align:center; color:var(--ink-soft); padding:26px">Không có sản phẩm nào khớp từ khoá.</td></tr>';
+    document.getElementById("product-pagination").innerHTML = "";
     return;
   }
 
-  document.getElementById("product-rows").innerHTML = list
-    .map((p) => {
+  const st = pageState("products");
+  const pag = paginate(list, st.page, st.pageSize);
+  st.page = pag.page;
+
+  document.getElementById("product-rows").innerHTML = pag.pageItems
+    .map((p, i) => {
       const active = p.active !== false;
       return `
       <tr data-id="${esc(p.id)}" class="${active ? "" : "row-hidden"}">
+        <td>${pag.start + i + 1}</td>
         <td><span class="thumb-cell">${productThumb(p)}</span></td>
         <td><b>${esc(p.name)}</b><br><small style="color:var(--ink-soft)">${esc(p.tag || "")}</small></td>
         <td>${CAT_LABELS[p.cat] || esc(p.cat)}</td>
@@ -950,9 +1016,15 @@ function renderProducts() {
       </tr>`;
     })
     .join("");
+  document.getElementById("product-pagination").innerHTML =
+    paginationControlsHtml("products", pag.page, pag.totalPages, st.pageSize);
 }
+onPaginationChange("products", renderProducts);
 
-document.getElementById("product-search").addEventListener("input", renderProducts);
+document.getElementById("product-search").addEventListener("input", () => {
+  pageState("products").page = 1;
+  renderProducts();
+});
 
 const productModal = document.getElementById("product-modal");
 const productForm = document.getElementById("product-form");
@@ -1084,24 +1156,37 @@ function filteredOrders() {
   return orderFilter === "all" ? orders : orders.filter((o) => o.status === orderFilter);
 }
 
+/** Đúng những đơn đang hiện trên trang phân trang hiện tại (sau khi đã lọc
+ * theo trạng thái) — dùng cho cả vẽ danh sách lẫn "Chọn tất cả đơn đang hiện". */
+function currentPageOrders() {
+  const st = pageState("orders");
+  return paginate(filteredOrders(), st.page, st.pageSize).pageItems;
+}
+
 function renderOrders() {
   const list = document.getElementById("order-list");
-  const items = filteredOrders();
+  const filtered = filteredOrders();
 
-  // Bỏ chọn những đơn không còn nằm trong danh sách đang lọc (đổi bộ lọc,
-  // hoặc đơn vừa bị xoá) — tránh giữ lựa chọn "ma" không còn thấy trên màn hình
-  const visibleIds = new Set(items.map((o) => o.id));
+  // Bỏ chọn những đơn không còn khớp bộ lọc nữa (đổi hẳn sang bộ lọc khác,
+  // hoặc đơn vừa bị xoá) — vẫn giữ lựa chọn khi chỉ đơn giản chuyển trang
+  // trong cùng bộ lọc, để chọn hàng loạt xuyên nhiều trang được
+  const filteredIds = new Set(filtered.map((o) => o.id));
   [...selectedOrderIds].forEach((id) => {
-    if (!visibleIds.has(id)) selectedOrderIds.delete(id);
+    if (!filteredIds.has(id)) selectedOrderIds.delete(id);
   });
 
   if (orders.length === 0) {
     list.innerHTML =
       '<p style="color:var(--ink-soft); text-align:center; padding:30px 0">Chưa có đơn nào — chia sẻ web cho các mẹ thôi! 🧡</p>';
-  } else if (items.length === 0) {
+    document.getElementById("order-pagination").innerHTML = "";
+  } else if (filtered.length === 0) {
     list.innerHTML = '<p style="color:var(--ink-soft); text-align:center; padding:30px 0">Không có đơn nào ở mục này.</p>';
+    document.getElementById("order-pagination").innerHTML = "";
   } else {
-    list.innerHTML = items
+    const st = pageState("orders");
+    const pag = paginate(filtered, st.page, st.pageSize);
+    st.page = pag.page;
+    list.innerHTML = pag.pageItems
       .map(
         (o) => `
         <div class="order-card" data-id="${esc(o.id)}">
@@ -1131,11 +1216,14 @@ function renderOrders() {
         </div>`
       )
       .join("");
+    document.getElementById("order-pagination").innerHTML =
+      paginationControlsHtml("orders", pag.page, pag.totalPages, st.pageSize);
   }
 
   updateOrderBulkBar();
   updateOrderSelectAll();
 }
+onPaginationChange("orders", renderOrders);
 
 function updateOrderBulkBar() {
   const bar = document.getElementById("order-bulk-bar");
@@ -1145,7 +1233,7 @@ function updateOrderBulkBar() {
 }
 
 function updateOrderSelectAll() {
-  const items = filteredOrders();
+  const items = currentPageOrders();
   const allChk = document.getElementById("order-select-all");
   allChk.checked = items.length > 0 && items.every((o) => selectedOrderIds.has(o.id));
   allChk.disabled = items.length === 0;
@@ -1156,12 +1244,13 @@ document.querySelectorAll("[data-ofilter]").forEach((chip) => {
     document.querySelectorAll("[data-ofilter]").forEach((c) => c.classList.remove("active"));
     chip.classList.add("active");
     orderFilter = chip.dataset.ofilter;
+    pageState("orders").page = 1;
     renderOrders();
   });
 });
 
 document.getElementById("order-select-all").addEventListener("change", (e) => {
-  const items = filteredOrders();
+  const items = currentPageOrders();
   items.forEach((o) => (e.target.checked ? selectedOrderIds.add(o.id) : selectedOrderIds.delete(o.id)));
   renderOrders();
 });
@@ -1232,11 +1321,21 @@ document.getElementById("order-bulk-bar").addEventListener("click", async (e) =>
 
 /* ================== BLOG ================== */
 function renderPosts() {
-  document.getElementById("post-rows").innerHTML = posts
-    .map((p) => {
+  if (!posts.length) {
+    document.getElementById("post-rows").innerHTML = "";
+    document.getElementById("post-pagination").innerHTML = "";
+    return;
+  }
+  const st = pageState("posts");
+  const pag = paginate(posts, st.page, st.pageSize);
+  st.page = pag.page;
+
+  document.getElementById("post-rows").innerHTML = pag.pageItems
+    .map((p, i) => {
       const published = p.status === "published";
       return `
       <tr data-id="${esc(p.id)}" class="${published ? "" : "row-hidden"}">
+        <td>${pag.start + i + 1}</td>
         <td>
           <b>${esc(p.title)}</b>
           ${Object.entries(p.social || {})
@@ -1258,7 +1357,10 @@ function renderPosts() {
       </tr>`;
     })
     .join("");
+  document.getElementById("post-pagination").innerHTML =
+    paginationControlsHtml("posts", pag.page, pag.totalPages, st.pageSize);
 }
+onPaginationChange("posts", renderPosts);
 
 const postModal = document.getElementById("post-modal");
 const postForm = document.getElementById("post-form");
@@ -1433,18 +1535,24 @@ function renderCustomers() {
   const tbody = document.getElementById("customer-rows");
 
   if (list.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center; color:var(--ink-soft); padding:30px 0">
+    tbody.innerHTML = `<tr><td colspan="11" style="text-align:center; color:var(--ink-soft); padding:30px 0">
       ${customers.length === 0
         ? "Chưa có khách nào đăng ký — chia sẻ trang Đăng ký ưu đãi cho các mẹ nhé! 🧡"
         : "Không tìm thấy khách nào khớp từ khoá."}
     </td></tr>`;
+    document.getElementById("customer-pagination").innerHTML = "";
     return;
   }
 
-  tbody.innerHTML = list
+  const st = pageState("customers");
+  const pag = paginate(list, st.page, st.pageSize);
+  st.page = pag.page;
+
+  tbody.innerHTML = pag.pageItems
     .map(
-      (c) => `
+      (c, i) => `
       <tr data-id="${esc(c.id)}">
+        <td>${pag.start + i + 1}</td>
         <td><b>${esc(c.id)}</b></td>
         <td><b>${esc(c.name)}</b></td>
         <td>${c.username ? "@" + esc(c.username) : '<small style="color:var(--ink-soft)">—</small>'}</td>
@@ -1463,9 +1571,15 @@ function renderCustomers() {
       </tr>`
     )
     .join("");
+  document.getElementById("customer-pagination").innerHTML =
+    paginationControlsHtml("customers", pag.page, pag.totalPages, st.pageSize);
 }
+onPaginationChange("customers", renderCustomers);
 
-document.getElementById("customer-search").addEventListener("input", renderCustomers);
+document.getElementById("customer-search").addEventListener("input", () => {
+  pageState("customers").page = 1;
+  renderCustomers();
+});
 
 document.getElementById("customer-rows").addEventListener("click", async (e) => {
   if (e.target.closest("[data-toggle-spin]")) {
@@ -1555,10 +1669,15 @@ function renderReviews() {
         ? "Chưa có đánh giá nào từ khách ⭐"
         : "Không có đánh giá nào trong mục này."
     }</p>`;
+    document.getElementById("review-pagination").innerHTML = "";
     return;
   }
 
-  list.innerHTML = items
+  const st = pageState("reviews");
+  const pag = paginate(items, st.page, st.pageSize);
+  st.page = pag.page;
+
+  list.innerHTML = pag.pageItems
     .map(
       (r) => `
       <div class="order-card" data-id="${esc(r.id)}">
@@ -1588,13 +1707,17 @@ function renderReviews() {
       </div>`
     )
     .join("");
+  document.getElementById("review-pagination").innerHTML =
+    paginationControlsHtml("reviews", pag.page, pag.totalPages, st.pageSize);
 }
+onPaginationChange("reviews", renderReviews);
 
 document.querySelectorAll("[data-rfilter]").forEach((chip) => {
   chip.addEventListener("click", () => {
     document.querySelectorAll("[data-rfilter]").forEach((c) => c.classList.remove("active"));
     chip.classList.add("active");
     reviewFilter = chip.dataset.rfilter;
+    pageState("reviews").page = 1;
     renderReviews();
   });
 });
@@ -1633,10 +1756,20 @@ document.getElementById("review-admin-list").addEventListener("click", async (e)
 
 /* ================== TÀI KHOẢN ================== */
 function renderUsers() {
-  document.getElementById("user-rows").innerHTML = users
+  if (!users.length) {
+    document.getElementById("user-rows").innerHTML = "";
+    document.getElementById("user-pagination").innerHTML = "";
+    return;
+  }
+  const st = pageState("users");
+  const pag = paginate(users, st.page, st.pageSize);
+  st.page = pag.page;
+
+  document.getElementById("user-rows").innerHTML = pag.pageItems
     .map(
-      (u) => `
+      (u, i) => `
       <tr data-username="${esc(u.username)}">
+        <td>${pag.start + i + 1}</td>
         <td><b>${esc(u.username)}</b>${u.username === me.username ? ' <small style="color:var(--accent-dark)">(bạn)</small>' : ""}</td>
         <td>${esc(u.name)}</td>
         <td>${u.perms.length
@@ -1649,7 +1782,10 @@ function renderUsers() {
       </tr>`
     )
     .join("");
+  document.getElementById("user-pagination").innerHTML =
+    paginationControlsHtml("users", pag.page, pag.totalPages, st.pageSize);
 }
+onPaginationChange("users", renderUsers);
 
 const userModal = document.getElementById("user-modal");
 const userForm = document.getElementById("user-form");
@@ -2641,28 +2777,6 @@ function couponRowHtml(c, today, stt) {
     </tr>`;
 }
 
-const COUPON_PAGE_SIZE = 10;
-let couponPage = { shop: 1, wheel: 1 };
-
-/** Cắt 1 danh sách theo trang, tự kéo về trang cuối nếu trang cũ đã vượt
- * quá (VD: đang ở trang 3 mà xoá bớt mã làm chỉ còn 2 trang). */
-function paginate(items, page, pageSize) {
-  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
-  const cur = Math.min(Math.max(1, page), totalPages);
-  const start = (cur - 1) * pageSize;
-  return { pageItems: items.slice(start, start + pageSize), totalPages, page: cur, start };
-}
-
-function paginationHtml(page, totalPages) {
-  if (totalPages <= 1) return "";
-  let btns = `<button type="button" data-page="${page - 1}" ${page === 1 ? "disabled" : ""}>‹</button>`;
-  for (let p = 1; p <= totalPages; p++) {
-    btns += `<button type="button" class="${p === page ? "active" : ""}" data-page="${p}">${p}</button>`;
-  }
-  btns += `<button type="button" data-page="${page + 1}" ${page === totalPages ? "disabled" : ""}>›</button>`;
-  return btns;
-}
-
 // Mã shop tự tạo (dùng chung, nhập tay) và mã do vòng quay tự sinh cho từng
 // khách trúng thưởng được tách 2 danh sách riêng — mã vòng quay có thể rất
 // nhiều (mỗi khách trúng 1 mã), gộp chung sẽ làm bảng dài, rối. Mỗi danh
@@ -2672,36 +2786,31 @@ function renderCoupons() {
   const shop = coupons.filter((c) => c.source !== "wheel");
   const wheel = coupons.filter((c) => c.source === "wheel");
 
-  const shopPag = paginate(shop, couponPage.shop, COUPON_PAGE_SIZE);
-  couponPage.shop = shopPag.page;
+  const shopSt = pageState("coupons-shop");
+  const shopPag = paginate(shop, shopSt.page, shopSt.pageSize);
+  shopSt.page = shopPag.page;
   document.getElementById("coupon-rows").innerHTML = shopPag.pageItems
     .map((c, i) => couponRowHtml(c, today, shopPag.start + i + 1))
     .join("");
-  document.getElementById("coupon-pagination").innerHTML = paginationHtml(shopPag.page, shopPag.totalPages);
+  document.getElementById("coupon-pagination").innerHTML =
+    paginationControlsHtml("coupons-shop", shopPag.page, shopPag.totalPages, shopSt.pageSize);
 
   const dangChay = wheel.filter((c) => couponDangChay(c, today)).length;
   document.getElementById("wheel-coupon-summary").textContent = wheel.length
     ? `${wheel.length} mã đã tạo từ vòng quay — ${dangChay} còn dùng được, ${wheel.length - dangChay} đã dùng/hết hạn`
     : "Chưa có khách nào trúng mã";
 
-  const wheelPag = paginate(wheel, couponPage.wheel, COUPON_PAGE_SIZE);
-  couponPage.wheel = wheelPag.page;
+  const wheelSt = pageState("coupons-wheel");
+  const wheelPag = paginate(wheel, wheelSt.page, wheelSt.pageSize);
+  wheelSt.page = wheelPag.page;
   document.getElementById("wheel-coupon-rows").innerHTML = wheelPag.pageItems
     .map((c, i) => couponRowHtml(c, today, wheelPag.start + i + 1))
     .join("");
-  document.getElementById("wheel-coupon-pagination").innerHTML = paginationHtml(wheelPag.page, wheelPag.totalPages);
+  document.getElementById("wheel-coupon-pagination").innerHTML =
+    paginationControlsHtml("coupons-wheel", wheelPag.page, wheelPag.totalPages, wheelSt.pageSize);
 }
-
-function handleCouponPageClick(key, containerId) {
-  return (e) => {
-    const btn = e.target.closest("[data-page]");
-    if (!btn || btn.disabled) return;
-    couponPage[key] = Number(btn.dataset.page);
-    renderCoupons();
-  };
-}
-document.getElementById("coupon-pagination").addEventListener("click", handleCouponPageClick("shop", "coupon-pagination"));
-document.getElementById("wheel-coupon-pagination").addEventListener("click", handleCouponPageClick("wheel", "wheel-coupon-pagination"));
+onPaginationChange("coupons-shop", renderCoupons);
+onPaginationChange("coupons-wheel", renderCoupons);
 
 const couponModal = document.getElementById("coupon-modal");
 const couponForm = document.getElementById("coupon-form");
@@ -3413,8 +3522,6 @@ async function refreshPosts() {
 
 /* ================== BÌNH LUẬN BÀI VIẾT ================== */
 let adminComments = [];
-let commentAdminPage = 1;
-const COMMENT_PAGE_SIZE = 10;
 
 function commentAdminRowHtml(c, stt) {
   const preview = c.text.length > 140 ? `${c.text.slice(0, 140)}…` : c.text;
@@ -3430,16 +3537,19 @@ function commentAdminRowHtml(c, stt) {
 }
 
 function renderCommentAdmin() {
-  const pag = paginate(adminComments, commentAdminPage, COMMENT_PAGE_SIZE);
-  commentAdminPage = pag.page;
+  const st = pageState("comments");
+  const pag = paginate(adminComments, st.page, st.pageSize);
+  st.page = pag.page;
   document.getElementById("comment-admin-rows").innerHTML = pag.pageItems
     .map((c, i) => commentAdminRowHtml(c, pag.start + i + 1))
     .join("");
-  document.getElementById("comment-admin-pagination").innerHTML = paginationHtml(pag.page, pag.totalPages);
+  document.getElementById("comment-admin-pagination").innerHTML =
+    paginationControlsHtml("comments", pag.page, pag.totalPages, st.pageSize);
   document.getElementById("comment-admin-summary").textContent = adminComments.length
     ? `${adminComments.length} bình luận`
     : "Chưa có bình luận nào";
 }
+onPaginationChange("comments", renderCommentAdmin);
 
 async function refreshCommentAdmin() {
   adminComments = await api("/api/comments");
@@ -3467,13 +3577,6 @@ document.getElementById("comment-admin-rows").addEventListener("click", async (e
   } catch (err) {
     if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
   }
-});
-
-document.getElementById("comment-admin-pagination").addEventListener("click", (e) => {
-  const btn = e.target.closest("[data-page]");
-  if (!btn || btn.disabled) return;
-  commentAdminPage = Number(btn.dataset.page);
-  renderCommentAdmin();
 });
 
 async function refreshCustomers() {
