@@ -1644,6 +1644,10 @@ def update_pancake_settings(body: dict = Body(...), x_auth_token: str | None = H
 
     shop_id = str(body.get("shopId") or "").strip()
     if shop_id:
+        # Shop ID của Pancake luôn là số (VD: 1943072197) — gõ nhầm tên/chữ vào
+        # đây thì đơn sẽ lặng lẽ không đẩy sang được, nên chặn ngay lúc lưu
+        if not shop_id.isdigit():
+            raise HTTPException(400, "Shop ID phải là số (xem trong Pancake: Cấu hình → Nâng cao → Kết nối bên thứ 3)")
         cfg["shopId"] = shop_id
 
     # Khoá để trống = giữ khoá cũ (khỏi phải dán lại mỗi lần sửa cài đặt khác)
