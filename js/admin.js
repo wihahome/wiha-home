@@ -1028,41 +1028,108 @@ document.getElementById("product-rows").addEventListener("click", async (e) => {
 });
 
 /* ================== ĐƠN HÀNG ================== */
+let orderFilter = "all";
+let selectedOrderIds = new Set();
+
+function filteredOrders() {
+  return orderFilter === "all" ? orders : orders.filter((o) => o.status === orderFilter);
+}
+
 function renderOrders() {
   const list = document.getElementById("order-list");
+  const items = filteredOrders();
+
+  // Bỏ chọn những đơn không còn nằm trong danh sách đang lọc (đổi bộ lọc,
+  // hoặc đơn vừa bị xoá) — tránh giữ lựa chọn "ma" không còn thấy trên màn hình
+  const visibleIds = new Set(items.map((o) => o.id));
+  [...selectedOrderIds].forEach((id) => {
+    if (!visibleIds.has(id)) selectedOrderIds.delete(id);
+  });
+
   if (orders.length === 0) {
     list.innerHTML =
       '<p style="color:var(--ink-soft); text-align:center; padding:30px 0">Chưa có đơn nào — chia sẻ web cho các mẹ thôi! 🧡</p>';
-    return;
+  } else if (items.length === 0) {
+    list.innerHTML = '<p style="color:var(--ink-soft); text-align:center; padding:30px 0">Không có đơn nào ở mục này.</p>';
+  } else {
+    list.innerHTML = items
+      .map(
+        (o) => `
+        <div class="order-card" data-id="${esc(o.id)}">
+          <div class="order-head">
+            <label style="display:flex; align-items:center; gap:10px; cursor:pointer">
+              <input type="checkbox" class="order-check" data-id="${esc(o.id)}" style="width:auto; margin:0" ${selectedOrderIds.has(o.id) ? "checked" : ""} />
+              <b>${esc(o.id)}</b> · ${esc(o.ts)}
+            </label>
+            <span class="order-status status-${esc(o.status)}">${STATUS_LABELS[o.status] || o.status}</span>
+          </div>
+          <div><b>${esc(o.name)}</b> — ${esc(o.phone)}</div>
+          <div style="font-size:0.92rem; color:var(--ink-soft)">📍 ${esc(o.address)}${o.note ? ` · 📝 ${esc(o.note)}` : ""}</div>
+          <div class="order-items">
+            ${o.items.map((it) => `${esc(it.name)} ×${it.qty}`).join(" · ")}
+          </div>
+          <div class="order-money">
+            <span>Hàng: <b>${formatVnd(o.subtotal ?? o.total)}</b></span>
+            <span>Ship: <b>${(o.shipFee ?? 0) === 0 ? "miễn phí" : formatVnd(o.shipFee)}</b></span>
+            <span class="order-grand">Tổng: <b>${formatVnd(o.total)}</b></span>
+          </div>
+          <div class="order-actions">
+            <button class="btn-sm btn-edit" data-status="xac-nhan">Xác nhận</button>
+            <button class="btn-sm btn-edit" data-status="da-gui">Đã gửi hàng</button>
+            <button class="btn-sm btn-edit" data-status="da-nhan">Đã giao xong</button>
+            <button class="btn-sm btn-del" data-status="huy">Huỷ đơn</button>
+          </div>
+        </div>`
+      )
+      .join("");
   }
-  list.innerHTML = orders
-    .map(
-      (o) => `
-      <div class="order-card" data-id="${esc(o.id)}">
-        <div class="order-head">
-          <div><b>${esc(o.id)}</b> · ${esc(o.ts)}</div>
-          <span class="order-status status-${esc(o.status)}">${STATUS_LABELS[o.status] || o.status}</span>
-        </div>
-        <div><b>${esc(o.name)}</b> — ${esc(o.phone)}</div>
-        <div style="font-size:0.92rem; color:var(--ink-soft)">📍 ${esc(o.address)}${o.note ? ` · 📝 ${esc(o.note)}` : ""}</div>
-        <div class="order-items">
-          ${o.items.map((it) => `${esc(it.name)} ×${it.qty}`).join(" · ")}
-        </div>
-        <div class="order-money">
-          <span>Hàng: <b>${formatVnd(o.subtotal ?? o.total)}</b></span>
-          <span>Ship: <b>${(o.shipFee ?? 0) === 0 ? "miễn phí" : formatVnd(o.shipFee)}</b></span>
-          <span class="order-grand">Tổng: <b>${formatVnd(o.total)}</b></span>
-        </div>
-        <div class="order-actions">
-          <button class="btn-sm btn-edit" data-status="xac-nhan">Xác nhận</button>
-          <button class="btn-sm btn-edit" data-status="da-gui">Đã gửi hàng</button>
-          <button class="btn-sm btn-edit" data-status="da-nhan">Đã giao xong</button>
-          <button class="btn-sm btn-del" data-status="huy">Huỷ đơn</button>
-        </div>
-      </div>`
-    )
-    .join("");
+
+  updateOrderBulkBar();
+  updateOrderSelectAll();
 }
+
+function updateOrderBulkBar() {
+  const bar = document.getElementById("order-bulk-bar");
+  const count = selectedOrderIds.size;
+  bar.classList.toggle("hidden", count === 0);
+  document.getElementById("order-bulk-count").textContent = `Đã chọn ${count} đơn`;
+}
+
+function updateOrderSelectAll() {
+  const items = filteredOrders();
+  const allChk = document.getElementById("order-select-all");
+  allChk.checked = items.length > 0 && items.every((o) => selectedOrderIds.has(o.id));
+  allChk.disabled = items.length === 0;
+}
+
+document.querySelectorAll("[data-ofilter]").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    document.querySelectorAll("[data-ofilter]").forEach((c) => c.classList.remove("active"));
+    chip.classList.add("active");
+    orderFilter = chip.dataset.ofilter;
+    renderOrders();
+  });
+});
+
+document.getElementById("order-select-all").addEventListener("change", (e) => {
+  const items = filteredOrders();
+  items.forEach((o) => (e.target.checked ? selectedOrderIds.add(o.id) : selectedOrderIds.delete(o.id)));
+  renderOrders();
+});
+
+document.getElementById("order-bulk-clear").addEventListener("click", () => {
+  selectedOrderIds.clear();
+  renderOrders();
+});
+
+document.getElementById("order-list").addEventListener("change", (e) => {
+  const chk = e.target.closest(".order-check");
+  if (!chk) return;
+  if (chk.checked) selectedOrderIds.add(chk.dataset.id);
+  else selectedOrderIds.delete(chk.dataset.id);
+  updateOrderBulkBar();
+  updateOrderSelectAll();
+});
 
 document.getElementById("order-list").addEventListener("click", async (e) => {
   const btn = e.target.closest("[data-status]");
@@ -1078,6 +1145,40 @@ document.getElementById("order-list").addEventListener("click", async (e) => {
   } catch (err) {
     if (err.message !== "unauthorized") showToast(`Lỗi: ${err.message}`);
   }
+});
+
+document.getElementById("order-bulk-bar").addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-bulk-status]");
+  if (!btn) return;
+  const status = btn.dataset.bulkStatus;
+  const ids = [...selectedOrderIds];
+  if (!ids.length) return;
+
+  if (status === "huy") {
+    const ok = await askDelete({
+      icon: "🚫",
+      title: `Huỷ ${ids.length} đơn đã chọn?`,
+      text: "Số lượng hàng trong các đơn này sẽ được hoàn lại kho.",
+      warn: "Không hoàn tác được hàng loạt — huỷ nhầm phải mở lại từng đơn sửa lại.",
+      yes: `Huỷ ${ids.length} đơn`,
+    });
+    if (!ok) return;
+  }
+
+  document.querySelectorAll("#order-bulk-bar button").forEach((b) => (b.disabled = true));
+  let okCount = 0;
+  for (const id of ids) {
+    try {
+      await api(`/api/orders/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ status }) });
+      okCount++;
+    } catch (err) {
+      if (err.message === "unauthorized") return;
+    }
+  }
+  document.querySelectorAll("#order-bulk-bar button").forEach((b) => (b.disabled = false));
+  selectedOrderIds.clear();
+  showToast(`Đã cập nhật ${okCount}/${ids.length} đơn ✓`);
+  await refreshOrders();
 });
 
 /* ================== BLOG ================== */

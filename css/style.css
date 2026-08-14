@@ -3223,6 +3223,16 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 
 .order-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
+.order-bulk-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: var(--blush-soft);
+  padding: 8px 14px;
+  border-radius: 14px;
+}
+
 .admin-login {
   max-width: 380px;
   margin: 80px auto;

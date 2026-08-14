@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=71" />
+  <link rel="stylesheet" href="css/style.css?v=72" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -119,6 +119,31 @@
     <!-- Tab đơn hàng -->
     <div class="admin-panel hidden" id="tab-orders">
       <h3 style="margin-bottom:14px">Đơn hàng</h3>
+
+      <div class="filter-bar" style="justify-content:flex-start; margin-bottom:14px">
+        <button type="button" class="chip active" data-ofilter="all">Tất cả</button>
+        <button type="button" class="chip" data-ofilter="moi">Mới</button>
+        <button type="button" class="chip" data-ofilter="xac-nhan">Đã xác nhận</button>
+        <button type="button" class="chip" data-ofilter="da-gui">Đã gửi hàng</button>
+        <button type="button" class="chip" data-ofilter="da-nhan">Đã giao xong</button>
+        <button type="button" class="chip" data-ofilter="huy">Đã huỷ</button>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px">
+        <label style="display:flex; align-items:center; gap:8px; font-size:0.9rem; color:var(--ink-soft); cursor:pointer">
+          <input type="checkbox" id="order-select-all" style="width:auto; margin:0" />
+          Chọn tất cả đơn đang hiện
+        </label>
+        <div class="order-bulk-bar hidden" id="order-bulk-bar">
+          <b id="order-bulk-count" style="font-size:0.9rem"></b>
+          <button type="button" class="btn-sm btn-edit" data-bulk-status="xac-nhan">Xác nhận</button>
+          <button type="button" class="btn-sm btn-edit" data-bulk-status="da-gui">Đã gửi hàng</button>
+          <button type="button" class="btn-sm btn-edit" data-bulk-status="da-nhan">Đã giao xong</button>
+          <button type="button" class="btn-sm btn-del" data-bulk-status="huy">Huỷ đơn</button>
+          <button type="button" class="btn-sm" id="order-bulk-clear" style="background:var(--cream-soft)">Bỏ chọn</button>
+        </div>
+      </div>
+
       <div id="order-list"></div>
     </div>
 
@@ -1215,6 +1240,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=71"></script>
+  <script src="js/admin.js?v=72"></script>
 </body>
 </html>
