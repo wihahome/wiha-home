@@ -706,6 +706,51 @@ document.querySelectorAll(".modal-overlay").forEach((ov) =>
 );
 
 /* ---------- Thống kê ---------- */
+// "yyyy-mm-dd" so sánh được thẳng bằng chuỗi vì cùng độ dài, khỏi cần parse ngày
+function ymd(date) {
+  return date.toISOString().slice(0, 10);
+}
+
+function orderInRange(o, from, to) {
+  const d = o.ts.slice(0, 10);
+  if (from && d < from) return false;
+  if (to && d > to) return false;
+  return true;
+}
+
+/** Đổi 5 nút bấm nhanh (Hôm nay / 7 ngày / 30 ngày / Tháng này / Tất cả)
+ * thành khoảng ngày cụ thể rồi điền vào 2 ô ngày — mẹ vẫn sửa tay lại được
+ * sau đó nếu muốn 1 khoảng khác hẳn. */
+function applyDateRangePreset(preset) {
+  const today = new Date();
+  let from = null;
+  if (preset === "today") from = today;
+  else if (preset === "7d") { from = new Date(today); from.setDate(from.getDate() - 6); }
+  else if (preset === "30d") { from = new Date(today); from.setDate(from.getDate() - 29); }
+  else if (preset === "month") from = new Date(today.getFullYear(), today.getMonth(), 1);
+
+  document.getElementById("stats-from").value = from ? ymd(from) : "";
+  document.getElementById("stats-to").value = preset === "all" ? "" : ymd(today);
+  renderStats();
+}
+
+document.querySelectorAll("[data-drange]").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    document.querySelectorAll("[data-drange]").forEach((c) => c.classList.remove("active"));
+    chip.classList.add("active");
+    applyDateRangePreset(chip.dataset.drange);
+  });
+});
+
+["stats-from", "stats-to"].forEach((id) => {
+  document.getElementById(id).addEventListener("change", () => {
+    // Tự gõ ngày thì không còn khớp đúng 1 nút nhanh nào nữa, bỏ hết trạng
+    // thái active kẻo hiện sai nút đang chọn
+    document.querySelectorAll("[data-drange]").forEach((c) => c.classList.remove("active"));
+    renderStats();
+  });
+});
+
 function renderStats() {
   if (hasPerm("san-pham"))
     document.getElementById("stat-products").textContent =
@@ -713,10 +758,14 @@ function renderStats() {
   if (hasPerm("don-hang")) {
     document.getElementById("stat-orders-new").textContent =
       orders.filter((o) => o.status === "moi").length;
-    const revenue = orders
-      .filter((o) => o.status !== "huy")
-      .reduce((s, o) => s + o.total, 0);
+
+    const from = document.getElementById("stats-from").value;
+    const to = document.getElementById("stats-to").value;
+    const inRange = orders.filter((o) => orderInRange(o, from, to));
+    const revenue = inRange.filter((o) => o.status !== "huy").reduce((s, o) => s + o.total, 0);
     document.getElementById("stat-revenue").textContent = formatVnd(revenue);
+    document.getElementById("stat-revenue-period").textContent =
+      from || to ? `(${inRange.length} đơn trong khoảng)` : "(đơn chưa huỷ, mọi thời gian)";
   }
   if (hasPerm("blog"))
     document.getElementById("stat-posts").textContent =

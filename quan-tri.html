@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=72" />
+  <link rel="stylesheet" href="css/style.css?v=73" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -63,10 +63,23 @@
       <button class="btn btn-danger" id="doi-mat-khau-ngay">Đổi mật khẩu ngay</button>
     </div>
 
+    <div class="stats-daterange hidden" id="stats-daterange" data-perm="don-hang">
+      <button type="button" class="chip active" data-drange="all">Tất cả</button>
+      <button type="button" class="chip" data-drange="today">Hôm nay</button>
+      <button type="button" class="chip" data-drange="7d">7 ngày qua</button>
+      <button type="button" class="chip" data-drange="30d">30 ngày qua</button>
+      <button type="button" class="chip" data-drange="month">Tháng này</button>
+      <span class="stats-daterange-custom">
+        <input type="date" id="stats-from" aria-label="Từ ngày" />
+        <span>–</span>
+        <input type="date" id="stats-to" aria-label="Đến ngày" />
+      </span>
+    </div>
+
     <div class="admin-stats" id="admin-stats">
       <div class="stat-card hidden" data-perm="san-pham"><b id="stat-products">–</b><small>Sản phẩm đang bán</small></div>
       <div class="stat-card hidden" data-perm="don-hang"><b id="stat-orders-new">–</b><small>Đơn mới chờ xác nhận</small></div>
-      <div class="stat-card hidden" data-perm="don-hang"><b id="stat-revenue">–</b><small>Doanh thu (đơn chưa huỷ)</small></div>
+      <div class="stat-card hidden" data-perm="don-hang"><b id="stat-revenue">–</b><small>Doanh thu <span id="stat-revenue-period"></span></small></div>
       <div class="stat-card hidden" data-perm="blog"><b id="stat-posts">–</b><small>Bài blog đã đăng</small></div>
       <div class="stat-card hidden" data-perm="khach-hang"><b id="stat-customers">–</b><small>Khách đăng ký thành viên</small></div>
       <div class="stat-card hidden" data-perm="danh-gia"><b id="stat-reviews">–</b><small>Đánh giá chờ duyệt</small></div>
@@ -1240,6 +1253,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=72"></script>
+  <script src="js/admin.js?v=73"></script>
 </body>
 </html>

@@ -873,6 +873,8 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   margin-left: 8px;
 }
 
+.card-actions { display: flex; gap: 8px; margin-top: auto; }
+
 .add-cart {
   margin-top: auto;
   font-family: var(--font-head);
@@ -886,9 +888,26 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   transition: all 0.15s;
 }
 
+.card-actions .add-cart { margin-top: 0; flex: 1; }
+
 .add-cart:hover { background: var(--sage); }
 
 .add-cart.added { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.buy-now {
+  flex: 1;
+  font-family: var(--font-head);
+  font-size: 0.95rem;
+  padding: 10px;
+  border-radius: 999px;
+  border: 2px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.buy-now:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
 
 /* Nút "Chọn phân loại" trên thẻ sản phẩm — giống hệt .add-cart nhưng là link
    dẫn sang trang chi tiết (sản phẩm có màu/size thì phải chọn trước, không
@@ -2308,6 +2327,30 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 
 .admin-tabs { display: flex; gap: 10px; margin-bottom: 22px; }
 
+.stats-daterange {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.stats-daterange-custom {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 4px;
+}
+
+.stats-daterange-custom input[type="date"] {
+  padding: 7px 10px;
+  border-radius: 12px;
+  border: 2px solid var(--blush);
+  font-family: var(--font-body);
+  font-size: 0.88rem;
+  color: var(--ink);
+}
+
 .admin-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -3350,6 +3393,7 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 
   /* Thẻ hẹp lại nên chữ trên nút phải nhỏ hơn, kẻo xuống dòng */
   .add-cart,
+  .buy-now,
   .choose-variant,
   .card-soldout { font-size: 0.84rem; padding: 9px 6px; }
 }

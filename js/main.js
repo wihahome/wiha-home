@@ -226,7 +226,10 @@ function productCardHtml(p) {
     ? `<span class="card-soldout">Hết hàng</span>`
     : variants.length
       ? `<a class="choose-variant" href="${link}">Chọn phân loại</a>`
-      : `<button class="add-cart">Thêm vào giỏ</button>`;
+      : `<div class="card-actions">
+           <button class="add-cart">Thêm vào giỏ</button>
+           <button type="button" class="buy-now">Đặt ngay</button>
+         </div>`;
 
   // Gộp sẵn phần chữ để lọc lúc tìm kiếm — đã bỏ dấu nên gõ không dấu vẫn ra
   const searchText = noAccent(
@@ -964,6 +967,20 @@ document.addEventListener("click", (e) => {
     btn.classList.remove("added");
   }, 1400);
   showToast("Đã thêm vào giỏ 🧡");
+});
+
+/* ---------- Đặt ngay (thêm giỏ + mở thẳng form đặt hàng) ---------- */
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest(".buy-now");
+  if (!btn) return;
+  const card = btn.closest(".product-card");
+  addToCart({
+    id: card.dataset.id,
+    name: card.dataset.name,
+    price: parseInt(card.dataset.price, 10),
+    emoji: card.dataset.emoji || "🛍️",
+  });
+  document.getElementById("checkout-btn").click();
 });
 
 /* ---------- Nút +/− trong giỏ ---------- */
