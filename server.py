@@ -1677,14 +1677,17 @@ async def pancake_webhook(request: Request):
         raise HTTPException(401, "Sai khoá xác thực webhook")
 
     body = await request.json()
-    custom_id = str(body.get("custom_id") or "").strip()
+    # Thực tế đã kiểm tra: Pancake lưu custom_id lúc tạo đơn nhưng khi trả về
+    # (kể cả qua webhook) lại để ở field "id" chứ không phải "custom_id" như
+    # tài liệu mô tả — kiểm tra cả 2 field cho chắc, không tin đúng 1 chỗ
+    order_ref = str(body.get("custom_id") or body.get("id") or "").strip()
     new_status = PANCAKE_STATUS_MAP.get(body.get("status"))
-    if not custom_id or new_status is None:
+    if not order_ref or new_status is None:
         return {"ok": True}  # Không nhận diện được thì bỏ qua êm, không báo lỗi cho Pancake
 
     orders = storage.read("orders", [])
     for o in orders:
-        if o["id"] == custom_id:
+        if o["id"] == order_ref:
             was_cancelled = o["status"] == "huy"
             o["status"] = new_status
             storage.write("orders", orders)
