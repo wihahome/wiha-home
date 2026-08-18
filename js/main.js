@@ -2,6 +2,53 @@
 
 const CART_KEY = "bm_cart";
 const PHONE_KEY = "bm_phone";
+const UTM_KEY = "bm_utm_source";
+
+/** Ghi nhớ nguồn khách bấm vào web, để gắn vào đơn hàng khi đặt (xem
+ * "Nguồn" trên mỗi đơn trong Quản trị → Đơn hàng).
+ *
+ * - Link có gắn ?utm_source=... (dán vào link quảng cáo Facebook/TikTok/
+ *   Zalo...) thì ưu tiên dùng, đè lên lần ghé trước — vì lần bấm quảng cáo
+ *   gần nhất mới là cái quyết định đơn có ra hay không.
+ * - Không có tag mà khách bấm từ trang khác tới (Facebook, Zalo, Google...)
+ *   thì dùng luôn tên trang đó làm nguồn dự phòng, chỉ khi CHƯA từng ghi
+ *   nhận nguồn nào (không muốn 1 lượt ghé lại từ chính web mình đè mất
+ *   nguồn gốc đã ghi nhận trước đó).
+ * Gọi ngay khi tải trang, chạy trên mọi trang bán hàng vì main.js dùng chung. */
+function captureUtmSource() {
+  const params = new URLSearchParams(location.search);
+  const utmSource = params.get("utm_source");
+
+  if (utmSource) {
+    localStorage.setItem(
+      UTM_KEY,
+      JSON.stringify({
+        source: utmSource.slice(0, 60),
+        medium: (params.get("utm_medium") || "").slice(0, 60),
+        campaign: (params.get("utm_campaign") || "").slice(0, 100),
+      })
+    );
+    return;
+  }
+
+  if (!localStorage.getItem(UTM_KEY) && document.referrer && !document.referrer.includes(location.host)) {
+    try {
+      const refHost = new URL(document.referrer).hostname.replace(/^www\./, "");
+      localStorage.setItem(UTM_KEY, JSON.stringify({ source: refHost, medium: "referral", campaign: "" }));
+    } catch {
+      // referrer không parse được thành URL hợp lệ thì bỏ qua, không có nguồn cũng không sao
+    }
+  }
+}
+captureUtmSource();
+
+function getUtmSource() {
+  try {
+    return JSON.parse(localStorage.getItem(UTM_KEY) || "null");
+  } catch {
+    return null;
+  }
+}
 
 function readCart() {
   try {
@@ -1472,6 +1519,7 @@ function buildCheckoutModal() {
     const items = isBuyNow ? buyNowItems : readCart().map((it) => ({ id: it.id, qty: it.qty }));
     const couponCode = !isBuyNow && couponInfo && couponInfo.ok ? couponInfo.code : "";
     const customerToken = localStorage.getItem(CUSTOMER_TOKEN_KEY);
+    const utm = getUtmSource();
 
     const submitBtn = form.querySelector('button[type="submit"]');
     submitBtn.disabled = true;
@@ -1484,7 +1532,12 @@ function buildCheckoutModal() {
           "Content-Type": "application/json",
           ...(customerToken ? { "x-customer-token": customerToken } : {}),
         },
-        body: JSON.stringify({ ...data, items, couponCode }),
+        body: JSON.stringify({
+          ...data,
+          items,
+          couponCode,
+          ...(utm ? { utmSource: utm.source, utmMedium: utm.medium, utmCampaign: utm.campaign } : {}),
+        }),
       });
       if (!res.ok) throw new Error();
       const result = await res.json();

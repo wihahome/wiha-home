@@ -1156,6 +1156,22 @@ function filteredOrders() {
   return orderFilter === "all" ? orders : orders.filter((o) => o.status === orderFilter);
 }
 
+// Icon gợi ý cho vài nguồn hay gặp — nguồn khác vẫn hiện được, chỉ là icon
+// chung chung, vì utm_source là chữ tự do (chủ shop tự gắn vào link quảng cáo)
+const SOURCE_ICONS = { facebook: "📘", tiktok: "🎵", zalo: "💬", google: "🔍", instagram: "📸" };
+
+function orderSourceHtml(o) {
+  if (!o.utmSource) return "";
+  // So khớp kiểu "chứa chữ" chứ không đòi khớp y hệt — nguồn dự phòng lấy từ
+  // tên miền trang giới thiệu tới (VD "facebook.com") vẫn nhận ra được icon
+  const srcLower = o.utmSource.toLowerCase();
+  const iconKey = Object.keys(SOURCE_ICONS).find((k) => srcLower.includes(k));
+  const icon = iconKey ? SOURCE_ICONS[iconKey] : "📍";
+  const medium = o.utmMedium ? ` (${esc(o.utmMedium)})` : "";
+  const campaign = o.utmCampaign ? ` · ${esc(o.utmCampaign)}` : "";
+  return `<div style="font-size:0.85rem; color:var(--ink-soft)">${icon} Nguồn: <b>${esc(o.utmSource)}</b>${medium}${campaign}</div>`;
+}
+
 /** Đúng những đơn đang hiện trên trang phân trang hiện tại (sau khi đã lọc
  * theo trạng thái) — dùng cho cả vẽ danh sách lẫn "Chọn tất cả đơn đang hiện". */
 function currentPageOrders() {
@@ -1199,6 +1215,7 @@ function renderOrders() {
           </div>
           <div><b>${esc(o.name)}</b> — ${esc(o.phone)}</div>
           <div style="font-size:0.92rem; color:var(--ink-soft)">📍 ${esc(o.address)}${o.note ? ` · 📝 ${esc(o.note)}` : ""}</div>
+          ${orderSourceHtml(o)}
           <div class="order-items">
             ${o.items.map((it) => `${esc(it.name)} ×${it.qty}`).join(" · ")}
           </div>

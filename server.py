@@ -1481,6 +1481,12 @@ def create_order(body: dict = Body(...), x_customer_token: str | None = Header(N
         "total": total,
         "status": "moi",
         "customerId": cust["id"] if cust else "",
+        # Web tự ghi nhớ nguồn khách bấm vào (link có ?utm_source=... hoặc
+        # trang giới thiệu tới) rồi gắn vào đây lúc đặt hàng — xem
+        # captureUtmSource() trong main.js
+        "utmSource": (body.get("utmSource") or "").strip()[:60],
+        "utmMedium": (body.get("utmMedium") or "").strip()[:60],
+        "utmCampaign": (body.get("utmCampaign") or "").strip()[:100],
     }
     orders.append(order)
     storage.write("orders", orders)
