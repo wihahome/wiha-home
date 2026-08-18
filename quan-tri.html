@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=76" />
+  <link rel="stylesheet" href="css/style.css?v=77" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -772,6 +772,57 @@
 
       <hr style="margin:28px 0; border:none; border-top:2px dashed var(--blush)" />
 
+      <h3 style="margin-bottom:6px">🔗 Tạo link theo dõi nguồn (UTM)</h3>
+      <p style="color:var(--ink-soft); font-size:0.93rem; margin-bottom:20px">
+        Dán link tạo ra ở đây vào quảng cáo/bài đăng Facebook, TikTok, Zalo... — web sẽ tự biết
+        đơn hàng nào đến từ đâu, hiện ngay trên từng đơn ở tab 🧾 Đơn hàng.
+      </p>
+
+      <div class="admin-form" id="utm-builder">
+        <label>Trang đích
+          <select id="utm-page">
+            <option value="">Trang chủ</option>
+            <option value="san-pham.html">Tất cả sản phẩm</option>
+            <option value="cam-nang.html">Cẩm nang mẹ</option>
+            <option value="dang-ky.html">Đăng ký ưu đãi</option>
+          </select>
+        </label>
+
+        <label>Nguồn (nền tảng)
+          <select id="utm-source">
+            <option value="facebook">Facebook</option>
+            <option value="tiktok">TikTok</option>
+            <option value="zalo">Zalo</option>
+            <option value="instagram">Instagram</option>
+            <option value="khac">Khác (tự gõ)</option>
+          </select>
+        </label>
+
+        <label class="span2 hidden" id="utm-source-custom-wrap">Tên nguồn tự gõ
+          <input id="utm-source-custom" placeholder="VD: shopee, group-me-bim-sua" />
+        </label>
+
+        <label>Hình thức
+          <select id="utm-medium">
+            <option value="cpc">Quảng cáo trả phí (cpc)</option>
+            <option value="social">Bài đăng tự nhiên (social)</option>
+            <option value="referral">Link giới thiệu (referral)</option>
+            <option value="email">Email (email)</option>
+          </select>
+        </label>
+
+        <label>Tên chiến dịch <small style="font-weight:600; color:var(--ink-soft)">(để mẹ tự nhớ, khách không thấy)</small>
+          <input id="utm-campaign" placeholder="VD: sale_thang8" />
+        </label>
+
+        <label class="span2">Link để dán vào quảng cáo/bài đăng
+          <div style="display:flex; gap:8px">
+            <input id="utm-output" readonly style="flex:1; background:var(--cream-soft)" />
+            <button type="button" class="btn-sm btn-sage" id="utm-copy-btn" style="white-space:nowrap">📋 Sao chép</button>
+          </div>
+        </label>
+      </div>
+
       <h3 style="margin-bottom:6px">📧 Gửi email (quên mật khẩu)</h3>
       <p style="color:var(--ink-soft); font-size:0.93rem; margin-bottom:20px">
         Dùng để gửi email "Đặt lại mật khẩu" khi khách quên mật khẩu tài khoản — gửi qua chính Gmail của bạn,
@@ -1259,6 +1310,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=76"></script>
+  <script src="js/admin.js?v=77"></script>
 </body>
 </html>

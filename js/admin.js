@@ -3644,6 +3644,48 @@ async function refreshEmail() {
   renderEmail(await api("/api/email/settings"));
 }
 
+/* ---------- Tạo link theo dõi nguồn (UTM) ---------- */
+// Thuần JS phía trình duyệt, không cần lưu gì lên server — chỉ ghép chuỗi
+// link để mẹ copy dán vào quảng cáo/bài đăng
+function buildUtmLink() {
+  const page = document.getElementById("utm-page").value;
+  const sourceSel = document.getElementById("utm-source").value;
+  const source = sourceSel === "khac" ? document.getElementById("utm-source-custom").value.trim() : sourceSel;
+  const medium = document.getElementById("utm-medium").value;
+  const campaign = document.getElementById("utm-campaign").value.trim();
+
+  const base = `${location.origin}/${page}`;
+  const params = new URLSearchParams();
+  if (source) params.set("utm_source", source);
+  if (medium) params.set("utm_medium", medium);
+  if (campaign) params.set("utm_campaign", campaign);
+
+  document.getElementById("utm-output").value = params.toString() ? `${base}?${params.toString()}` : base;
+}
+
+document.getElementById("utm-source").addEventListener("change", (e) => {
+  document.getElementById("utm-source-custom-wrap").classList.toggle("hidden", e.target.value !== "khac");
+  buildUtmLink();
+});
+["utm-page", "utm-medium"].forEach((id) => document.getElementById(id).addEventListener("change", buildUtmLink));
+["utm-source-custom", "utm-campaign"].forEach((id) => document.getElementById(id).addEventListener("input", buildUtmLink));
+
+document.getElementById("utm-copy-btn").addEventListener("click", async () => {
+  const output = document.getElementById("utm-output");
+  try {
+    await navigator.clipboard.writeText(output.value);
+    showToast("Đã sao chép link ✓");
+  } catch {
+    output.removeAttribute("readonly");
+    output.select();
+    showToast("Bấm Ctrl+C để sao chép nhé");
+  }
+});
+
+// Vẽ sẵn 1 link mẫu ngay khi mở tab, khỏi hiện ô trống
+document.getElementById("utm-campaign").value = "sale_thang8";
+buildUtmLink();
+
 /* ---------- Khởi tạo: còn phiên thì vào thẳng ---------- */
 addAllPasswordToggles();
 if (token()) {
