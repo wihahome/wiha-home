@@ -345,6 +345,15 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 .auth-tabs .auth-tab.active { color: #fff; }
 .auth-tabs .auth-tab[data-mode="register"].active { color: var(--ink); }
 
+/* Nền khung popup cũng đổi màu nhạt theo tab đang chọn, cùng nhịp mượt với thanh trượt */
+#auth-modal .modal {
+  background: var(--blush-soft);
+  transition: transform 0.22s, background-color 0.35s ease;
+}
+#auth-modal:has(.auth-tab[data-mode="register"].active) .modal {
+  background: var(--sage-soft);
+}
+
 .cart-count {
   position: absolute;
   top: -6px;
