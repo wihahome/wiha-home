@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=77" />
+  <link rel="stylesheet" href="css/style.css?v=78" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -83,6 +83,12 @@
       <div class="stat-card hidden" data-perm="blog"><b id="stat-posts">–</b><small>Bài blog đã đăng</small></div>
       <div class="stat-card hidden" data-perm="khach-hang"><b id="stat-customers">–</b><small>Khách đăng ký thành viên</small></div>
       <div class="stat-card hidden" data-perm="danh-gia"><b id="stat-reviews">–</b><small>Đánh giá chờ duyệt</small></div>
+    </div>
+
+    <div class="stat-card hidden" data-perm="don-hang" id="source-stats-card" style="margin-bottom:24px">
+      <h3 style="margin-bottom:2px">📍 Đơn &amp; doanh thu theo nguồn</h3>
+      <p style="color:var(--ink-soft); font-size:0.88rem; margin-bottom:14px">Theo đúng khoảng ngày đang chọn ở trên, không tính đơn đã huỷ.</p>
+      <div id="source-stats-box"></div>
     </div>
 
     <div class="admin-tabs" id="admin-tabs">
@@ -1310,6 +1316,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=77"></script>
+  <script src="js/admin.js?v=78"></script>
 </body>
 </html>

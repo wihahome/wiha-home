@@ -835,6 +835,50 @@ function renderStats() {
   if (hasPerm("danh-gia"))
     document.getElementById("stat-reviews").textContent =
       reviews.filter((r) => r.hidden).length;
+  if (hasPerm("don-hang")) renderSourceStats();
+}
+
+/** Gộp đơn (chưa huỷ, đúng khoảng ngày đang chọn ở ô thống kê) theo
+ * utmSource — đơn không có nguồn (khách vào thẳng, không qua link gắn mã)
+ * gộp chung vào "Không rõ nguồn". Sắp theo doanh thu cao xuống thấp. */
+function renderSourceStats() {
+  const box = document.getElementById("source-stats-box");
+  const from = document.getElementById("stats-from").value;
+  const to = document.getElementById("stats-to").value;
+  const counted = orders.filter((o) => orderInRange(o, from, to) && o.status !== "huy");
+
+  if (!counted.length) {
+    box.innerHTML = '<p style="color:var(--ink-soft); padding:10px 0">Chưa có đơn nào trong khoảng này.</p>';
+    return;
+  }
+
+  const groups = {};
+  counted.forEach((o) => {
+    const key = o.utmSource || "Không rõ nguồn";
+    if (!groups[key]) groups[key] = { count: 0, revenue: 0 };
+    groups[key].count++;
+    groups[key].revenue += o.total;
+  });
+
+  const rows = Object.entries(groups).sort((a, b) => b[1].revenue - a[1].revenue);
+  box.innerHTML = `
+    <div style="overflow-x:auto">
+      <table class="admin-table">
+        <thead><tr><th>Nguồn</th><th>Số đơn</th><th>Doanh thu</th></tr></thead>
+        <tbody>
+          ${rows
+            .map(
+              ([source, s]) => `
+            <tr>
+              <td><b>${esc(source)}</b></td>
+              <td>${s.count}</td>
+              <td><b>${formatVnd(s.revenue)}</b></td>
+            </tr>`
+            )
+            .join("")}
+        </tbody>
+      </table>
+    </div>`;
 }
 
 /* ================== DANH MỤC SẢN PHẨM ================== */
