@@ -32,6 +32,7 @@ let orders = [];
 let posts = [];
 let users = [];
 let customers = [];
+let utmClicks = {}; // { "YYYY-MM-DD": { nguon: soLuotClick } }
 let reviews = [];
 let slides = [];
 
@@ -718,7 +719,7 @@ async function boot() {
   // Nạp dữ liệu từng mảng theo quyền
   const jobs = [];
   if (hasPerm("san-pham")) jobs.push(refreshCategories(), refreshProducts());
-  if (hasPerm("don-hang")) jobs.push(refreshOrders());
+  if (hasPerm("don-hang")) jobs.push(refreshOrders(), refreshUtmClicks());
   if (hasPerm("blog")) jobs.push(refreshPosts(), refreshCommentAdmin());
   if (hasPerm("khach-hang")) jobs.push(refreshCustomers());
   if (hasPerm("danh-gia")) jobs.push(refreshReviews());
@@ -838,6 +839,21 @@ function renderStats() {
   if (hasPerm("don-hang")) renderSourceStats();
 }
 
+/** Gộp lượt click link UTM (đúng khoảng ngày đang chọn) theo nguồn. Lượt
+ * click chỉ ghi nhận được từ lúc tính năng này chạy (18/8/2026 trở đi),
+ * click cũ trước đó không có dữ liệu. */
+function sourceClicksInRange(from, to) {
+  const totals = {};
+  Object.entries(utmClicks).forEach(([day, bySource]) => {
+    if (from && day < from) return;
+    if (to && day > to) return;
+    Object.entries(bySource).forEach(([source, n]) => {
+      totals[source] = (totals[source] || 0) + n;
+    });
+  });
+  return totals;
+}
+
 /** Gộp đơn (chưa huỷ, đúng khoảng ngày đang chọn ở ô thống kê) theo
  * utmSource — đơn không có nguồn (khách vào thẳng, không qua link gắn mã)
  * gộp chung vào "Không rõ nguồn". Sắp theo doanh thu cao xuống thấp. */
@@ -846,39 +862,47 @@ function renderSourceStats() {
   const from = document.getElementById("stats-from").value;
   const to = document.getElementById("stats-to").value;
   const counted = orders.filter((o) => orderInRange(o, from, to) && o.status !== "huy");
-
-  if (!counted.length) {
-    box.innerHTML = '<p style="color:var(--ink-soft); padding:10px 0">Chưa có đơn nào trong khoảng này.</p>';
-    return;
-  }
+  const clicks = sourceClicksInRange(from, to);
 
   const groups = {};
+  Object.entries(clicks).forEach(([source, n]) => {
+    groups[source] = { clicks: n, count: 0, revenue: 0 };
+  });
   counted.forEach((o) => {
     const key = o.utmSource || "Không rõ nguồn";
-    if (!groups[key]) groups[key] = { count: 0, revenue: 0 };
+    if (!groups[key]) groups[key] = { clicks: 0, count: 0, revenue: 0 };
     groups[key].count++;
     groups[key].revenue += o.total;
   });
+
+  if (!Object.keys(groups).length) {
+    box.innerHTML = '<p style="color:var(--ink-soft); padding:10px 0">Chưa có đơn hoặc lượt click nào trong khoảng này.</p>';
+    return;
+  }
 
   const rows = Object.entries(groups).sort((a, b) => b[1].revenue - a[1].revenue);
   box.innerHTML = `
     <div style="overflow-x:auto">
       <table class="admin-table">
-        <thead><tr><th>Nguồn</th><th>Số đơn</th><th>Doanh thu</th></tr></thead>
+        <thead><tr><th>Nguồn</th><th>Lượt click</th><th>Số đơn</th><th>Tỉ lệ ra đơn</th><th>Doanh thu</th></tr></thead>
         <tbody>
           ${rows
-            .map(
-              ([source, s]) => `
+            .map(([source, s]) => {
+              const rate = s.clicks ? `${((s.count / s.clicks) * 100).toFixed(1)}%` : "—";
+              return `
             <tr>
               <td><b>${esc(source)}</b></td>
+              <td>${s.clicks || "—"}</td>
               <td>${s.count}</td>
+              <td>${rate}</td>
               <td><b>${formatVnd(s.revenue)}</b></td>
-            </tr>`
-            )
+            </tr>`;
+            })
             .join("")}
         </tbody>
       </table>
-    </div>`;
+    </div>
+    <p style="color:var(--ink-soft); font-size:0.82rem; margin-top:10px">Lượt click chỉ đếm được từ lúc bật tính năng này (18/8/2026), link bấm trước đó không có số liệu.</p>`;
 }
 
 /* ================== DANH MỤC SẢN PHẨM ================== */
@@ -3572,6 +3596,11 @@ async function refreshProducts() {
 async function refreshOrders() {
   orders = await api("/api/orders");
   renderOrders();
+  renderStats();
+}
+
+async function refreshUtmClicks() {
+  utmClicks = await api("/api/track/utm-click");
   renderStats();
 }
 

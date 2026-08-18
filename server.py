@@ -1527,6 +1527,27 @@ def list_orders(x_auth_token: str | None = Header(None)):
     return list(reversed(storage.read("orders", [])))
 
 
+# ---------------- Đếm lượt click từ link UTM (không cần đăng nhập, khách vào trang là ghi nhận) ----------------
+
+@app.post("/api/track/utm-click")
+def track_utm_click(body: dict = Body(...)):
+    source = str(body.get("source") or "").strip()[:60]
+    if not source:
+        return {"ok": True}
+    today = datetime.now().strftime("%Y-%m-%d")
+    clicks = storage.read("utm_clicks", {})
+    day = clicks.setdefault(today, {})
+    day[source] = day.get(source, 0) + 1
+    storage.write("utm_clicks", clicks)
+    return {"ok": True}
+
+
+@app.get("/api/track/utm-click")
+def get_utm_clicks(x_auth_token: str | None = Header(None)):
+    require_perm(x_auth_token, "don-hang")
+    return storage.read("utm_clicks", {})
+
+
 # ---------------- Kết nối Pancake POS (đọc/ghi cấu hình: cai-dat, webhook: xác thực bằng secret riêng) ----------------
 
 PANCAKE_DEFAULT = {

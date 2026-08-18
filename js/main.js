@@ -28,6 +28,14 @@ function captureUtmSource() {
         campaign: (params.get("utm_campaign") || "").slice(0, 100),
       })
     );
+    // Ghi nhận 1 lượt click cho link UTM này, để Quản trị thấy được lượt
+    // click chưa chắc đã ra đơn (không phải quảng cáo nào cũng chuyển đổi).
+    const body = JSON.stringify({ source: utmSource.slice(0, 60) });
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon("/api/track/utm-click", new Blob([body], { type: "application/json" }));
+    } else {
+      fetch("/api/track/utm-click", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true }).catch(() => {});
+    }
     return;
   }
 
