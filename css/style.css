@@ -305,19 +305,45 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 .account-menu button:hover { background: var(--blush); }
 
 /* ---------- Modal đăng nhập / đăng ký ---------- */
-.auth-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+.auth-tabs {
+  position: relative;
+  display: flex;
+  background: var(--cream);
+  border-radius: 12px;
+  padding: 4px;
+  margin-bottom: 16px;
+}
+.auth-tabs::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  height: calc(100% - 8px);
+  border-radius: 9px;
+  background: var(--accent);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.3s ease;
+}
+.auth-tabs:has(.auth-tab[data-mode="register"].active)::before {
+  transform: translateX(100%);
+  background: var(--sage);
+}
 .auth-tabs .auth-tab {
+  position: relative;
+  z-index: 1;
   flex: 1;
   padding: 9px;
-  border-radius: 10px;
+  border-radius: 9px;
   border: none;
-  background: var(--cream);
+  background: transparent;
   font-weight: 700;
   font-size: 0.88rem;
   cursor: pointer;
   color: var(--ink-soft);
+  transition: color 0.3s ease;
 }
-.auth-tabs .auth-tab.active { background: var(--accent); color: #fff; }
+.auth-tabs .auth-tab.active { color: #fff; }
+.auth-tabs .auth-tab[data-mode="register"].active { color: var(--ink); }
 
 .cart-count {
   position: absolute;
