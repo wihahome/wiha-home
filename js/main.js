@@ -1547,8 +1547,8 @@ function buildCheckoutModal() {
           ...(utm ? { utmSource: utm.source, utmMedium: utm.medium, utmCampaign: utm.campaign } : {}),
         }),
       });
-      if (!res.ok) throw new Error();
-      const result = await res.json();
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(result.detail || "Gửi đơn chưa được, mẹ thử lại giúp mình nhé 🙏");
       if (data.phone) localStorage.setItem(PHONE_KEY, data.phone);
       if (!isBuyNow) {
         localStorage.removeItem(CART_KEY);
@@ -1561,8 +1561,8 @@ function buildCheckoutModal() {
       wrap.classList.remove("open");
       form.reset();
       showToast(`Đã nhận đơn ${result.id} 🎉 Tụi mình sẽ gọi xác nhận sớm!`);
-    } catch {
-      showToast("Gửi đơn chưa được, mẹ thử lại giúp mình nhé 🙏");
+    } catch (err) {
+      showToast(err.message || "Gửi đơn chưa được, mẹ thử lại giúp mình nhé 🙏");
     } finally {
       submitBtn.disabled = false;
       submitBtn.textContent = "Xác nhận đặt hàng";

@@ -56,6 +56,9 @@ DEFAULT_PASSWORD = "wiha123"
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s.]+\.[^@\s]+$")
 USERNAME_RE = re.compile(r"^[a-z0-9_]{3,20}$")
+# SĐT di động VN: 10 số, bắt đầu bằng 0 rồi tới 1 trong 5 đầu số nhà mạng
+# (03/05/07/08/09) — cũng nhận dạng gõ +84/84 thay cho số 0 đầu.
+VN_PHONE_RE = re.compile(r"^0[35789]\d{8}$")
 DATA_URL_RE = re.compile(r"^data:(image/(?:jpeg|png|webp));base64,(.+)$", re.S)
 IMAGE_ID_RE = re.compile(r"^[a-f0-9]{16}$")
 
@@ -1414,6 +1417,8 @@ def create_order(body: dict = Body(...), x_customer_token: str | None = Header(N
     items = body.get("items") or []
     if not name or not phone or not address:
         raise HTTPException(400, "Cần tên, số điện thoại và địa chỉ")
+    if not valid_vn_phone(phone):
+        raise HTTPException(400, "Số điện thoại chưa đúng định dạng SĐT Việt Nam (10 số, bắt đầu 03/05/07/08/09), mẹ kiểm tra lại giúp")
     if not items:
         raise HTTPException(400, "Giỏ hàng trống")
 
@@ -1797,6 +1802,13 @@ def digits_only(s: str) -> str:
     return re.sub(r"\D", "", s)
 
 
+def valid_vn_phone(phone: str) -> bool:
+    d = digits_only(phone)
+    if d.startswith("84") and len(d) == 11:
+        d = "0" + d[2:]
+    return bool(VN_PHONE_RE.match(d))
+
+
 @app.post("/api/customers")
 def register_customer(body: dict = Body(...)):
     """Đăng ký thành viên = tạo tài khoản thật (có mật khẩu, đăng nhập lại được).
@@ -1814,9 +1826,9 @@ def register_customer(body: dict = Body(...)):
     if not name:
         raise HTTPException(400, "Mẹ cho tụi mình xin tên với nhé")
 
+    if not valid_vn_phone(phone):
+        raise HTTPException(400, "Số điện thoại chưa đúng định dạng SĐT Việt Nam (10 số, bắt đầu 03/05/07/08/09), mẹ kiểm tra lại giúp")
     phone_digits = digits_only(phone)
-    if not (9 <= len(phone_digits) <= 15):
-        raise HTTPException(400, "Số điện thoại chưa đúng, mẹ kiểm tra lại giúp")
 
     if not EMAIL_RE.match(email):
         raise HTTPException(400, "Email chưa đúng định dạng, mẹ kiểm tra lại giúp")
