@@ -920,10 +920,15 @@ function renderCatChips() {
 }
 
 function fillCategorySelect() {
+  const opts = categories.map((c) => `<option value="${esc(c.id)}">${esc(c.icon)} ${esc(c.label)}</option>`).join("");
+
   const sel = document.getElementById("product-cat-select");
   const keep = sel.value;
-  sel.innerHTML = categories.map((c) => `<option value="${esc(c.id)}">${esc(c.icon)} ${esc(c.label)}</option>`).join("");
+  sel.innerHTML = opts;
   if (keep && categories.some((c) => c.id === keep)) sel.value = keep;
+
+  const bulkSel = document.getElementById("product-bulk-cat-select");
+  if (bulkSel) bulkSel.innerHTML = opts;
 }
 
 function rebuildCatLabels() {
@@ -1016,6 +1021,8 @@ async function refreshCategories() {
 
 /* ================== SẢN PHẨM ================== */
 function productThumb(p) {
+  const img = (p.images || [])[0];
+  if (img) return `<img src="${esc(img)}" alt="" loading="lazy" />`;
   return p.bag
     ? `<svg style="--bag:${esc(p.bag)}"><use href="#bag"/></svg>`
     : esc(p.emoji || "🛍️");
@@ -1045,16 +1052,34 @@ function filteredProducts() {
   );
 }
 
+let selectedProductIds = new Set();
+
+/** Đúng những sản phẩm đang hiện trên trang phân trang hiện tại (sau khi đã
+ * lọc theo từ khoá) — dùng cho cả vẽ danh sách lẫn "Chọn tất cả đang hiện". */
+function currentPageProducts() {
+  const st = pageState("products");
+  return paginate(filteredProducts(), st.page, st.pageSize).pageItems;
+}
+
 function renderProducts() {
   const list = filteredProducts();
 
   document.getElementById("product-count").textContent =
     list.length === products.length ? `(${products.length})` : `(${list.length}/${products.length})`;
 
+  // Bỏ chọn những sản phẩm không còn khớp từ khoá tìm kiếm nữa — vẫn giữ
+  // lựa chọn khi chỉ đơn giản chuyển trang, để chọn hàng loạt xuyên trang được
+  const listIds = new Set(list.map((p) => p.id));
+  [...selectedProductIds].forEach((id) => {
+    if (!listIds.has(id)) selectedProductIds.delete(id);
+  });
+
   if (!list.length) {
     document.getElementById("product-rows").innerHTML =
-      '<tr><td colspan="8" style="text-align:center; color:var(--ink-soft); padding:26px">Không có sản phẩm nào khớp từ khoá.</td></tr>';
+      '<tr><td colspan="9" style="text-align:center; color:var(--ink-soft); padding:26px">Không có sản phẩm nào khớp từ khoá.</td></tr>';
     document.getElementById("product-pagination").innerHTML = "";
+    updateProductBulkBar();
+    updateProductSelectAll();
     return;
   }
 
@@ -1067,6 +1092,7 @@ function renderProducts() {
       const active = p.active !== false;
       return `
       <tr data-id="${esc(p.id)}" class="${active ? "" : "row-hidden"}">
+        <td><input type="checkbox" class="product-check" data-id="${esc(p.id)}" style="width:auto; margin:0" ${selectedProductIds.has(p.id) ? "checked" : ""} /></td>
         <td>${pag.start + i + 1}</td>
         <td><span class="thumb-cell">${productThumb(p)}</span></td>
         <td><b>${esc(p.name)}</b><br><small style="color:var(--ink-soft)">${esc(p.tag || "")}</small></td>
@@ -1086,8 +1112,89 @@ function renderProducts() {
     .join("");
   document.getElementById("product-pagination").innerHTML =
     paginationControlsHtml("products", pag.page, pag.totalPages, st.pageSize);
+
+  updateProductBulkBar();
+  updateProductSelectAll();
 }
 onPaginationChange("products", renderProducts);
+
+function updateProductBulkBar() {
+  const bar = document.getElementById("product-bulk-bar");
+  const count = selectedProductIds.size;
+  bar.classList.toggle("hidden", count === 0);
+  document.getElementById("product-bulk-count").textContent = `Đã chọn ${count} sản phẩm`;
+}
+
+function updateProductSelectAll() {
+  const items = currentPageProducts();
+  const allChk = document.getElementById("product-select-all");
+  allChk.checked = items.length > 0 && items.every((p) => selectedProductIds.has(p.id));
+  allChk.disabled = items.length === 0;
+}
+
+document.getElementById("product-select-all").addEventListener("change", (e) => {
+  const items = currentPageProducts();
+  items.forEach((p) => (e.target.checked ? selectedProductIds.add(p.id) : selectedProductIds.delete(p.id)));
+  renderProducts();
+});
+
+document.getElementById("product-bulk-clear").addEventListener("click", () => {
+  selectedProductIds.clear();
+  renderProducts();
+});
+
+document.getElementById("product-rows").addEventListener("change", (e) => {
+  const chk = e.target.closest(".product-check");
+  if (!chk) return;
+  if (chk.checked) selectedProductIds.add(chk.dataset.id);
+  else selectedProductIds.delete(chk.dataset.id);
+  updateProductBulkBar();
+  updateProductSelectAll();
+});
+
+document.getElementById("product-bulk-bar").addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-bulk]");
+  if (!btn) return;
+  const action = btn.dataset.bulk;
+  const ids = [...selectedProductIds];
+  if (!ids.length) return;
+
+  let catValue = "";
+  if (action === "cat") {
+    catValue = document.getElementById("product-bulk-cat-select").value;
+    if (!catValue) return;
+  }
+
+  document.querySelectorAll("#product-bulk-bar button").forEach((b) => (b.disabled = true));
+  let okCount = 0;
+  for (const id of ids) {
+    try {
+      if (action === "show" || action === "hide") {
+        await api(`/api/products/${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          body: JSON.stringify({ active: action === "show" }),
+        });
+      } else if (action === "cat") {
+        // Đổi danh mục hàng loạt phải gửi cả sản phẩm (PUT thay toàn bộ, không
+        // phải PATCH từng phần) — thiếu trường nào là mất trường đó (ảnh, mô
+        // tả…), nên phải lấy nguyên bản ghi hiện có rồi chỉ đổi mỗi "cat".
+        const p = products.find((x) => x.id === id);
+        if (!p) continue;
+        await api(`/api/products/${encodeURIComponent(id)}`, {
+          method: "PUT",
+          body: JSON.stringify({ ...p, cat: catValue }),
+        });
+      }
+      okCount++;
+    } catch (err) {
+      if (err.message === "unauthorized") return;
+    }
+  }
+  document.querySelectorAll("#product-bulk-bar button").forEach((b) => (b.disabled = false));
+  showToast(`Đã cập nhật ${okCount}/${ids.length} sản phẩm ✓`);
+  selectedProductIds.clear();
+  await refreshProducts();
+});
 
 document.getElementById("product-search").addEventListener("input", () => {
   pageState("products").page = 1;

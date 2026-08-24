@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=86" />
+  <link rel="stylesheet" href="css/style.css?v=87" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -125,10 +125,18 @@
           <button class="btn btn-primary" id="add-product-btn">+ Thêm sản phẩm</button>
         </div>
       </div>
+      <div class="order-bulk-bar hidden" id="product-bulk-bar" style="margin-bottom:14px">
+        <b id="product-bulk-count" style="font-size:0.9rem"></b>
+        <button type="button" class="btn-sm btn-edit" data-bulk="show">Hiện</button>
+        <button type="button" class="btn-sm btn-edit" data-bulk="hide">Ẩn</button>
+        <select id="product-bulk-cat-select" style="padding:7px 10px; border-radius:10px; border:2px solid var(--blush); font-family:var(--font-body)"></select>
+        <button type="button" class="btn-sm btn-edit" data-bulk="cat">Chuyển danh mục</button>
+        <button type="button" class="btn-sm" id="product-bulk-clear" style="background:var(--cream-soft)">Bỏ chọn</button>
+      </div>
       <div style="overflow-x:auto">
         <table class="admin-table">
           <thead>
-            <tr><th>STT</th><th></th><th>Tên</th><th>Danh mục</th><th>Giá</th><th>Nổi bật</th><th>Trạng thái</th><th></th></tr>
+            <tr><th><input type="checkbox" id="product-select-all" style="width:auto; margin:0" title="Chọn tất cả đang hiện" /></th><th>STT</th><th></th><th>Tên</th><th>Danh mục</th><th>Giá</th><th>Nổi bật</th><th>Trạng thái</th><th></th></tr>
           </thead>
           <tbody id="product-rows"></tbody>
         </table>
@@ -1316,6 +1324,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=86"></script>
+  <script src="js/admin.js?v=87"></script>
 </body>
 </html>
