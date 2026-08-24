@@ -897,7 +897,20 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   margin-bottom: 4px;
 }
 
-.product-info h3 { font-size: 1.02rem; margin-bottom: 6px; }
+.product-info h3 {
+  font-size: 1.02rem;
+  margin-bottom: 6px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+/* Tên bị cắt ở dòng 2 thì mờ dần xuống, thay vì cắt cụt lủn — báo cho mẹ biết còn chữ phía sau */
+.product-info h3.is-truncated {
+  -webkit-mask-image: linear-gradient(to bottom, #000 65%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 65%, transparent 100%);
+}
 
 .product-price { font-weight: 800; font-size: 1.08rem; margin-bottom: 12px; }
 
