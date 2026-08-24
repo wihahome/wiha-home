@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=88" />
+  <link rel="stylesheet" href="css/style.css?v=89" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -117,12 +117,13 @@
         <div class="cat-chips" id="cat-chips"></div>
       </div>
 
-      <div class="filter-bar" style="justify-content:flex-start; margin-bottom:14px">
+      <div class="filter-bar" style="justify-content:flex-start; margin-bottom:10px">
         <button type="button" class="chip active" data-pfilter="all">Tất cả</button>
         <button type="button" class="chip" data-pfilter="active">✅ Đang hiện</button>
         <button type="button" class="chip" data-pfilter="hidden">🚫 Đang ẩn</button>
         <button type="button" class="chip" data-pfilter="soldout">📭 Hết hàng</button>
       </div>
+      <div class="filter-bar" style="justify-content:flex-start; margin-bottom:14px; flex-wrap:wrap" id="product-cat-filter-bar"></div>
 
       <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px">
         <h3>Danh sách sản phẩm <small style="font-weight:600; color:var(--ink-soft)" id="product-count"></small></h3>
@@ -1331,6 +1332,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=88"></script>
+  <script src="js/admin.js?v=89"></script>
 </body>
 </html>

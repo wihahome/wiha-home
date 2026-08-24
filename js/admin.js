@@ -1015,8 +1015,29 @@ async function refreshCategories() {
   categories = await api("/api/categories");
   rebuildCatLabels();
   renderCatChips();
+  renderProductCatFilterBar();
   fillCategorySelect();
   renderProducts(); // đổi nhãn danh mục trong bảng theo dữ liệu mới
+}
+
+/** Dải chip lọc sản phẩm theo danh mục — vẽ lại mỗi khi danh mục đổi (thêm/
+ * sửa/xoá), vì đây là danh sách động chứ không cố định như các tab trạng thái. */
+function renderProductCatFilterBar() {
+  const bar = document.getElementById("product-cat-filter-bar");
+  const keep = productCatFilter;
+  bar.innerHTML =
+    `<button type="button" class="chip${keep === "all" ? " active" : ""}" data-pcat="all">Tất cả danh mục</button>` +
+    categories
+      .map(
+        (c) =>
+          `<button type="button" class="chip${keep === c.id ? " active" : ""}" data-pcat="${esc(c.id)}">${esc(c.icon)} ${esc(c.label)}</button>`
+      )
+      .join("");
+  // Danh mục đang lọc bị xoá mất thì quay về "Tất cả" cho khỏi lọc ra rỗng
+  if (keep !== "all" && !categories.some((c) => c.id === keep)) {
+    productCatFilter = "all";
+    bar.querySelector('[data-pcat="all"]').classList.add("active");
+  }
 }
 
 /* ================== SẢN PHẨM ================== */
@@ -1039,6 +1060,7 @@ function noAccent(s) {
 }
 
 let productFilter = "all";
+let productCatFilter = "all";
 
 function inStock(x) {
   return (x?.stock ?? null) !== 0;
@@ -1051,7 +1073,7 @@ function productSoldOut(p) {
 }
 
 /** Sản phẩm khớp ô tìm kiếm — tìm theo tên, nhãn, SKU (cả SKU từng phân loại)
-    và tên danh mục — đồng thời khớp đúng tab đang chọn (hiện/ẩn/hết hàng). */
+    và tên danh mục — đồng thời khớp đúng tab trạng thái + danh mục đang chọn. */
 function filteredProducts() {
   const q = noAccent(document.getElementById("product-search").value.trim());
   return products
@@ -1061,6 +1083,7 @@ function filteredProducts() {
       if (productFilter === "soldout") return productSoldOut(p);
       return true;
     })
+    .filter((p) => productCatFilter === "all" || p.cat === productCatFilter)
     .filter((p) => {
       if (!q) return true;
       return noAccent(
@@ -1228,6 +1251,18 @@ document.querySelectorAll("[data-pfilter]").forEach((chip) => {
     pageState("products").page = 1;
     renderProducts();
   });
+});
+
+// Chip danh mục vẽ lại động (thêm/sửa/xoá danh mục) nên phải bắt sự kiện kiểu
+// uỷ quyền trên khung chứa, không gán trực tiếp từng chip như ở trên
+document.getElementById("product-cat-filter-bar").addEventListener("click", (e) => {
+  const chip = e.target.closest("[data-pcat]");
+  if (!chip) return;
+  document.querySelectorAll("#product-cat-filter-bar [data-pcat]").forEach((c) => c.classList.remove("active"));
+  chip.classList.add("active");
+  productCatFilter = chip.dataset.pcat;
+  pageState("products").page = 1;
+  renderProducts();
 });
 
 const productModal = document.getElementById("product-modal");
