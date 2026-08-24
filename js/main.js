@@ -535,18 +535,6 @@ async function loadHomeReviews() {
   showSection("reviews", true);
 }
 
-/** Tên sản phẩm chỉ hiện 2 dòng (xem CSS .product-info h3), tên dài bị cắt
- * thì thêm lớp mờ dần ở cuối — chỉ mờ đúng những thẻ thật sự bị cắt, tên
- * ngắn vừa 1-2 dòng thì để nguyên, không mờ oan. */
-function markTruncatedTitles(grid) {
-  grid.querySelectorAll(".product-info h3").forEach((h3) => {
-    // -webkit-line-clamp luôn lệch vài px dù không cắt chữ (bo tròn dòng),
-    // nên phải chừa dư hẳn nửa dòng chữ mới coi là thật sự bị cắt.
-    const lineHeight = parseFloat(getComputedStyle(h3).lineHeight) || 20;
-    h3.classList.toggle("is-truncated", h3.scrollHeight > h3.clientHeight + lineHeight / 2);
-  });
-}
-
 async function loadProducts() {
   // Trang không có lưới sản phẩm nào thì khỏi gọi API cho nhẹ
   if (!document.querySelector("#featured-grid, #combo-grid, #product-grid")) return;
@@ -571,7 +559,6 @@ async function loadProducts() {
     // Chưa chọn tay sản phẩm nào thì lấy các sản phẩm có tick "Hiện ở trang chủ"
     const list = chosen.length ? chosen : products.filter((p) => p.featured);
     featuredGrid.innerHTML = list.slice(0, cfg.limit || 4).map(productCardHtml).join("");
-    markTruncatedTitles(featuredGrid);
     hideSectionIfEmpty("noi-bat", list.length);
   }
 
@@ -581,7 +568,6 @@ async function loadProducts() {
     const cat = cfg.cat ?? "combo";
     const list = products.filter((p) => p.cat === cat);
     comboGrid.innerHTML = list.slice(0, cfg.limit || 3).map(productCardHtml).join("");
-    markTruncatedTitles(comboGrid);
     // Danh mục đã bị xoá / chưa có sản phẩm nào thì ẩn hẳn, khỏi để khối trống
     hideSectionIfEmpty("combo", list.length);
   }
@@ -590,7 +576,6 @@ async function loadProducts() {
   const productGrid = document.getElementById("product-grid");
   if (productGrid) {
     productGrid.innerHTML = products.map(productCardHtml).join("");
-    markTruncatedTitles(productGrid);
     initFilter();
   }
 }

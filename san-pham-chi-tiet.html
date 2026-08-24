@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=85" />
+  <link rel="stylesheet" href="css/style.css?v=86" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧸</text></svg>" />
 </head>
 <body>
@@ -120,8 +120,8 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/main.js?v=85"></script>
-  <script src="js/tracking.js?v=85"></script>
+  <script src="js/main.js?v=86"></script>
+  <script src="js/tracking.js?v=86"></script>
   <script>
     (async () => {
       const box = document.getElementById("detail");
@@ -187,9 +187,13 @@
           : `<span style="font-size:6rem">${escHtml(p.emoji || "🛍️")}</span>`;
 
       const thumbs = images.length > 1
-        ? `<div class="gallery-thumbs">${images
-            .map((src) => `<button class="gallery-thumb${src === initImg ? " active" : ""}" data-src="${escAttr(src)}"><img src="${escAttr(src)}" alt="" /></button>`)
-            .join("")}</div>`
+        ? `<div class="gallery-thumbs-wrap">
+             <button type="button" class="thumbs-arrow thumbs-arrow-prev" aria-label="Cuộn ảnh nhỏ sang trái">‹</button>
+             <div class="gallery-thumbs">${images
+               .map((src) => `<button class="gallery-thumb${src === initImg ? " active" : ""}" data-src="${escAttr(src)}"><img src="${escAttr(src)}" alt="" /></button>`)
+               .join("")}</div>
+             <button type="button" class="thumbs-arrow thumbs-arrow-next" aria-label="Cuộn ảnh nhỏ sang phải">›</button>
+           </div>`
         : "";
 
       const galleryArrows = images.length > 1
@@ -274,7 +278,7 @@
 
       box.innerHTML = `
         <div class="detail-wrap">
-          <div>
+          <div class="gallery-col">
             <div class="gallery-main thumb-${escAttr(p.thumb || "cream")}">${mainMedia}${galleryArrows}</div>
             ${thumbs}
           </div>
@@ -361,6 +365,25 @@
       box.querySelectorAll(".gallery-thumb").forEach((btn) => {
         btn.addEventListener("click", () => setMainImage(btn.dataset.src));
       });
+
+      // Dải ảnh nhỏ: mũi tên cuộn trái/phải + mờ 2 đầu — chỉ hiện khi ảnh
+      // nhiều hơn chỗ chứa (không thì cuộn/mờ vô nghĩa, gây rối mắt)
+      const thumbsWrap = box.querySelector(".gallery-thumbs-wrap");
+      const thumbsEl = box.querySelector(".gallery-thumbs");
+      if (thumbsWrap && thumbsEl) {
+        function updateThumbScrollState() {
+          thumbsWrap.classList.toggle("is-scrollable", thumbsEl.scrollWidth > thumbsEl.clientWidth + 1);
+        }
+        updateThumbScrollState();
+        window.addEventListener("resize", updateThumbScrollState);
+
+        thumbsWrap.querySelector(".thumbs-arrow-prev")?.addEventListener("click", () => {
+          thumbsEl.scrollBy({ left: -thumbsEl.clientWidth * 0.8, behavior: "smooth" });
+        });
+        thumbsWrap.querySelector(".thumbs-arrow-next")?.addEventListener("click", () => {
+          thumbsEl.scrollBy({ left: thumbsEl.clientWidth * 0.8, behavior: "smooth" });
+        });
+      }
 
       // Mũi tên < > trên ảnh lớn — lùi/tới ảnh kế tiếp, hết vòng thì quay lại đầu
       if (images.length > 1) {

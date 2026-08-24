@@ -897,6 +897,7 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   margin-bottom: 4px;
 }
 
+/* Tên dài quá 2 dòng thì cắt và hiện dấu "…", trình duyệt tự lo phần này */
 .product-info h3 {
   font-size: 1.02rem;
   margin-bottom: 6px;
@@ -905,11 +906,6 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-}
-/* Tên bị cắt ở dòng 2 thì mờ dần xuống, thay vì cắt cụt lủn — báo cho mẹ biết còn chữ phía sau */
-.product-info h3.is-truncated {
-  -webkit-mask-image: linear-gradient(to bottom, #000 65%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 65%, transparent 100%);
 }
 
 .product-price { font-weight: 800; font-size: 1.08rem; margin-bottom: 12px; }
@@ -1872,6 +1868,11 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   align-items: start;
 }
 
+/* Không có min-width:0 thì cột này không chịu co lại nhỏ hơn dải ảnh nhỏ
+   bên trong (overflow-x:auto vẫn tính theo bề rộng "muốn có" của nội dung),
+   khiến .gallery-thumbs không bao giờ tràn để cuộn được */
+.gallery-col { min-width: 0; }
+
 .gallery-main {
   position: relative;
   border-radius: var(--radius);
@@ -1906,12 +1907,49 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
 .gallery-arrow-prev { left: 12px; }
 .gallery-arrow-next { right: 12px; }
 
+.gallery-thumbs-wrap {
+  position: relative;
+  margin-top: 12px;
+}
+
 .gallery-thumbs {
   display: flex;
   gap: 10px;
-  margin-top: 12px;
-  flex-wrap: wrap;
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
 }
+.gallery-thumbs::-webkit-scrollbar { display: none; }
+
+/* Mờ 2 đầu + hiện mũi tên chỉ khi ảnh nhiều hơn chỗ chứa, thật sự cần cuộn */
+.gallery-thumbs-wrap.is-scrollable .gallery-thumbs {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22px, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 22px, #000 calc(100% - 22px), transparent 100%);
+}
+
+.thumbs-arrow {
+  display: none;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--ink);
+  font-size: 1.1rem;
+  line-height: 1;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-soft);
+  z-index: 1;
+  transition: background-color 0.15s;
+}
+.thumbs-arrow:hover { background: #fff; }
+.gallery-thumbs-wrap.is-scrollable .thumbs-arrow { display: grid; }
+.thumbs-arrow-prev { left: -6px; }
+.thumbs-arrow-next { right: -6px; }
 
 .gallery-thumb {
   flex: 0 0 auto;
