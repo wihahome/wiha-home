@@ -1038,18 +1038,37 @@ function noAccent(s) {
     .toLowerCase();
 }
 
+let productFilter = "all";
+
+function inStock(x) {
+  return (x?.stock ?? null) !== 0;
+}
+
+/** Sản phẩm hết hàng hẳn: có phân loại thì mọi phân loại đều hết. */
+function productSoldOut(p) {
+  const variants = p.variants || [];
+  return variants.length ? variants.every((v) => !inStock(v)) : !inStock(p);
+}
+
 /** Sản phẩm khớp ô tìm kiếm — tìm theo tên, nhãn, SKU (cả SKU từng phân loại)
-    và tên danh mục. */
+    và tên danh mục — đồng thời khớp đúng tab đang chọn (hiện/ẩn/hết hàng). */
 function filteredProducts() {
   const q = noAccent(document.getElementById("product-search").value.trim());
-  if (!q) return products;
-  return products.filter((p) =>
-    noAccent(
-      [p.name, p.tag, p.sku, CAT_LABELS[p.cat] || p.cat, ...(p.variants || []).map((v) => `${v.name} ${v.sku || ""}`)]
-        .filter(Boolean)
-        .join(" ")
-    ).includes(q)
-  );
+  return products
+    .filter((p) => {
+      if (productFilter === "active") return p.active !== false;
+      if (productFilter === "hidden") return p.active === false;
+      if (productFilter === "soldout") return productSoldOut(p);
+      return true;
+    })
+    .filter((p) => {
+      if (!q) return true;
+      return noAccent(
+        [p.name, p.tag, p.sku, CAT_LABELS[p.cat] || p.cat, ...(p.variants || []).map((v) => `${v.name} ${v.sku || ""}`)]
+          .filter(Boolean)
+          .join(" ")
+      ).includes(q);
+    });
 }
 
 let selectedProductIds = new Set();
@@ -1199,6 +1218,16 @@ document.getElementById("product-bulk-bar").addEventListener("click", async (e) 
 document.getElementById("product-search").addEventListener("input", () => {
   pageState("products").page = 1;
   renderProducts();
+});
+
+document.querySelectorAll("[data-pfilter]").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    document.querySelectorAll("[data-pfilter]").forEach((c) => c.classList.remove("active"));
+    chip.classList.add("active");
+    productFilter = chip.dataset.pfilter;
+    pageState("products").page = 1;
+    renderProducts();
+  });
 });
 
 const productModal = document.getElementById("product-modal");
