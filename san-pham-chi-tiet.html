@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=82" />
+  <link rel="stylesheet" href="css/style.css?v=83" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧸</text></svg>" />
 </head>
 <body>
@@ -120,8 +120,8 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/main.js?v=82"></script>
-  <script src="js/tracking.js?v=82"></script>
+  <script src="js/main.js?v=83"></script>
+  <script src="js/tracking.js?v=83"></script>
   <script>
     (async () => {
       const box = document.getElementById("detail");
@@ -190,6 +190,11 @@
         ? `<div class="gallery-thumbs">${images
             .map((src) => `<button class="gallery-thumb${src === initImg ? " active" : ""}" data-src="${escAttr(src)}"><img src="${escAttr(src)}" alt="" /></button>`)
             .join("")}</div>`
+        : "";
+
+      const galleryArrows = images.length > 1
+        ? `<button type="button" class="gallery-arrow gallery-arrow-prev" aria-label="Ảnh trước">‹</button>
+           <button type="button" class="gallery-arrow gallery-arrow-next" aria-label="Ảnh sau">›</button>`
         : "";
 
       const uspHtml = (p.usp || []).length
@@ -270,7 +275,7 @@
       box.innerHTML = `
         <div class="detail-wrap">
           <div>
-            <div class="gallery-main thumb-${escAttr(p.thumb || "cream")}">${mainMedia}</div>
+            <div class="gallery-main thumb-${escAttr(p.thumb || "cream")}">${mainMedia}${galleryArrows}</div>
             ${thumbs}
           </div>
           <div class="detail-info">
@@ -341,14 +346,36 @@
       // Nhãn cam kết ship vừa được vẽ ra, cập nhật theo cấu hình thật
       updateFreeshipLabels();
 
+      /** Đổi ảnh lớn sang đúng src, đồng bộ ảnh nhỏ đang chọn + cuộn cho thấy nó. */
+      function setMainImage(src) {
+        const mainImg = document.getElementById("main-img");
+        if (mainImg) mainImg.src = src;
+        box.querySelectorAll(".gallery-thumb").forEach((b) => {
+          b.classList.toggle("active", b.dataset.src === src);
+        });
+        const activeThumb = box.querySelector(".gallery-thumb.active");
+        if (activeThumb) activeThumb.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+      }
+
       // Đổi ảnh lớn khi bấm ảnh nhỏ
       box.querySelectorAll(".gallery-thumb").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          document.getElementById("main-img").src = btn.dataset.src;
-          box.querySelectorAll(".gallery-thumb").forEach((b) => b.classList.remove("active"));
-          btn.classList.add("active");
-        });
+        btn.addEventListener("click", () => setMainImage(btn.dataset.src));
       });
+
+      // Mũi tên < > trên ảnh lớn — lùi/tới ảnh kế tiếp, hết vòng thì quay lại đầu
+      if (images.length > 1) {
+        // .src (thuộc tính DOM) luôn trả về URL đầy đủ, còn images[] có thể là
+        // đường dẫn nội bộ "/api/images/..." — quy về cùng dạng URL để so khớp
+        const absImages = images.map((u) => new URL(u, location.href).href);
+        function stepImage(dir) {
+          const mainImg = document.getElementById("main-img");
+          const curIdx = Math.max(0, absImages.indexOf(mainImg?.src));
+          const next = images[(curIdx + dir + images.length) % images.length];
+          setMainImage(next);
+        }
+        box.querySelector(".gallery-arrow-prev")?.addEventListener("click", () => stepImage(-1));
+        box.querySelector(".gallery-arrow-next")?.addEventListener("click", () => stepImage(1));
+      }
 
       // Chọn phân loại — đổi giá hiển thị, đổi ảnh nếu phân loại có ảnh riêng
       const variantPicker = document.getElementById("variant-picker");
