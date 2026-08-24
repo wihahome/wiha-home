@@ -1897,9 +1897,7 @@ h1, h2, h3, h4 { font-family: var(--font-head); line-height: 1.25; }
   display: flex;
   gap: 10px;
   margin-top: 12px;
-  overflow-x: auto;
-  scroll-behavior: smooth;
-  padding-bottom: 4px;
+  flex-wrap: wrap;
 }
 
 .gallery-thumb {
