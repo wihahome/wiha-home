@@ -888,7 +888,7 @@ async function syncCoupon() {
     const res = await fetch("/api/coupons/validate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code, subtotal: cartTotal() }),
+      body: JSON.stringify({ code, items: readCart().map((it) => ({ id: it.id, qty: it.qty })) }),
     });
     const data = await res.json().catch(() => ({}));
     if (seq !== couponSyncSeq) return; // giỏ hàng đã đổi tiếp trong lúc chờ, bỏ kết quả cũ
@@ -915,7 +915,7 @@ async function applyCouponCode(rawCode) {
     const res = await fetch("/api/coupons/validate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code, subtotal: cartTotal() }),
+      body: JSON.stringify({ code, items: readCart().map((it) => ({ id: it.id, qty: it.qty })) }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.detail || "Mã không hợp lệ");

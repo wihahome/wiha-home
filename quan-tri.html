@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=89" />
+  <link rel="stylesheet" href="css/style.css?v=90" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -960,6 +960,12 @@
           <input name="code" required maxlength="20" placeholder="VD: SALE10" style="text-transform:uppercase" />
           <small class="field-hint">Chỉ chữ IN HOA và số, 3-20 ký tự</small>
         </label>
+        <label class="span2">Áp dụng cho
+          <select name="productId" id="coupon-product-select">
+            <option value="">🏪 Toàn shop</option>
+          </select>
+          <small class="field-hint">Chọn 1 sản phẩm thì mã chỉ giảm giá được đúng sản phẩm đó, không tính các món khác trong giỏ</small>
+        </label>
         <label>Loại giảm
           <select name="type">
             <option value="percent">Theo % đơn hàng</option>
@@ -1332,6 +1338,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=89"></script>
+  <script src="js/admin.js?v=90"></script>
 </body>
 </html>

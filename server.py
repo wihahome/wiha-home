@@ -1066,6 +1066,16 @@ def clean_coupon_body(body: dict, existing: dict | None = None) -> dict:
     if expires and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", expires):
         raise HTTPException(400, "Ngày hết hạn phải theo dạng YYYY-MM-DD")
 
+    # Để trống = áp dụng toàn shop. Có chọn = mã chỉ giảm giá được đúng sản
+    # phẩm đó thôi, sản phẩm khác trong giỏ không được tính vào.
+    product_id = str(body.get("productId") or "").strip()
+    product_name = ""
+    if product_id:
+        product = next((p for p in storage.read("products", []) if p["id"] == product_id), None)
+        if not product:
+            raise HTTPException(400, "Sản phẩm áp dụng mã không tồn tại")
+        product_name = product["name"]
+
     return {
         **(existing or {}),
         "type": kind,
@@ -1077,24 +1087,37 @@ def clean_coupon_body(body: dict, existing: dict | None = None) -> dict:
         "usageLimit": so_khong_am("usageLimit"),
         "usedCount": (existing or {}).get("usedCount", 0),
         "note": str(body.get("note") or "").strip()[:200],
+        "productId": product_id or None,
+        "productName": product_name,
     }
 
 
-def tinh_giam_gia(coupon: dict, subtotal: int) -> int:
-    """Số tiền được giảm cho một mã, đã kẹp trong khoảng hợp lệ."""
+def coupon_eligible_items(coupon: dict, items: list) -> list:
+    """Những dòng trong giỏ mà mã này tính giảm được — cả giỏ nếu mã áp dụng
+    toàn shop, chỉ đúng dòng sản phẩm đó nếu mã gắn riêng cho 1 sản phẩm
+    (`items` mỗi dòng cần có "id" dạng productId hoặc productId::variantId)."""
+    if not coupon.get("productId"):
+        return items
+    return [it for it in items if str(it.get("id") or "").partition("::")[0] == coupon["productId"]]
+
+
+def tinh_giam_gia(coupon: dict, items: list) -> int:
+    """Số tiền được giảm cho một mã — chỉ tính trên phần giỏ mã áp dụng
+    được, đã kẹp trong khoảng hợp lệ."""
+    elig_subtotal = sum(it["price"] * it["qty"] for it in coupon_eligible_items(coupon, items))
     if coupon["type"] == "percent":
-        giam = subtotal * coupon["value"] // 100
+        giam = elig_subtotal * coupon["value"] // 100
         if coupon.get("maxDiscount"):
             giam = min(giam, coupon["maxDiscount"])
     else:
         giam = coupon["value"]
-    return max(0, min(giam, subtotal))
+    return max(0, min(giam, elig_subtotal))
 
 
-def kiem_tra_coupon(code: str, subtotal: int) -> dict:
-    """Mã có dùng được cho đơn hàng này không. Ném lỗi kèm lý do cụ thể nếu
+def kiem_tra_coupon(code: str, items: list) -> dict:
+    """Mã có dùng được cho giỏ hàng này không. Ném lỗi kèm lý do cụ thể nếu
     không — validate ở giỏ hàng lẫn lúc đặt hàng đều gọi chung chỗ này để
-    khỏi lệch logic."""
+    khỏi lệch logic. `items` mỗi dòng cần có "id"/"price"/"qty"."""
     code = code.strip().upper()
     coupon = next((c for c in storage.read("coupons", []) if c["code"] == code), None)
     if not coupon:
@@ -1105,14 +1128,34 @@ def kiem_tra_coupon(code: str, subtotal: int) -> dict:
         raise HTTPException(400, "Mã đã hết hạn")
     if coupon.get("usageLimit") is not None and coupon["usedCount"] >= coupon["usageLimit"]:
         raise HTTPException(400, "Mã đã hết lượt dùng")
-    if subtotal < coupon.get("minOrder", 0):
+    elig_items = coupon_eligible_items(coupon, items)
+    if coupon.get("productId") and not elig_items:
+        raise HTTPException(400, f'Mã này chỉ áp dụng cho sản phẩm "{coupon.get("productName") or "đã chọn"}"')
+    elig_subtotal = sum(it["price"] * it["qty"] for it in elig_items)
+    if elig_subtotal < coupon.get("minOrder", 0):
         raise HTTPException(400, f"Đơn cần từ {coupon['minOrder']:,}đ mới dùng được mã này".replace(",", "."))
     return coupon
+
+
+def purge_expired_wheel_coupons() -> None:
+    """Mã tự sinh từ vòng quay may mắn (hạn 7 ngày) hết hạn thì xoá luôn khỏi
+    danh sách, khỏi rác — mã chủ shop tự tạo tay thì giữ nguyên dù hết hạn,
+    để còn biết mà bật lại/gia hạn. Gọi mỗi khi có người xem hoặc quay
+    thêm, thay cho việc phải chạy cron riêng."""
+    coupons = storage.read("coupons", [])
+    today = datetime.now().strftime("%Y-%m-%d")
+    con_lai = [
+        c for c in coupons
+        if not (c.get("source") == "wheel" and c.get("expiresAt") and c["expiresAt"] < today)
+    ]
+    if len(con_lai) != len(coupons):
+        storage.write("coupons", con_lai)
 
 
 @app.get("/api/coupons")
 def list_coupons(x_auth_token: str | None = Header(None)):
     require_perm(x_auth_token, "khuyen-mai")
+    purge_expired_wheel_coupons()
     return list(reversed(storage.read("coupons", [])))
 
 
@@ -1167,19 +1210,35 @@ def delete_coupon(code: str, x_auth_token: str | None = Header(None)):
 def validate_coupon(body: dict = Body(...)):
     """Công khai — khách gõ mã vào giỏ hàng để xem trước số tiền được giảm.
     Số tiền cuối cùng vẫn được server tính lại một lần nữa lúc đặt hàng thật,
-    kết quả ở đây chỉ để hiển thị cho khách xem trước."""
+    kết quả ở đây chỉ để hiển thị cho khách xem trước. Giá luôn lấy lại từ
+    server theo đúng sản phẩm/phân loại, không tin giá client gửi lên."""
     code = str(body.get("code") or "")
-    try:
-        subtotal = int(body.get("subtotal") or 0)
-    except (TypeError, ValueError):
-        subtotal = 0
-    coupon = kiem_tra_coupon(code, subtotal)
+    product_list = storage.read("products", [])
+    products_by_id = {p["id"]: p for p in product_list}
+
+    items = []
+    for it in body.get("items") or []:
+        raw_id = str(it.get("id") or "")
+        product_id, _, variant_id = raw_id.partition("::")
+        p = products_by_id.get(product_id)
+        if not p:
+            continue
+        qty = max(1, int(it.get("qty") or 1))
+        price = p["price"]
+        if variant_id:
+            variant = next((v for v in p.get("variants", []) if v["id"] == variant_id), None)
+            if not variant:
+                continue
+            price = variant["price"]
+        items.append({"id": raw_id, "price": price, "qty": qty})
+
+    coupon = kiem_tra_coupon(code, items)
     return {
         "ok": True,
         "code": coupon["code"],
         "type": coupon["type"],
         "value": coupon["value"],
-        "discount": tinh_giam_gia(coupon, subtotal),
+        "discount": tinh_giam_gia(coupon, items),
     }
 
 
@@ -1321,6 +1380,7 @@ def spin_wheel(x_customer_token: str | None = Header(None)):
 
     prize = None
     if trung["type"] in ("percent", "fixed"):
+        purge_expired_wheel_coupons()  # dọn mã cũ trước, khỏi phình file vô hạn
         code = gen_coupon_code()
         coupon = {
             "code": code,
@@ -1464,8 +1524,8 @@ def create_order(body: dict = Body(...), x_customer_token: str | None = Header(N
     coupon_code = str(body.get("couponCode") or "").strip()
     discount = 0
     if coupon_code:
-        coupon = kiem_tra_coupon(coupon_code, subtotal)
-        discount = tinh_giam_gia(coupon, subtotal)
+        coupon = kiem_tra_coupon(coupon_code, clean_items)
+        discount = tinh_giam_gia(coupon, clean_items)
 
     ship_fee = calc_ship_fee(subtotal)
     total = max(0, subtotal - discount) + ship_fee

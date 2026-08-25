@@ -3020,7 +3020,7 @@ function couponRowHtml(c, today, stt) {
   return `
     <tr data-code="${esc(c.code)}">
       <td>${stt}</td>
-      <td><b>${esc(c.code)}</b>${c.note ? `<br><small style="color:var(--ink-soft)">${esc(c.note)}</small>` : ""}</td>
+      <td><b>${esc(c.code)}</b><br><small style="color:var(--ink-soft)">${c.productId ? `🎯 ${esc(c.productName || "1 sản phẩm")}` : "🏪 Toàn shop"}</small>${c.note ? `<br><small style="color:var(--ink-soft)">${esc(c.note)}</small>` : ""}</td>
       <td>${giamGiaLabel(c)}</td>
       <td>${dieuKienLabel(c)}</td>
       <td>${c.usedCount}${c.usageLimit != null ? ` / ${c.usageLimit}` : ""}</td>
@@ -3071,13 +3071,27 @@ onPaginationChange("coupons-wheel", renderCoupons);
 const couponModal = document.getElementById("coupon-modal");
 const couponForm = document.getElementById("coupon-form");
 
+/** Ô "Áp dụng cho" trong form mã giảm giá — danh sách sản phẩm để chọn mã
+ * riêng cho 1 sản phẩm, cập nhật lại mỗi khi danh sách sản phẩm đổi. */
+function fillCouponProductSelect() {
+  const sel = document.getElementById("coupon-product-select");
+  if (!sel) return;
+  const keep = sel.value;
+  sel.innerHTML =
+    `<option value="">🏪 Toàn shop</option>` +
+    products.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+  if (keep && products.some((p) => p.id === keep)) sel.value = keep;
+}
+
 function openCouponModal(c) {
   document.getElementById("coupon-modal-title").textContent = c ? "Sửa mã giảm giá" : "Thêm mã giảm giá";
   couponForm.reset();
+  fillCouponProductSelect();
   const f = couponForm.elements;
   if (c) {
     f.code.value = c.code;
     f.code.readOnly = true; // Mã là khoá chính, sửa xong không đổi được nữa
+    f.productId.value = c.productId || "";
     f.type.value = c.type;
     f.value.value = c.value;
     f.maxDiscount.value = c.maxDiscount ?? "";
@@ -3131,6 +3145,7 @@ couponForm.addEventListener("submit", async (e) => {
   const f = couponForm.elements;
   const body = {
     code: f.code.value,
+    productId: f.productId.value,
     type: f.type.value,
     value: f.value.value,
     maxDiscount: f.maxDiscount.value,
@@ -3762,6 +3777,7 @@ async function refreshProducts() {
   products = await api("/api/products?all=1");
   renderProducts();
   renderStats();
+  fillCouponProductSelect();
 }
 
 async function refreshOrders() {
