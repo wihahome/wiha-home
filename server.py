@@ -2359,9 +2359,9 @@ FOOTER_DEFAULT = {
         {
             "title": "Hỗ trợ",
             "links": [
-                {"text": "Chính sách đổi trả 30 ngày", "url": "#"},
-                {"text": "Hướng dẫn đặt hàng", "url": "#"},
-                {"text": "Vận chuyển & thanh toán", "url": "#"},
+                {"text": "Chính sách đổi trả 30 ngày", "url": "chinh-sach-doi-tra.html"},
+                {"text": "Hướng dẫn đặt hàng", "url": "huong-dan-dat-hang.html"},
+                {"text": "Vận chuyển & thanh toán", "url": "van-chuyen-thanh-toan.html"},
             ],
         },
         {
