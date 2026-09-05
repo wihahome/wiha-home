@@ -2362,6 +2362,10 @@ FOOTER_DEFAULT = {
                 {"text": "Chính sách đổi trả 30 ngày", "url": "chinh-sach-doi-tra.html"},
                 {"text": "Hướng dẫn đặt hàng", "url": "huong-dan-dat-hang.html"},
                 {"text": "Vận chuyển & thanh toán", "url": "van-chuyen-thanh-toan.html"},
+                {"text": "Câu hỏi thường gặp", "url": "cau-hoi-thuong-gap.html"},
+                {"text": "Chính sách bảo mật", "url": "chinh-sach-bao-mat.html"},
+                {"text": "Điều khoản sử dụng", "url": "dieu-khoan-su-dung.html"},
+                {"text": "Miễn trừ trách nhiệm", "url": "mien-tru-trach-nhiem.html"},
             ],
         },
         {
