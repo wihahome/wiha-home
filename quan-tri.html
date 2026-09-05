@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=90" />
+  <link rel="stylesheet" href="css/style.css?v=91" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>" />
 </head>
 <body class="admin-body">
@@ -715,21 +715,23 @@
         </label>
 
         <div class="span2 hp-block" style="grid-template-columns:1fr">
-          <legend style="padding:0 8px; font-family:var(--font-head); font-weight:700">Cột 1</legend>
+          <legend data-col-legend="0" style="padding:0 8px; font-family:var(--font-head); font-weight:700">Cột 1</legend>
           <label>Tiêu đề cột<input data-col-title="0" maxlength="60" /></label>
           <label>Các liên kết<textarea data-col-links="0" rows="5"></textarea></label>
         </div>
 
         <div class="span2 hp-block" style="grid-template-columns:1fr">
-          <legend style="padding:0 8px; font-family:var(--font-head); font-weight:700">Cột 2</legend>
+          <legend data-col-legend="1" style="padding:0 8px; font-family:var(--font-head); font-weight:700">Cột 2</legend>
           <label>Tiêu đề cột<input data-col-title="1" maxlength="60" /></label>
           <label>Các liên kết<textarea data-col-links="1" rows="5"></textarea></label>
         </div>
 
         <div class="span2 hp-block" style="grid-template-columns:1fr">
-          <legend style="padding:0 8px; font-family:var(--font-head); font-weight:700">Cột 3</legend>
+          <legend data-col-legend="2" style="padding:0 8px; font-family:var(--font-head); font-weight:700">Cột 3</legend>
           <label>Tiêu đề cột<input data-col-title="2" maxlength="60" /></label>
-          <label>Các liên kết<textarea data-col-links="2" rows="5"></textarea></label>
+          <label>Các liên kết <small style="font-weight:600; color:var(--ink-soft)">— VD: 📘 Facebook | https://facebook.com/tenshop</small>
+            <textarea data-col-links="2" rows="5" placeholder="📘 Facebook | https://facebook.com/ten-shop&#10;🎵 TikTok | https://tiktok.com/@ten-shop&#10;📸 Instagram | https://instagram.com/ten-shop&#10;💬 Zalo | https://zalo.me/so-dien-thoai"></textarea>
+          </label>
         </div>
 
         <label class="span2">Dòng cuối cùng <small style="font-weight:600; color:var(--ink-soft)">(dòng bản quyền)</small>
@@ -1338,6 +1340,6 @@
 
   <div class="toast" id="toast">…</div>
 
-  <script src="js/admin.js?v=90"></script>
+  <script src="js/admin.js?v=91"></script>
 </body>
 </html>

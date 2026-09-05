@@ -2905,6 +2905,8 @@ function renderFooter(cfg) {
     const c = (cfg.cols || [])[i] || { title: "", links: [] };
     footerForm.querySelector(`[data-col-title="${i}"]`).value = c.title || "";
     footerForm.querySelector(`[data-col-links="${i}"]`).value = vietLienKet(c.links);
+    footerForm.querySelector(`[data-col-legend="${i}"]`).textContent =
+      `Cột ${i + 1}${c.title ? ` — hiện đang là "${c.title}"` : ""}`;
   });
 }
 
@@ -2933,6 +2935,14 @@ footerForm.addEventListener("submit", async (e) => {
     btn.disabled = false;
     btn.textContent = "Lưu chân trang";
   }
+});
+
+// Đổi tiêu đề cột thì cập nhật luôn dòng chú thích, khỏi phải lưu mới thấy
+[0, 1, 2].forEach((i) => {
+  footerForm.querySelector(`[data-col-title="${i}"]`).addEventListener("input", (e) => {
+    const title = e.target.value.trim();
+    footerForm.querySelector(`[data-col-legend="${i}"]`).textContent = `Cột ${i + 1}${title ? ` — hiện đang là "${title}"` : ""}`;
+  });
 });
 
 async function refreshFooter() {
